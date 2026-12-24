@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Chess } from '../core/chess';
 import { lessonById } from '../content/lessons';
+import { MOVED } from '../content/moved';
 import { noteMs } from '../core/pace';
 import { sayNext } from '../core/sound';
 
@@ -10,7 +11,7 @@ export interface SavedGame {
   result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number;
 }
 export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
-/** `v` is missing in saves from before steps were added to some lessons. */
+/** `v` is the shape the lessons had, see SHAPE. It is missing in the oldest saves. */
 export interface Place { id: string; i: number; slips: number; v?: number }
 export interface Profile {
   id: string; name: string; created: number;
@@ -33,6 +34,7 @@ export interface Profile {
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
   place: Place | null; // where a lesson was left
+  warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
 }
 export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean }
@@ -48,18 +50,20 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     id: Math.random().toString(36).slice(2, 9), name, created: Date.now(),
     outfit: { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' }, owned: [], board: 'meadow', pieces: 'storybook',
     startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: [0, 0, 0, 0, 0, 0, 0, 0],
-    rating: [380, 480, 620, 800, 1000, 1200][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
+    rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0, place: null,
+    positions: [], words: [], reviews: 0, bestStreak: 0, place: null, warm: {}, warmDay: '',
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
 
 function isProfile(p: any): p is Profile { return p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.stars === 'number' && p.outfit && p.set; }
+/** The present shape of the lessons. `MOVED` says where each step of an older shape went. */
+export const SHAPE = 3;
 /** Lessons can grow. An older save then points at the wrong step, so find the one the child had reached. */
 export function movePlace(x: Place): Place | null {
-  const l = lessonById(x.id); if (!l || typeof x.i !== 'number') return null;
-  return { id: x.id, i: Math.max(0, Math.min(l.steps.length - 1, x.v ? x.i : l.was?.[x.i] ?? x.i)), slips: Number(x.slips) || 0, v: 2 };
+  const l = lessonById(x.id); if (!l || typeof x.i !== 'number') return null; const from = Number(x.v) || 1;
+  return { id: x.id, i: Math.max(0, Math.min(l.steps.length - 1, from >= SHAPE ? x.i : MOVED[from - 1]?.[x.id]?.[x.i] ?? x.i)), slips: Number(x.slips) || 0, v: SHAPE };
 }
 const opens = (fen: unknown) => { try { return typeof fen === 'string' && !!new Chess(fen); } catch { return false; } };
 const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Array.isArray(g.moves) && g.moves.every((m: unknown) => typeof m === 'string') && (g.me === 0 || g.me === 1);
@@ -75,7 +79,7 @@ function repair(raw: any): Save {
     for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
     q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
-    q.startRank = Math.max(0, Math.min(5, Math.floor(q.startRank) || 0));
+    q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));
     return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;

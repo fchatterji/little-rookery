@@ -1,14 +1,16 @@
-// Checks every lesson step: positions, right answers, demos, drills. Uses Stockfish when it is installed.
+// Checks every lesson step: positions, right answers, demos, drills. Uses Stockfish when it is installed. Rank ids as arguments check only those ranks.
 import { readFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { RANKS } from '../src/content/lessons';
 import { WORDS } from '../src/content/training';
 import { THEMES } from '../src/content/themes';
-import { Chess, gameEnd, sqOf, type Color } from '../src/core/chess';
-import { tapAnswer, fewest } from '../src/core/steps';
-import type { Drill } from '../src/content/lesson-types';
-let bad = 0; const err = (...a: unknown[]) => { bad++; console.log('✗', ...a); };
+import { Chess, START, gameEnd, sqOf, type Color } from '../src/core/chess';
+import { tapAnswer, fewest, placeAnswer, readGame } from '../src/core/steps';
+import { BOTS } from '../src/content/bots';
+import type { Drill, Slip } from '../src/content/lesson-types';
+const only = process.argv.slice(2);
+let bad = 0; const err = (...a: unknown[]) => { bad++; console.log('✗', ...a); }, soft = (...a: unknown[]) => console.log('  look at', ...a);
 const SF = '/usr/games/stockfish', has = existsSync(SF);
 const sf = has ? spawn(SF) : null; let on: (l: string) => void = () => {}; if (sf) createInterface({ input: sf.stdout }).on('line', (l) => on(l));
 sf?.stdin.write('setoption name MultiPV value 60\n');
@@ -18,12 +20,20 @@ const count = ({ tag, lo, hi, quick }: Drill) => { const c = Object.entries(THEM
 async function main() {
   const ids = new Set<string>();
   for (const r of RANKS) {
+    if (only.length && !only.includes(r.id)) { r.lessons.forEach((l) => ids.add(l.id)); continue; }
     for (const t of r.test) if (count(t) < 12) err('test', r.id, t);
     for (const l of r.lessons) {
       if (ids.has(l.id)) err('dup id', l.id); ids.add(l.id);
+      if (l.page) { const g = new Chess(l.page.fen); if (g.king[0] >= 0 && g.king[1] >= 0 && g.inCheck((1 - g.turn) as Color)) err(l.id, 'page: side not to move is in check'); if (/[—–]/.test(l.page.text) || l.page.text.split(/\s+/).length > 22) err(l.id, 'page text'); for (const a of l.page.arrows ?? []) if (!/^[a-h][1-8][a-h][1-8]$/.test(a)) err(l.id, 'page arrow', a); }
       for (let i = 0; i < l.steps.length; i++) {
         const s = l.steps[i], w = `${l.id}#${i + 1} (${s.t})`;
         if (/[—–]/.test(JSON.stringify(s))) err(w, 'dash in text');
+        if (s.who && !BOTS.some((b) => b.id === s.who)) err(w, 'unknown friend', s.who);
+        if (s.t === 'quiz' || s.t === 'boards') { const o = s.t === 'quiz' ? s.options : s.boards; if (new Set(o).size !== o.length || o.length < 2 || o.length > 4) err(w, 'choices', o.length); if (s.no && s.no.length !== o.length - 1) err(w, 'needs one word for each wrong choice', s.no.length, o.length - 1); }
+        if (s.t === 'boards') for (const f of s.boards) { const g = new Chess(f); if (g.king[0] >= 0 && g.king[1] >= 0 && g.inCheck((1 - g.turn) as Color)) err(w, 'side not to move is in check', f); }
+        if (s.t === 'game') { try { const G = readGame(s.game, s.fen); if (!G.some((x) => x.note || x.ask)) err(w, 'nothing is told'); for (const x of G) for (const t of [x.note, x.ask]) if (t && t.split(/\s+/).length > 34) err(w, 'long note', t); const g = new Chess(s.fen ?? START); for (const x of G) { if (x.ask && has) { const L = await evalAll(g.fen(), 13), v = L.find((y) => y.m === x.u)?.s ?? -9999, cap = (n: number) => Math.max(-900, Math.min(900, n)); if (cap(L[0].s) - cap(v) > 90) err(w, 'asks for', x.san, v, 'but better is', L[0]); else { const same = L.filter((y) => y.m !== x.u && cap(y.s) >= cap(v) - 25 && cap(v) < 900); if (same.length) soft(w, x.san, v, 'has rivals', same.slice(0, 3).map((y) => `${y.m} ${y.s}`).join(', ')); } } g.play(x.u); } } catch (e) { err(w, String((e as Error).message)); } }
+        if (s.t === 'place') { const a = placeAnswer(s), kings = new Chess(s.fen).king.every((k) => k >= 0); if (!s.aim && !s.squares) err(w, 'no aim'); if (!a.length) err(w, 'no square is right'); if (a.length > 12) err(w, 'too many right squares', a.length); if (kings && s.fen.split(' ')[1] === (s.piece === s.piece.toUpperCase() ? 'w' : 'b') && new Chess(s.fen).inCheck((s.piece === s.piece.toUpperCase() ? 1 : 0) as Color)) err(w, 'other king is in check already'); console.log('  place', w, a.join(' ')); }
+        if ('bad' in s && s.bad) for (const [u, x] of Object.entries(s.bad) as [string, Slip][]) { const g = new Chess(s.fen); if (!g.play(u) && s.t !== 'line') err(w, 'bad move is illegal', u); if (s.t === 'move' && s.ok.includes(u)) err(w, 'is right and wrong', u); if (typeof x !== 'string' && s.t !== 'line' && !g.play(x.reply)) err(w, 'reply is illegal', x.reply); }
         if ('fen' in s && s.fen) {
           const g = new Chess(s.fen);
           const kings = g.king[0] >= 0 && g.king[1] >= 0;

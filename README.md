@@ -17,7 +17,7 @@ npm run build      # makes dist/
 ## What is where
 
 - `src/core` rules, engine, worker, sounds
-- `src/content` lessons, worlds, bots, glossary, training positions
+- `src/content` lessons (one file for each rank), worlds, bots, glossary, training positions
 - `src/screens` and `src/ui` the interface and all artwork (SVG in code)
 - `src/core/pace.ts` what comes next, how hard and how long
 - `scripts/puzzles.ts` builds the puzzle files, `scripts/worlds.ts` lays out the worlds

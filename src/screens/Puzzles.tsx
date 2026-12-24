@@ -8,7 +8,7 @@ import { Bird, Critter } from '../ui/critters';
 import { Solver } from '../ui/Solver';
 import { worldPuzzles, pickPuzzle, dailyPuzzle, byId, kindOf, type Puzzle } from '../core/library';
 import { worldOpen, currentWorld, nextUp, eggReady, meet, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE } from '../core/pace';
-import { Say as Show } from './Learn';
+import { Say as Show } from './Steps';
 import { sfx } from '../core/sound';
 import { useMe, me, update, reward, log, today, streak } from '../state/store';
 

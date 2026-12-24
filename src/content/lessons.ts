@@ -1,6 +1,11 @@
-import { EGG, HATCHLING, FLEDGLING } from './lessons1';
-import { GLIDER, SOARER, SKY } from './lessons2';
+import { EGG } from './lessons/egg';
+import { HATCHLING } from './lessons/hatchling';
+import { FLEDGLING } from './lessons/fledgling';
+import { GLIDER } from './lessons/glider';
+import { SOARER } from './lessons/soarer';
+import { SKY } from './lessons/sky';
+import { GRAND } from './lessons/grand';
 import type { Lesson, Rank } from './lesson-types';
-export const RANKS: Rank[] = [EGG, HATCHLING, FLEDGLING, GLIDER, SOARER, SKY];
+export const RANKS: Rank[] = [EGG, HATCHLING, FLEDGLING, GLIDER, SOARER, SKY, GRAND];
 export const LESSONS = RANKS.flatMap((r, ri) => r.lessons.map((l) => ({ ...l, rank: ri })));
 export const lessonById = (id: string): (Lesson & { rank: number }) | undefined => LESSONS.find((l) => l.id === id);

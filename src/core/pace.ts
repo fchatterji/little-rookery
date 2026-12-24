@@ -10,9 +10,19 @@ export function nextTest(p: Profile) { for (let i = RANKS.length - 1; i >= 0; i-
 /** The next lesson of that rank. There is none when only the test is left, or when every test is passed. Lessons of a rank that was skipped or passed stay open, but nobody is sent back to them. */
 export function nextLesson(p: Profile) { const r = nextTest(p); return LESSONS.find((l) => l.rank === r && !p.lessons[l.id]); }
 
+const ASK = new Set(['quiz', 'tap', 'move', 'mate', 'boards', 'place']);
+/** Five questions for the warm-up, from five finished lessons: the ones that were asked about longest ago first. A new day brings new questions. */
+export function warmSteps(p: Profile, n = 5, day = today()) {
+  const seed = [...day].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), done = LESSONS.filter((l) => p.lessons[l.id] && l.steps.some((s) => ASK.has(s.t))), mix = (i: number) => ((seed + i * 7919) * 2654435761) >>> 0;
+  const pick = done.map((l, i) => ({ l, last: p.warm[l.id] ?? '', r: mix(i) })).sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : a.r - b.r)).slice(0, n).map((x) => x.l).sort((a, b) => a.rank - b.rank);
+  const out = pick.map((l, i) => { const q = l.steps.filter((s) => ASK.has(s.t)); return { lesson: l, step: q[mix(i + 50) % q.length] }; });
+  for (let k = 0; out.length < n && k < done.length; k++) for (const step of done[k].steps) if (out.length < n && ASK.has(step.t) && !out.some((x) => x.step === step)) out.push({ lesson: done[k], step });
+  return out;
+}
+
 export const worldOpen = (p: Profile, w: number) => w === 0 || w <= p.startRank || p.worlds[w - 1] >= 20;
 /** Where the journey begins, for each starting rank. All worlds before it stay open. */
-export const FIRST_WORLD = [0, 0, 1, 2, 4, 5];
+export const FIRST_WORLD = [0, 0, 1, 2, 4, 5, 7];
 export function currentWorld(p: Profile) {
   const todo = p.worlds.map((_, w) => w).filter((w) => worldOpen(p, w) && p.worlds[w] < 30);
   return todo.find((w) => p.worlds[w] > 0) ?? todo.find((w) => w >= FIRST_WORLD[p.startRank]) ?? todo[0] ?? 7;
@@ -25,7 +35,7 @@ export const chessWins = (p: Profile, id: string) => Math.max(0, wins(p, id) - p
 /** A new child plays pawn races until the lessons have shown how a whole game starts. */
 export const pawnsFirst = (p: Profile) => p.startRank === 0 && !p.lessons.setup && !p.tests.egg && !BOTS.some((b) => chessWins(p, b.id));
 /** The level of the first character to meet, for each starting rank. */
-export const FIRST_BOT = [1, 2, 3, 5, 7, 9];
+export const FIRST_BOT = [1, 2, 3, 5, 7, 9, 10];
 /** The next character to beat. After two losses in a row an easier one gets a turn. */
 export function suggested(p: Profile, pawns = pawnsFirst(p)): Bot {
   const beaten = (b: Bot) => (pawns ? pawnWins : chessWins)(p, b.id) > 0, list = pawns ? BOTS.slice(0, 4) : BOTS;

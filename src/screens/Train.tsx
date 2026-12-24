@@ -7,7 +7,7 @@ import { Icon } from '../ui/icons';
 import { Bird } from '../ui/critters';
 import { Piece } from '../ui/pieces';
 import { Card } from './Puzzles';
-import { PlayOut } from './Learn';
+import { PlayOut } from './Steps';
 import { rankOpen } from '../core/pace';
 import { moveSound } from '../ui/Solver';
 import { Chess, START, KN, sqName, sqOf, isLight, positionProblem, fromPgn, gameEnd, type Color } from '../core/chess';

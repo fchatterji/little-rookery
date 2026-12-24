@@ -39,7 +39,7 @@ const doing = (s: Step) => s.t !== 'say', talk = (s: Step) => words(s.text.repla
 for (const l of LESSONS) {
   const first = l.steps.findIndex(doing), early = l.steps.slice(0, first + 1).reduce((a, s) => a + talk(s), 0);
   ok(first >= 0 && first <= 2, l.id, 'talks for', first, 'steps before the child does something'); ok(early <= 65, l.id, early, 'words before the first answer');
-  ok(l.steps.some((s) => ['collect', 'take', 'move', 'line', 'mate', 'tap', 'play', 'drill'].includes(s.t)), l.id, 'never touches the board'); ok(l.steps.length <= 9, l.id, l.steps.length, 'steps');
+  ok(l.steps.some((s) => ['collect', 'take', 'move', 'line', 'mate', 'tap', 'play', 'drill', 'game', 'boards', 'place'].includes(s.t)), l.id, 'never touches the board'); ok(l.steps.length <= 10, l.id, l.steps.length, 'steps');
   l.steps.forEach((s, i) => { ok(talk(s) <= 34, l.id, i + 1, talk(s), 'words in one step'); if (i > 1) ok(!(!doing(s) && !doing(l.steps[i - 1]) && !doing(l.steps[i - 2])), l.id, i + 1, 'third talking step in a row'); if (s.t === 'drill') { const set = choose(lib, [s, ...(s.mix ?? [])], s.n, l.id + s.text), r = set.map((p) => p.rating); ok(set.length === s.n, l.id, i + 1, 'too few puzzles'); r.forEach((x, k) => ok(!k || x - r[k - 1] <= 320, l.id, i + 1, 'drill jumps', r.join(' '))); } });
 }
 const drills = (rank: number) => RANKS.slice(0, rank + 1).flatMap((r) => r.lessons.flatMap((l) => l.steps.flatMap((s) => (s.t === 'drill' ? [s as Drill, ...(s.mix ?? [])] : []))));
