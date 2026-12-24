@@ -1,0 +1,31 @@
+export interface Theme { tag: string; name: string; tip: string; hidden?: boolean }
+/** One-letter codes used in the puzzle files. */
+export const THEMES: Record<string, Theme> = {
+  a: { tag: 'mateIn1', name: 'Mate in 1', tip: 'One move ends the game. Look at every check.' },
+  b: { tag: 'mateIn2', name: 'Mate in 2', tip: 'Start with a check, then finish the king off.' },
+  c: { tag: 'mateIn3', name: 'Mate in 3', tip: 'Keep the king running out of squares.' },
+  d: { tag: 'hangingPiece', name: 'Free pieces', tip: 'Something has no defender. Snap it up!' },
+  e: { tag: 'fork', name: 'Forks', tip: 'Attack two things with one piece.' },
+  f: { tag: 'pin', name: 'Pins', tip: 'A piece is stuck because something bigger stands behind it.' },
+  g: { tag: 'skewer', name: 'Skewers', tip: 'Attack the big piece. When it runs, take the one behind.' },
+  h: { tag: 'discoveredAttack', name: 'Discovered attacks', tip: 'Move one piece out of the way and let another one strike.' },
+  i: { tag: 'doubleCheck', name: 'Double checks', tip: 'Two checks at once! The king has to move.' },
+  j: { tag: 'backRankMate', name: 'Back-row mates', tip: 'The king is trapped behind its own pawns.' },
+  k: { tag: 'smotheredMate', name: 'Smothered mates', tip: 'The king is boxed in by its own friends. Call a knight!' },
+  l: { tag: 'deflection', name: 'Pull it away', tip: 'Force a guard to leave its job.' },
+  m: { tag: 'attraction', name: 'Lure it in', tip: 'Invite a piece onto a bad square.' },
+  n: { tag: 'capturingDefender', name: 'Remove the guard', tip: 'Take the defender first, then the prize.' },
+  o: { tag: 'sacrifice', name: 'Sacrifices', tip: 'Give something up to win something bigger.' },
+  p: { tag: 'promotion', name: 'New queens', tip: 'A pawn is nearly home.' },
+  q: { tag: 'trappedPiece', name: 'Trapped pieces', tip: 'A piece has nowhere safe to go.' },
+  r: { tag: 'defensiveMove', name: 'Great defence', tip: 'You are in trouble. Find the move that saves you.' },
+  s: { tag: 'pawnEndgame', name: 'Pawn endings', tip: 'Kings and pawns only. Count the steps.' },
+  t: { tag: 'rookEndgame', name: 'Rook endings', tip: 'Active rooks win endings.' },
+  u: { tag: 'zugzwang', name: 'Zugzwang', tip: 'Any move they make will hurt them.' },
+  v: { tag: 'quietMove', name: 'Quiet moves', tip: 'No check and no capture, but very strong.' },
+  w: { tag: 'kingsideAttack', name: 'King attacks', tip: 'Bring your pieces towards their king.' },
+  x: { tag: 'enPassant', name: 'En passant', tip: 'The special pawn capture!' },
+  y: { tag: 'intermezzo', name: 'Surprise moves', tip: "Don't take back yet. There is something better first." },
+  z: { tag: 'advantage', name: 'Win material', tip: 'Find the move that wins something.', hidden: true },
+};
+export const themeByTag = (tag: string) => Object.entries(THEMES).find(([, t]) => t.tag === tag)![0];
