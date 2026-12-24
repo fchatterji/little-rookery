@@ -7,17 +7,18 @@ import { WORDS } from '../src/content/training';
 import { THEMES } from '../src/content/themes';
 import { Chess, gameEnd, sqOf, type Color } from '../src/core/chess';
 import { tapAnswer, fewest } from '../src/core/steps';
+import type { Drill } from '../src/content/lesson-types';
 let bad = 0; const err = (...a: unknown[]) => { bad++; console.log('✗', ...a); };
 const SF = '/usr/games/stockfish', has = existsSync(SF);
 const sf = has ? spawn(SF) : null; let on: (l: string) => void = () => {}; if (sf) createInterface({ input: sf.stdout }).on('line', (l) => on(l));
 sf?.stdin.write('setoption name MultiPV value 60\n');
 const evalAll = (fen: string, depth = 14) => new Promise<{ m: string; s: number }[]>((res) => { const L: { m: string; s: number }[] = []; on = (l) => { const k = / multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/.exec(l); if (k) L[+k[1] - 1] = { m: k[4], s: k[2] === 'mate' ? Math.sign(+k[3]) * (10000 - Math.abs(+k[3])) : +k[3] }; if (l.startsWith('bestmove')) res(L); }; sf!.stdin.write(`ucinewgame\nposition fen ${fen}\ngo depth ${depth}\n`); });
 const lib = readFileSync('public/data/puzzles.txt', 'utf8').split('\n').map((l) => l.split('|'));
-const count = (tag: string, lo: number, hi: number) => { const c = Object.entries(THEMES).find(([, t]) => t.tag === tag)?.[0]; return c ? lib.filter((p) => +p[2] >= lo && +p[2] <= hi && p[3].includes(c)).length : 0; };
+const count = ({ tag, lo, hi, quick }: Drill) => { const c = Object.entries(THEMES).find(([, t]) => t.tag === tag)?.[0]; return c ? lib.filter((p) => +p[2] >= lo && +p[2] <= hi && p[3].includes(c) && (!quick || p[1].split(' ').length === 2)).length : 0; };
 async function main() {
   const ids = new Set<string>();
   for (const r of RANKS) {
-    for (const t of r.test) if (count(t.tag, t.lo, t.hi) < 12) err('test', r.id, t);
+    for (const t of r.test) if (count(t) < 12) err('test', r.id, t);
     for (const l of r.lessons) {
       if (ids.has(l.id)) err('dup id', l.id); ids.add(l.id);
       for (let i = 0; i < l.steps.length; i++) {
@@ -48,7 +49,7 @@ async function main() {
           if (s.t === 'collect' || s.t === 'take') { const f = fewest(s.fen, s.t === 'collect' ? s.stars : null, s.t === 'collect' ? s.rocks : []); if (f !== s.par) err(w, `par ${s.par} but fewest is ${f}`); }
           if (s.t === 'play' && has) { const L = await evalAll(s.fen); if (s.goal !== 'draw' && L[0].s < 500) err(w, 'not winning', L[0]); }
         }
-        if (s.t === 'drill' && count(s.tag, s.lo, s.hi) < Math.max(10, s.n * 2)) err(w, 'few puzzles', count(s.tag, s.lo, s.hi));
+        if (s.t === 'drill') for (const d of [s, ...(s.mix ?? [])]) if (count(d) < Math.max(10, s.n * 2)) err(w, 'few puzzles', d.tag, count(d));
       }
     }
   }
