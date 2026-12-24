@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
+import './styles/board.css';
 import './styles/lessons.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
 import { Icon } from './ui/icons';
