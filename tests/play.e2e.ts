@@ -93,6 +93,33 @@ const seed = (o: object, active: string | null = 'test') => { const s = JSON.par
 const start = async (p: Page, s: string, h: string) => { await p.evaluate(([x, y]) => { dispatchEvent(new StorageEvent('storage', { key: 'little-rookery', newValue: x })); location.hash = '#/' + y; }, [s, h]); await p.waitForTimeout(150); };
 const active = (p: Page) => p.evaluate(() => { const a = document.activeElement as HTMLElement; return `${a.tagName} ${a.className} ${a.getAttribute('aria-label') ?? a.innerText}`.replace(/\s+/g, ' '); });
 const game = (fen: string, coach = false) => ({ id: 'g', date: 1, bot: 'dot', variant: 'chess', start: fen, moves: [], me: 0, result: null, coach });
+/** Children tap twice, put a second finger on the board and hold a piece while something else happens. Here with all animations, which the other jobs switch off. */
+jobs.careless = async () => {
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }); await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ startRank: 6, place: { id: 'values', i: 0, slips: 0, v: 3 } }));
+  const p = await c.newPage(), broke: string[] = []; p.on('pageerror', (x) => broke.push(x.message)); await p.goto(URL_ + '#/lesson/values');
+  const twice = async (x: number, y: number) => { await p.touchscreen.tap(x, y); await p.waitForTimeout(120); await p.touchscreen.tap(x, y); await p.waitForTimeout(700); };
+  for (const n of [2, 3]) { await p.waitForTimeout(500); const r = (await btn(p, 'Got it').boundingBox())!; await twice(r.x + r.width / 2, r.y + r.height / 2); await p.locator('.count', { hasText: `${n} / ` }).waitFor(); } if (await p.locator('.option.no').count()) throw Error('the second tap answered the question');
+  await at(p, 'board'); await p.locator('.board.live').waitFor(); await p.waitForTimeout(1500); const mid = (q: string) => p.evaluate((x) => { const r = document.querySelector(`[data-sq=${x}]`)!.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, q);
+  const [x, y] = await mid('g1'); await twice(x, y); if ((await p.locator('.board .dot').count()) !== 2) throw Error('two quick taps put the piece down again');
+  // One finger drags the e-pawn while another touches the a-pawn.
+  const cdp = await c.newCDPSession(p), [e2, e4, a2] = [await mid('e2'), await mid('e4'), await mid('a2')], touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: number[][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', e2); await touch('touchMove', [e2[0], e2[1] - 30]); await touch('touchStart', [e2[0], e2[1] - 30], a2); await touch('touchMove', e4, [a2[0] + 20, a2[1] - 40]); await touch('touchEnd', e4); await touch('touchEnd'); await p.waitForTimeout(900);
+  if (!(await fenOf(p)).startsWith('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP')) throw Error('the drag with two fingers ended as ' + (await fenOf(p))); const lost = await p.evaluate(() => { const b = document.querySelector('.board')!.getBoundingClientRect(), w = b.width / 8; return [...document.querySelectorAll('.board .pc')].filter((e) => { const r = e.getBoundingClientRect(), x = (r.x - b.x) / w, y = (r.y - b.y) / w; return Math.abs(x - Math.round(x)) > 0.05 || Math.abs(y - Math.round(y)) > 0.05; }).length; }); if (lost) throw Error(lost + ' pieces are not on a square');
+  await at(p, 'practice/%'); await p.locator('.board.live').waitFor(); if (broke.length) throw Error(broke[0]); await c.close();
+};
+/** Runs through the pages while their parts are still on the way. The last one must always come. */
+jobs.hurry = async () => {
+  for (const gap of [0, 15, 40, 90]) for (const [to, name] of [['train', 'Training'], ['me', 'My nest'], ['play', 'Play'], ['lesson/board', 'The board']]) {
+    const [p, c] = await open(); for (const h of ['learn', to, 'puzzles', to, '', to]) { await at(p, h); await p.waitForTimeout(gap); } await p.locator('h1', { hasText: name }).waitFor(); if (!(await p.title()).includes(name)) { await p.waitForTimeout(1500); if (!(await p.title()).includes(name)) throw Error('the title is ' + (await p.title())); } await c.close();
+  }
+};
+/** One damaged player comes back from the spare copy, and a tab that slept does not show or save what is old. */
+jobs.twotabs = async () => {
+  const [p, c] = await open(), two = JSON.parse(save); two.profiles[0].stars = 7; two.profiles.push({ ...two.profiles[0], id: 'two', name: 'Kim', stars: 21 }); const all = JSON.stringify(two); two.profiles[1].stars = null; const damaged = JSON.stringify(two);
+  await p.evaluate(([x, y]) => { addEventListener('pagehide', () => { localStorage.setItem('little-rookery', y); localStorage.setItem('little-rookery-copy', x); }); }, [all, damaged]); await p.reload(); await at(p, 'me'); await p.locator('.purse', { hasText: '7' }).first().waitFor();
+  await p.evaluate(() => { location.hash = '#/'; }); const names = await p.evaluate(() => new Promise<string[]>((r) => { document.querySelector<HTMLElement>('.nav-me')?.click(); setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery-copy')!).profiles.map((x: any) => x.name + (x.stars ?? '?'))), 300); })); if (names.join() !== 'Robin7,Kim21') throw Error('the spare copy lost a player: ' + names);
+  await p.evaluate((x) => { const s = JSON.parse(x); s.profiles[0].stars = 99; localStorage.setItem('little-rookery', JSON.stringify(s)); document.dispatchEvent(new Event('visibilitychange')); }, all); await p.locator('.purse', { hasText: '99' }).first().waitFor(); await c.close();
+};
 jobs.keyboard = async () => {
   const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(450); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
   await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.tile', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');

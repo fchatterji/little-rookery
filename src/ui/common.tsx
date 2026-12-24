@@ -14,8 +14,9 @@ const depth = (r: string[]) => (TAB.includes(r[0] ?? '') ? 0 : (DEEP[r[0]] ?? 1)
 /** Where a new page comes from: further in from the right, back from the left, and along the row of tabs. */
 const way = (a: string[], b: string[]) => { const d = depth(b) - depth(a) || (depth(a) ? 1 : TAB.indexOf(b[0] ?? '') - TAB.indexOf(a[0] ?? '')); return d < 0 ? 'back' : 'on'; };
 let arrived = 0;
+const plain = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
 export function useRoute(): string[] {
-  const get = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const get = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(plain);
   const [r, set] = useState(get), was = useRef(r);
   useEffect(() => { const f = () => { hush(); const now = get(), root = document.documentElement; root.dataset.way = way(was.current, now); was.current = now; clearTimeout(arrived); arrived = window.setTimeout(() => { delete root.dataset.way; }, 750); set(now); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   return r;
@@ -93,9 +94,14 @@ export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) 
 export function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return <label class="toggle"><span>{children}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => { set((e.target as HTMLInputElement).checked); sfx('tap'); }} /><b /></label>;
 }
-/** Pip walks on the spot. This only shows when something takes a while. */
-export const Loading = ({ text = 'Getting things ready...' }: { text?: string }) => { const ref = useSeen<HTMLDivElement>(); return <div ref={ref} class="loading waiting"><Bird outfit={PIP} round={false} size={110} move="walk" /><i class="ground" /><p>{text}</p></div>; };
-export const Trouble = ({ again, text = 'I could not open the puzzle box. Check the internet and try again.' }: { again: () => void; text?: string }) => <div class="loading"><Bird outfit={PIP} round={false} size={120} mood="oops" /><p>{text}</p><Btn onClick={again} icon="again">Try again</Btn></div>;
+/** Some pages show nothing but this at first. Then it is the main part of the page. */
+const useMain = (ref: { current: HTMLElement | null }) => useLayoutEffect(() => { if (!ref.current!.closest('main')) ref.current!.setAttribute('role', 'main'); }, []);
+/** Pip walks on the spot. This only shows when something takes a while. When it takes long there is a way out, because a page with a board has no menu on a phone. */
+export const Loading = ({ text = 'Getting things ready...' }: { text?: string }) => {
+  const ref = useSeen<HTMLDivElement>(), [long, setLong] = useState(false); useEffect(() => { const t = setTimeout(() => setLong(true), 7000); return () => clearTimeout(t); }, []); useMain(ref);
+  return <div ref={ref} class="loading waiting"><Bird outfit={PIP} round={false} size={110} move="walk" /><i class="ground" /><p>{long ? 'This takes a while. The internet is slow today.' : text}</p>{long && <Btn href="#/" kind="soft" icon="home">Fly home</Btn>}</div>;
+};
+export const Trouble = ({ again, text = 'I could not open the puzzle box. Check the internet and try again.' }: { again: () => void; text?: string }) => { const ref = useRef<HTMLDivElement>(null); useMain(ref); return <div ref={ref} class="loading"><Bird outfit={PIP} round={false} size={120} mood="oops" /><p role="alert">{text}</p><Btn onClick={again} icon="again">Try again</Btn><Btn href="#/" kind="plain">Fly home</Btn></div>; };
 /** If a screen breaks, the child still gets a way home. */
 export class Safe extends Component<{ children: ComponentChildren }, { bad: boolean }> {
   state = { bad: false };
@@ -106,11 +112,27 @@ export class Safe extends Component<{ children: ComponentChildren }, { bad: bool
 /** With a keyboard or a screen reader, focus must not get lost when a button goes away. It moves to the board, the next big button or the page title. */
 export function keepFocus() {
   let keys = false; const lost = () => { const a = document.activeElement; return !a || a === document.body || (a.matches('.board:not(.live)') && !!document.querySelector('.side .btn.big')); };
-  const find = () => { if (!lost()) return; const m = document.querySelector('.sheet') ?? document.querySelector('main'); if (!m) return; const t = m.querySelector<HTMLElement>('.board.live') ?? m.querySelector<HTMLElement>('.side .btn.big, .finish .btn, .loading .btn, .sheet .btn, .welcome .btn.gold, .option') ?? m.querySelector<HTMLElement>('h1, h2'); if (!t) return; if (/^H/.test(t.tagName)) t.tabIndex = -1; t.focus({ preventScroll: !t.matches('.btn') }); };
+  const find = () => { if (!lost()) return; const m = document.querySelector('.sheet') ?? document.querySelector('main, [role=main]'); if (!m) return; const t = m.querySelector<HTMLElement>('.board.live') ?? m.querySelector<HTMLElement>('.side .btn.big, .finish .btn, .loading .btn, .sheet .btn, .welcome .btn.gold, .option') ?? m.querySelector<HTMLElement>('h1, h2'); if (!t) return; if (/^H/.test(t.tagName)) t.tabIndex = -1; t.focus({ preventScroll: !t.matches('.btn') }); };
   const soon = () => { for (const ms of [60, 350, 900, 1300]) setTimeout(find, ms); };
   document.addEventListener('keydown', (e) => { keys = true; if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') soon(); });
   document.addEventListener('pointerdown', () => { keys = false; });
-  window.addEventListener('hashchange', () => { if (keys) soon(); });
+  // A new page tells its name: in the title of the window, and to a screen reader, which hears nothing when the button it was on is gone.
+  const name = () => { const h = document.querySelector<HTMLElement>('main h1'), t = h?.textContent?.trim(); document.title = t && location.hash.length > 2 ? `${t} · Little Rookery` : 'Little Rookery'; if (h && !keys && lost()) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+  const here = () => { if (keys) soon(); for (const ms of [250, 1000]) setTimeout(name, ms); }; window.addEventListener('hashchange', here); window.addEventListener('page-here', here); setTimeout(name, 600);
+}
+/** Children tap twice, and hold a key down. When the first tap already changed the page under the finger, the second one was not meant for what is there now. */
+export function oneTap() {
+  let last = { t: -1e4, x: 0, y: 0, on: null as Element | null };
+  const thing = (e: Element | null) => e?.closest('button, a, input, label, .board') ?? null;
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.detail) return; // from a keyboard or a screen reader
+    const on = thing(e.target as Element);
+    if (e.timeStamp - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30 && on && on !== last.on && thing(document.elementFromPoint(last.x, last.y)) !== last.on) { e.preventDefault(); e.stopPropagation(); return; }
+    last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on };
+  }, true);
+  for (const x of ['keydown', 'change']) document.addEventListener(x, () => { last.t = -1e4; }, true); // something else came in between, so this is no double tap
+  document.addEventListener('touchstart', () => {}, { passive: true }); // an iPhone shows a button going down only when somebody listens
+  document.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).matches('button, a')) e.preventDefault(); }, true);
 }
 /** Loads something and shows a friendly message if it fails. */
 export function useLoad<T>(f: () => Promise<T>, deps: unknown[]): [T | null, boolean, () => void] {

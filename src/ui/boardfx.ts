@@ -186,7 +186,7 @@ export class BoardFx {
   private bits([x, y]: XY, n: number, delay: number, kind: 'puff' | 'spark' | 'glint', far = 1) {
     for (let i = 0; i < n; i++) {
       const b = make('bit ' + kind, kind === 'puff' ? this.low : this.high), a = (i / n) * Math.PI * 2 + Math.random() * 0.5, r = (kind === 'puff' ? 42 : 58) * far * (0.8 + Math.random() * 0.5), cx = Math.cos(a) * r, cy = Math.sin(a) * r * (kind === 'puff' ? 0.6 : 1); b.style.cssText = `left:${(x + 0.5) * 12.5}%;top:${(y + (kind === 'puff' ? 0.72 : 0.5)) * 12.5}%;${kind === 'puff' ? '' : `background:${COLORS[i % 6]}`}`;
-      const to = (k: number, z: number, turn = 0, dy = 0) => `translate(${(cx * k) / 8}cqw,${(cy * k + dy) / 8}cqw) rotate(${turn}deg) scale(${z})`;
+      const own = kind === 'glint' ? 28.8 : 40, to = (k: number, z: number, turn = 0, dy = 0) => `translate(${((cx * k) / own) * 100}%,${((cy * k + dy) / own) * 100}%) rotate(${turn}deg) scale(${z})`; // in parts of its own size, see .bit
       run(b, kind === 'puff' ? [{ transform: to(0.2, 0.3), opacity: 0.95 }, { transform: to(1, 1), opacity: 0 }] : [{ transform: to(0.3, 0.2), opacity: 1 }, { transform: to(0.9, 1.1, 70), opacity: 1, offset: 0.5 }, { transform: to(1.15, 0.2, 150, 14), opacity: 0 }], { duration: kind === 'puff' ? 380 : 520 + Math.random() * 220, delay, fill: 'forwards', easing: 'cubic-bezier(.15,.7,.4,1)' }, () => b.remove());
     }
   }

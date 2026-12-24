@@ -74,7 +74,7 @@ const opens = (fen: unknown) => { try { return typeof fen === 'string' && !!new 
 const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Array.isArray(g.moves) && g.moves.every((m: unknown) => typeof m === 'string') && (g.me === 0 || g.me === 1);
 /** Fill in anything missing, so old saves and hand-edited backups still open. */
 function repair(raw: any): Save {
-  const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); if (!s.extra || typeof s.extra !== 'object') s.extra = {};
+  const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); s.extra = Object.fromEntries(Object.entries(s.extra ?? {}).filter(([k, v]) => k.endsWith(today()) && typeof v === 'number')); // minutes added today
   s.profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter(isProfile).map((p) => {
     const d = newProfile(p.name, p.outfit.body, 0, false);
     // A field of the wrong kind gets its starting value; the rest of the profile is kept.
@@ -90,12 +90,15 @@ function repair(raw: any): Save {
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;
   return s;
 }
-let save: Save;
-/** The last save that opened fine is kept as a spare. If the main one is damaged, the spare is used. */
+let save: Save, seen: string | null = null; // `seen` is the text that was last read or written here
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const parse = (t: string | null) => { try { const x = JSON.parse(t || 'null'); return x && typeof x === 'object' ? x : null; } catch { return null; } };
+/** The last save that opened fine is kept as a spare. Whatever is damaged in the main one, all of it or one player, comes from the spare. */
 function open(): Save {
-  let raw: string | null = null; try { raw = localStorage.getItem(KEY); } catch { return repair(null); }
-  if (raw) try { const s = repair(JSON.parse(raw)); if (s.profiles.length) try { localStorage.setItem(COPY, raw); } catch { /* no room for a spare */ } return s; } catch { /* damaged: try the spare */ }
-  try { return repair(JSON.parse(localStorage.getItem(COPY) || 'null')); } catch { return repair(null); }
+  seen = read(KEY); const raw = parse(seen), s = repair(raw), bad: any[] | null = Array.isArray(raw?.profiles) ? raw.profiles.filter((p: any) => !isProfile(p)) : null;
+  if (bad && !bad.length) { if (s.profiles.length) try { localStorage.setItem(COPY, seen!); } catch { /* no room for a spare */ } return s; }
+  const spare = repair(parse(read(COPY))); if (!bad) return spare;
+  s.profiles.push(...spare.profiles.filter((p) => !s.profiles.some((q) => q.id === p.id) && bad.some((b) => typeof b?.id !== 'string' || b.id === p.id))); return s;
 }
 save = open();
 
@@ -103,7 +106,7 @@ const subs = new Set<() => void>();
 let timer = 0;
 export let storageOk = true;
 function flush() {
-  clearTimeout(timer); timer = 0; const was = storageOk, text = JSON.stringify(save);
+  clearTimeout(timer); timer = 0; const was = storageOk, text = JSON.stringify(save); seen = text;
   try { localStorage.setItem(KEY, text); storageOk = true; } catch { try { localStorage.removeItem(COPY); localStorage.setItem(KEY, text); storageOk = true; } catch { storageOk = false; } }
   if (was !== storageOk) subs.forEach((f) => f());
 }
@@ -112,8 +115,12 @@ function changed() { subs.forEach((f) => f()); if (!timer) timer = window.setTim
 const flushIfNew = () => { if (timer) flush(); };
 window.addEventListener('pagehide', flushIfNew);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushIfNew(); });
-// Another tab saved: take its version so two tabs don't overwrite each other. Each tab keeps its own player.
-window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { try { const mine = save.active; save = repair(JSON.parse(e.newValue)); if (mine && save.profiles.some((p) => p.id === mine)) save.active = mine; subs.forEach((f) => f()); } catch { /* ignore */ } } });
+/** Another tab saved: take its version so two tabs don't overwrite each other. Each tab keeps its own player. */
+function take(text: string | null) { const raw = parse(text); if (!raw || text === seen) return; seen = text; const mine = save.active; save = repair(raw); if (mine && save.profiles.some((p) => p.id === mine)) save.active = mine; subs.forEach((f) => f()); }
+window.addEventListener('storage', (e) => { if (e.key === KEY) take(e.newValue); });
+// A tab that slept, or a page the back button brought back, has missed what the others saved.
+const wake = () => { if (!document.hidden && !timer) take(read(KEY)); };
+document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
 
 export const getSave = () => save;
 export function updateSave(f: (s: Save) => void) { f(save); changed(); }

@@ -13,7 +13,7 @@ import { hello } from '../core/talk';
 import { sfx, autoSay } from '../core/sound';
 import { useMe } from '../state/store';
 import { suggested, pawnsFirst } from '../core/pace';
-import { Card } from './Puzzles';
+import { Card } from '../ui/small';
 export { Game } from './Game';
 export { Review, OwnPuzzles } from './Review';
 

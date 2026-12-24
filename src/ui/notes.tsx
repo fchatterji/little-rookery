@@ -6,12 +6,13 @@ import { Icon } from './icons';
 import { BADGES } from '../content/badges';
 import { me, useToasts, type Toast } from '../state/store';
 import { sfx } from '../core/sound';
+import { mix } from './small';
 import { burst, calm, fly, middle, tapped, useCount } from './motion';
 
 /** A medal with a ribbon. */
 export function Medal({ icon, color, size = 74, plain }: { icon: string; color: string; size?: number; /** Without the ribbon. */ plain?: boolean }) {
-  return <span class="badge-pic medal" style={{ width: size + 'px', height: size + 'px', '--c': color }}><svg viewBox="0 0 80 80" aria-hidden="true">{!plain && <><path d="M22 46L12 78l12-5 7 8 9-28z" fill="color-mix(in srgb, var(--c) 72%, #22304a)" /><path d="M58 46l10 32-12-5-7 8-9-28z" fill="color-mix(in srgb, var(--c) 72%, #22304a)" /></>}
-    <path d="M40 2l6.500 5.600 8.500-1.300 3.400 7.900 8.200 2.800-.2 8.600 6.200 6-3.900 7.700 3.900 7.700-6.200 6 .2 8.600-8.200 2.800-3.400 7.900-8.500-1.300L40 78l-6.500-5.600-8.500 1.300-3.400-7.900-8.200-2.800.2-8.600-6.200-6 3.900-7.700L7.400 33l6.200-6-.2-8.600 8.200-2.800L25 6.300l8.500 1.300z" transform="translate(8 6.500) scale(.8)" fill="var(--c)" stroke="color-mix(in srgb, var(--c) 60%, #22304a)" stroke-width="2" /><circle cx="40" cy="38" r="22" fill="color-mix(in srgb, var(--c) 82%, #fff)" stroke="#ffffffb0" stroke-width="3" /></svg><i><Icon n={icon} size={size * 0.38} /></i></span>;
+  return <span class="badge-pic medal" style={{ width: size + 'px', height: size + 'px', '--c': color }}><svg viewBox="0 0 80 80" aria-hidden="true">{!plain && <><path d="M22 46L12 78l12-5 7 8 9-28z" fill={mix(color, 72)} /><path d="M58 46l10 32-12-5-7 8-9-28z" fill={mix(color, 72)} /></>}
+    <path d="M40 2l6.500 5.600 8.500-1.300 3.400 7.900 8.200 2.800-.2 8.600 6.200 6-3.900 7.700 3.900 7.700-6.200 6 .2 8.600-8.200 2.800-3.400 7.900-8.500-1.300L40 78l-6.500-5.600-8.500 1.300-3.400-7.900-8.200-2.800.2-8.600-6.200-6 3.900-7.700L7.400 33l6.200-6-.2-8.600 8.200-2.800L25 6.300l8.500 1.300z" transform="translate(8 6.500) scale(.8)" fill="var(--c)" stroke={mix(color, 60)} stroke-width="2" /><circle cx="40" cy="38" r="22" fill={mix(color, 82, '#ffffff')} stroke="#ffffffb0" stroke-width="3" /></svg><i><Icon n={icon} size={size * 0.38} /></i></span>;
 }
 const Nest = () => <svg viewBox="0 0 80 66" width="68" height="56" aria-hidden="true"><g class="nest-eggs"><ellipse cx="30" cy="24" rx="9" ry="12" fill="#fff3d9" stroke="#22304a" stroke-width="2.500" /><ellipse cx="50" cy="24" rx="9" ry="12" fill="#bfe6dc" stroke="#22304a" stroke-width="2.500" /></g><path d="M4 28q36 12 72 0-2 34-36 34T4 28z" fill="#b07a45" stroke="#22304a" stroke-width="2.500" stroke-linejoin="round" /><path d="M10 38q30 12 60-1M17 49q22 9 45-1M22 32l12 24M58 32L46 58" stroke="#e0b77c" stroke-width="3" fill="none" stroke-linecap="round" /></svg>;
 

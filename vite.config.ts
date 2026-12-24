@@ -2,7 +2,9 @@ import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { build } from 'esbuild';
+import { withOlder } from './scripts/older-css.ts';
 
 /** Writes sw.js with the full list of built files, so the whole app is available offline after the first visit. */
 function offline(): Plugin {
@@ -18,4 +20,21 @@ function offline(): Plugin {
     },
   };
 }
-export default defineConfig({ base: './', plugins: [preact(), offline()], worker: { format: 'es' }, build: { target: 'es2021', chunkSizeWarningLimit: 900 } });
+/** Keeps the steps of the lessons out of the first file. In their place comes an outline, see src/content/lessons.ts. */
+function apart(): Plugin {
+  const file = resolve('src/content/lessons.ts'), all = resolve('src/content/lessons/all.ts');
+  return {
+    name: 'lessons-apart', apply: 'build', enforce: 'pre',
+    async load(id) {
+      if (id !== file) return;
+      const js = (await build({ entryPoints: [all], bundle: true, format: 'esm', write: false })).outputFiles[0].text, { RANKS } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+      const outline = RANKS.map((r: any) => ({ ...r, lessons: r.lessons.map(({ steps, page, ...l }: any) => ({ ...l, steps: steps.length, page: !!page })) }));
+      return { moduleType: 'js', code: `export const RANKS = JSON.parse(${JSON.stringify(JSON.stringify(outline))});
+RANKS.forEach((r) => r.lessons.forEach((l) => { l.steps = Array(l.steps); l.page = l.page ? {} : undefined; }));
+export const LESSONS = RANKS.flatMap((r, rank) => r.lessons.map((l) => ({ ...l, rank })));
+export const lessonById = (id) => LESSONS.find((l) => l.id === id);
+let run; export const loadSteps = () => (run ??= import('./lessons/all').then((full) => { const L = full.RANKS.flatMap((r) => r.lessons); RANKS.flatMap((r) => r.lessons).forEach((l, i) => Object.assign(l, L[i])); LESSONS.forEach((l, i) => Object.assign(l, L[i])); }, (e) => { run = undefined; throw e; }));` };
+    },
+  };
+}
+export default defineConfig({ base: './', plugins: [apart(), { name: 'older-browsers', apply: 'build', enforce: 'pre', transform: (code, id) => (id.endsWith('.css') ? { code: withOlder(code), map: null } : null) }, preact(), offline()], worker: { format: 'es' }, build: { target: 'es2021', cssTarget: ['safari15.4', 'chrome100', 'firefox103'], chunkSizeWarningLimit: 420 } });
