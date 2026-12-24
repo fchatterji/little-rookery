@@ -1,7 +1,7 @@
 import { Chess, gameEnd, mFlags, mFrom, mTo, F_CAP, type Color, type Variant } from './chess';
 import { think } from './brain';
 import { NAME } from './spot';
-import { why, danger } from './coach';
+import { why, danger, plain } from './coach';
 import type { Line } from './engine';
 export type Grade = 'wow' | 'best' | 'good' | 'ok' | 'oops' | 'uhoh' | 'forced';
 export const GRADES: Record<Grade, { name: string; color: string; mark: string }> = {
@@ -34,7 +34,7 @@ export async function review(start: string, moves: string[], variant: Variant, o
     if (!alive()) return null; if (!line) throw new Error('no answer from the engine'); pos.push({ fen: g.fen(), line, checks: [...checks] }); onStep(i);
     if (i < moves.length) { if (!g.play(moves[i])) break; if (g.inCheck()) checks[1 - g.turn]++; }
   }
-  const out: Ply[] = [];
+  const out: Ply[] = [], usual = (l: Line) => (variant === 'chess' ? l : plain(l));
   for (let i = 0; i + 1 < pos.length; i++) {
     const c = new Chess(pos[i].fen), by = c.turn, A = pos[i].line!, B = pos[i + 1].line!; const m = c.find(moves[i])!; const san = c.san(m), bm = c.find(A.move);
     const mine = A.score, got = -B.score; const same = A.move === moves[i]; const loss = same ? 0 : Math.max(0, winPct(mine) - winPct(got));
@@ -42,7 +42,7 @@ export async function review(start: string, moves: string[], variant: Variant, o
     if (grade === 'best' && !(mFlags(m) & F_CAP)) { const p = c.b[mFrom(m)] & 7, t = mTo(m); if (V[p] >= 3 && got > -60 && mine < 900) { c.make(m); const at = c.attackers(t, c.turn).map((s) => V[c.b[s] & 7] || 99); if (at.some((v) => v < V[p] - 1) && c.legal().some((x) => mTo(x) === t) && got > 80) grade = 'wow'; c.undo(); } }
     // A missed mate in one is worth showing, even when the game is still easily won.
     if (A.mate === 1 && !same && !(B.score <= -30000) && ['best', 'good', 'wow'].includes(grade)) grade = 'ok';
-    out.push({ uci: moves[i], san, fen: pos[i + 1].fen, by, cp: by ? -got : got, mate: undefined, best: A.move, bestSan: bm !== undefined ? c.san(bm) : '', loss, grade, note: explain(c, moves[i], A, B.move ? B : null, grade), line: A, reply: B.move ? B : null });
+    out.push({ uci: moves[i], san, fen: pos[i + 1].fen, by, cp: by ? -got : got, mate: undefined, best: A.move, bestSan: bm !== undefined ? c.san(bm) : '', loss, grade, note: variant !== 'chess' && A.mate === 1 && !same && B.score > -30000 ? `You could win at once here! ${bm !== undefined ? c.san(bm) : ''} does it.` : explain(c, moves[i], usual(A), B.move ? usual(B) : null, grade), line: A, reply: B.move ? B : null });
   }
   return out;
 }
