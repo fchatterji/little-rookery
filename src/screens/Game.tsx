@@ -82,8 +82,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   };
   const myTurn = () => {
     setBusy(false); setStep(0); asked.current = null; setTip((t) => (t?.kind === 'praise' || t?.kind === 'tell' ? { ...t, arrows: undefined, marks: undefined } : null)); if (!s.coach) return;
-    const m = ponder(); void m.had.then((d) => {
-      if (!alive.current || !d || m.fen !== g.current.fen()) return; const mate = d.tag === 'mate' || d.tag === 'net'; if (!mate && (hushed.current < 2 || saw.current > 2 || points(g.current, mine) > 8)) return;
+    const m = ponder(); void Promise.all([m.had, m.a]).then(([d, A]) => {
+      // With a checkmate on the board, a warning would point the wrong way.
+      if (!alive.current || !d || m.fen !== g.current.fen() || (A[0]?.mate ?? 0) > 0) return; const mate = d.tag === 'mate' || d.tag === 'net'; if (!mate && (hushed.current < 2 || saw.current > 2 || points(g.current, mine) > 8)) return;
       asked.current = d; hushed.current = 0; setTip({ kind: 'ask', text: d.ask, mood: 'think', more: { text: d.tell, arrows: d.arrows, marks: d.marks } }); sayNext(d.ask);
     });
   };
