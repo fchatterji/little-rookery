@@ -71,7 +71,7 @@ export async function fly(kind: Bit, n: number, from: Pt, to: () => Pt | null, a
   const of = Math.min(8, n); if (calm()) { at?.(of, of); return; }
   if (delay) await wait(delay); const goal = to(); if (!goal) { at?.(of, of); return; }
   await Promise.all(Array.from({ length: of }, async (_, k) => {
-    const b = bit(kind, 28, from), a = Math.PI * (1.1 + (0.8 * (k + 0.5)) / of), r = 34 + Math.random() * 26, mx = Math.cos(a) * r, my = Math.sin(a) * r, dx = goal.x - from.x, dy = goal.y - from.y, side = (k % 2 ? 1 : -1) * (24 + Math.random() * 30);
+    const b = bit(kind, 28, from), a = Math.PI * (1.1 + (0.8 * (k + 0.5)) / of), r = 34 + Math.random() * 26, mx = Math.max(18 - from.x, Math.min(innerWidth - 22 - from.x, Math.cos(a) * r)), my = Math.sin(a) * r, dx = goal.x - from.x, dy = goal.y - from.y, side = (k % 2 ? 1 : -1) * (24 + Math.random() * 30);
     await b.animate([
       { transform: 'translate(0,0) scale(.2)', opacity: 0, easing: 'cubic-bezier(.2,.9,.4,1)' }, { transform: `translate(${mx}px,${my}px) scale(1.150) rotate(${side}deg)`, opacity: 1, offset: 0.34, easing: 'cubic-bezier(.5,0,.8,.6)' },
       { transform: `translate(${mx + (dx - mx) * 0.55 + side}px,${my + (dy - my) * 0.5}px) scale(1) rotate(${side * 3}deg)`, opacity: 1, offset: 0.74, easing: 'linear' }, { transform: `translate(${dx}px,${dy}px) scale(.62) rotate(${side * 5}deg)`, opacity: 1 },

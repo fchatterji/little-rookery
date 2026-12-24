@@ -77,14 +77,14 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
 }
 const CONF = ['#ef6351', '#f5a524', '#ffd84d', '#5fae54', '#3a86c8', '#9a62c7', '#f48fb1'];
 /** Two poppers, one from each side. Paper, streamers, stars and small feathers fly up, slow down and flutter to the ground. */
-export function Confetti({ n = 54 }: { n?: number }) {
+export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) {
   const ref = useRef<HTMLDivElement>(null), bits = useRef(Array.from({ length: n }, (_, i) => ({ c: CONF[i % 7], k: i % 9 === 0 ? 'star' : i % 7 === 0 ? 'plume' : i % 5 === 0 ? 'curl' : 'paper', w: 8 + Math.random() * 7 })));
   useEffect(() => {
     const box = ref.current; if (!box || calm()) return; const W = innerWidth, H = innerHeight, all = [...box.children].map((e, i) => {
-      const left = i % 2 === 0, x0 = left ? -10 : W + 10, y0 = H * 0.72, vx = (left ? 1 : -1) * W * (0.25 + Math.random() * 0.75), vy = H * (0.75 + Math.random() * 0.75), spin = (Math.random() - 0.5) * 1100, flip = 500 + Math.random() * 900, sway = 14 + Math.random() * 26, f0 = Math.random() * 6, T = 2.6 + Math.random() * 1.1, K = 14;
+      const left = i % 2 === 0, x0 = left ? -30 : W + 30, y0 = H * 0.72, vx = (left ? 1 : -1) * W * (0.25 + Math.random() * 0.75), vy = H * (0.75 + Math.random() * 0.75), spin = (Math.random() - 0.5) * 1100, flip = 500 + Math.random() * 900, sway = 14 + Math.random() * 26, f0 = Math.random() * 6, T = 2.6 + Math.random() * 1.1, K = 14;
       // Air slows them down: fast at first, then a gentle fall from side to side.
       const at = (t: number) => { const s = 1 - Math.exp(-2.4 * t), x = x0 + vx * s + Math.sin(t * 3 + f0) * sway * Math.min(1, t), y = y0 - vy * s + H * 0.34 * t * Math.min(1.300, t); return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(spin * s).toFixed(0)}deg) rotateX(${((flip * t) % 3600).toFixed(0)}deg)`; };
-      return e.animate(Array.from({ length: K + 1 }, (_, k) => ({ transform: at((k / K) * T), opacity: k > K - 2 ? (K - k) / 2 : 1 })), { duration: T * 1000, delay: Math.random() * 160, fill: 'both' });
+      return e.animate(Array.from({ length: K + 1 }, (_, k) => ({ transform: at((k / K) * T), opacity: k > K - 2 ? (K - k) / 2 : 1 })), { duration: T * 1000, delay: delay + Math.random() * 160, fill: 'both' });
     });
     return () => all.forEach((a) => a.cancel());
   }, []);
