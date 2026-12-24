@@ -334,7 +334,7 @@ export class Chess {
   }
 }
 
-export type EndReason = 'checkmate' | 'stalemate' | 'repetition' | 'fifty' | 'material' | 'hill' | 'threecheck' | 'promotion' | 'captured' | 'blocked' | 'resign';
+export type EndReason = 'checkmate' | 'stalemate' | 'repetition' | 'fifty' | 'material' | 'hill' | 'threecheck' | 'promotion' | 'captured' | 'blocked' | 'resign' | 'agreed';
 export interface GameEnd { winner: Color | null; reason: EndReason }
 
 const HILL = [27, 28, 35, 36];

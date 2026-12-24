@@ -2,12 +2,12 @@ import type { Rank } from './lesson-types';
 const E = '8/8/8/8/8/8/8/8 w - - 0 1';
 
 export const EGG: Rank = {
-  id: 'egg', name: 'Egg', about: 'Meet the board and all the pieces', color: '#ef6351', test: [{ tag: 'hangingPiece', lo: 300, hi: 420 }],
+  id: 'egg', name: 'Egg', about: 'Meet the board and all the pieces', color: '#ef6351', test: [{ tag: 'hangingPiece', lo: 330, hi: 400 }],
   lessons: [
     { id: 'board', name: 'The board', icon: 'board', about: 'Rows, columns and square names', steps: [
       { t: 'say', text: 'Hello! I am Pip. This is a chess board. It has 64 squares, half light and half dark.', fen: E },
-      { t: 'say', text: 'Lines that go up are called *files*. They have letters, from a to h. This is the e-file.', fen: E, marks: { e1: 'look', e2: 'look', e3: 'look', e4: 'look', e5: 'look', e6: 'look', e7: 'look', e8: 'look' } },
-      { t: 'say', text: 'Lines that go across are called *ranks*. They have numbers, from 1 to 8. This is rank 4.', fen: E, marks: { a4: 'look', b4: 'look', c4: 'look', d4: 'look', e4: 'look', f4: 'look', g4: 'look', h4: 'look' } },
+      { t: 'tap', text: 'Lines that go up are called *files*. They have letters. This is the e-file. Tap its top square!', fen: E, ask: { squares: ['e8'] }, hint: 'Follow the golden line all the way up.', praise: 'Yes! That is the top of the e-file.', marks: { e1: 'look', e2: 'look', e3: 'look', e4: 'look', e5: 'look', e6: 'look', e7: 'look', e8: 'look' } },
+      { t: 'tap', text: 'Lines that go across are called *ranks*. They have numbers. This is rank 4. Tap its last square, on the right!', fen: E, ask: { squares: ['h4'] }, hint: 'Slide along the golden line to the right, up to the h-file.', praise: 'Yes! That is the end of rank 4.', marks: { a4: 'look', b4: 'look', c4: 'look', d4: 'look', e4: 'look', f4: 'look', g4: 'look', h4: 'look' } },
       { t: 'say', text: 'Put the letter and the number together and every square has a name. This one is *e4*.', fen: E, marks: { e4: 'good' } },
       { t: 'tap', text: 'Your turn! Tap the square *c3*.', fen: E, ask: { squares: ['c3'] }, hint: 'Find the letter c at the bottom, then go up to row 3.' },
       { t: 'tap', text: 'Now tap *g6*.', fen: E, ask: { squares: ['g6'] }, hint: 'Letter g first, then number 6.' },
@@ -22,6 +22,15 @@ export const EGG: Rank = {
       { t: 'collect', text: 'Rooks cannot jump over rocks. Find a way around.', fen: '8/8/8/8/8/8/8/R7 w - - 0 1', stars: ['a7', 'g7'], rocks: ['a4', 'd7'], par: 5, hint: 'Slide sideways first, then go up.' },
       { t: 'take', text: 'To take a piece, land on its square. Take both pawns!', fen: '8/3p3p/8/8/8/8/8/3R4 w - - 0 1', par: 2 },
       { t: 'quiz', text: 'How does a rook move?', options: ['In straight lines', 'On slants', 'One step at a time'] },
+    ] },
+    { id: 'pawn', name: 'The pawn', icon: 'p1', about: 'Small steps forward', steps: [
+      { t: 'say', text: 'This is a *pawn*. It moves one step forward. On its very first move it may go two steps.', fen: '8/8/8/8/8/8/4P3/8 w - - 0 1', demo: ['e2e4', 'e4e5'], arrows: ['e2e3', 'e2e4'] },
+      { t: 'say', text: 'Pawns are funny. They move straight, but they take on a slant, one step.', fen: '8/8/8/3p1p2/4P3/8/8/8 w - - 0 1', arrows: ['e4d5', 'e4f5'], demo: ['e4d5'] },
+      { t: 'tap', text: 'Tap every square this pawn can move to or take on.', fen: '8/8/8/8/8/2p5/1P6/8 w - - 0 1', ask: { moves: 'b2' }, hint: 'One step, two steps, or take on a slant.' },
+      { t: 'move', text: 'Take the pawn!', fen: '8/8/8/2p5/3P4/8/8/8 w - - 0 1', ok: ['d4c5'], free: true },
+      { t: 'tap', text: 'The way ahead is blocked. This pawn can only do one thing. Tap the square.', fen: '8/8/8/4nr2/4P3/8/8/8 w - - 0 1', ask: { moves: 'e4' }, hint: 'Pawns cannot take what is straight ahead.' },
+      { t: 'take', text: 'Zigzag up the board and take all the pawns.', fen: '8/8/8/2p5/3p4/2p5/1P6/8 w - - 0 1', par: 3 },
+      { t: 'quiz', text: 'Can pawns move backwards?', options: ['No, never', 'Yes, one step', 'Only when they take'] },
     ] },
     { id: 'bishop', name: 'The bishop', icon: 'p3', about: 'Slides along the slants', steps: [
       { t: 'say', text: 'This is a *bishop*. It moves on slanted lines, called *diagonals*, as far as it wants.', fen: '8/8/8/8/3B4/8/8/8 w - - 0 1', demo: ['d4g7', 'g7h6', 'h6c1'], arrows: ['d4h8', 'd4a7', 'd4a1', 'd4g1'] },
@@ -58,29 +67,27 @@ export const EGG: Rank = {
       { t: 'take', text: 'Gobble up the pawns with your knight.', fen: '8/8/2p5/4p3/6p1/4p3/8/3N4 w - - 0 1', par: 4, hint: 'Take e3 first. Then follow the trail.' },
       { t: 'collect', text: 'A puzzle! Get to the star right next to you.', fen: '8/8/8/8/4N3/8/8/8 w - - 0 1', stars: ['e5'], par: 3, hint: 'It takes three hops to land next door.' },
     ] },
-    { id: 'pawn', name: 'The pawn', icon: 'p1', about: 'Small steps forward', steps: [
-      { t: 'say', text: 'This is a *pawn*. It moves one step forward. On its very first move it may go two steps.', fen: '8/8/8/8/8/8/4P3/8 w - - 0 1', demo: ['e2e4', 'e4e5'], arrows: ['e2e3', 'e2e4'] },
-      { t: 'say', text: 'Pawns are funny. They move straight, but they take on a slant, one step.', fen: '8/8/8/3p1p2/4P3/8/8/8 w - - 0 1', arrows: ['e4d5', 'e4f5'], demo: ['e4d5'] },
-      { t: 'tap', text: 'Tap every square this pawn can move to or take on.', fen: '8/8/8/8/8/2p5/1P6/8 w - - 0 1', ask: { moves: 'b2' }, hint: 'One step, two steps, or take on a slant.' },
-      { t: 'move', text: 'Take the pawn!', fen: '8/8/8/2p5/3P4/8/8/8 w - - 0 1', ok: ['d4c5'], free: true },
-      { t: 'tap', text: 'This pawn is blocked by a knight. It can only do one thing. Tap the square.', fen: '8/8/8/4nr2/4P3/8/8/8 w - - 0 1', ask: { moves: 'e4' }, hint: 'Pawns cannot take what is straight ahead.' },
-      { t: 'take', text: 'Zigzag up the board and take all the pawns.', fen: '8/8/8/2p5/3p4/2p5/1P6/8 w - - 0 1', par: 3 },
-      { t: 'quiz', text: 'Can pawns move backwards?', options: ['No, never', 'Yes, one step', 'Only when they take'] },
-    ] },
     { id: 'setup', name: 'Ready to start', icon: 'flag', about: 'Set up the board and take turns', steps: [
       { t: 'say', text: 'This is how every game begins. Pawns stand in front. White always moves first, and then you take turns.', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
-      { t: 'say', text: 'Rooks go in the corners. Knights stand next to them, then bishops.', fen: '8/8/8/8/8/8/8/RNB2BNR w - - 0 1', marks: { a1: 'look', h1: 'look', b1: 'look', g1: 'look', c1: 'look', f1: 'look' } },
+      { t: 'tap', text: 'Rooks go in the corners. Knights stand next to them, then bishops. Tap the two knights!', fen: '8/8/8/8/8/8/8/RNB2BNR w - - 0 1', ask: { squares: ['b1', 'g1'] }, hint: 'The knights look like horses.', praise: 'Rook, knight, bishop. The same on both sides!' },
       { t: 'say', text: 'The queen likes her own colour. The white queen starts on a light square, and the king stands beside her.', fen: '8/8/8/8/8/8/8/3QK3 w - - 0 1', marks: { d1: 'good' } },
       { t: 'quiz', text: 'Which piece starts in the corner?', options: ['Rook', 'Knight', 'Queen'], fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
       { t: 'move', text: 'Start a game! Move the pawn in front of your king two steps.', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', ok: ['e2e4'], free: true, hint: 'The king is on e1. Move the pawn from e2 to e4.' },
       { t: 'move', text: 'Now jump a knight towards the middle.', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', ok: ['g1f3', 'b1c3'], free: true, hint: 'Try the knight on g1.', no: 'A knight on the edge has fewer squares. Aim for the middle.' },
       { t: 'quiz', text: 'Who moves first in chess?', options: ['White', 'Black', 'The youngest player'] },
     ] },
+    { id: 'snack', name: 'Free snacks', icon: 'gift', about: 'Take what nobody guards', steps: [
+      { t: 'say', text: 'If nobody guards a piece, you can take it for free. Yum! Look for a free snack on every move.', fen: '6k1/5ppp/8/1n6/8/3B4/5PPP/6K1 w - - 0 1', arrows: ['d3b5'], demo: ['d3b5'] },
+      { t: 'move', text: 'Your rook sees a free snack. Take it!', fen: '6k1/5ppp/8/8/3b4/8/5PPP/3R2K1 w - - 0 1', ok: ['d1d4'], free: true, hint: 'Look straight up from your rook.' },
+      { t: 'move', text: 'Your queen can reach two pieces. One has a guard. Take the free one!', fen: '6k1/5pp1/4p3/3n3b/8/8/5PPP/3Q2K1 w - - 0 1', ok: ['d1h5'], free: true, no: 'Look again. A pawn on e6 guards the knight.', hint: 'The knight has a pawn beside it, one step on the slant. The bishop has nobody.', praise: 'Yum! Nobody could take back.' },
+      { t: 'move', text: 'Now your knight is hungry. What can it take for free?', fen: '6k1/5pp1/5p2/2r5/4N3/8/5PPP/6K1 w - - 0 1', ok: ['e4c5'], free: true, no: 'That one has a guard, or it is only an empty square. Look for a lonely piece!', hint: 'Two steps to the side, one step up.', praise: 'A whole rook! What a snack.' },
+      { t: 'drill', text: 'Find the free snacks. The other side moves first, then it is your turn.', tag: 'hangingPiece', lo: 330, hi: 390, n: 4 },
+    ] },
   ],
 };
 
 export const HATCHLING: Rank = {
-  id: 'hatchling', name: 'Hatchling', about: 'Check, checkmate and the special moves', color: '#f5a524', test: [{ tag: 'mateIn1', lo: 420, hi: 540 }, { tag: 'hangingPiece', lo: 340, hi: 460 }],
+  id: 'hatchling', name: 'Hatchling', about: 'Check, checkmate and the special moves', color: '#f5a524', test: [{ tag: 'mateIn1', lo: 420, hi: 530 }, { tag: 'hangingPiece', lo: 360, hi: 460 }],
   lessons: [
     { id: 'values', name: 'What pieces are worth', icon: 'gem', about: 'Good trades and bad trades', steps: [
       { t: 'say', text: 'Some pieces are stronger than others. A pawn is worth 1. Knights and bishops are worth 3.', fen: '8/8/8/8/3PNB2/8/8/8 w - - 0 1' },
@@ -100,12 +107,12 @@ export const HATCHLING: Rank = {
       { t: 'move', text: 'Give check with your bishop.', fen: '4k3/8/8/8/2B5/8/5PPP/6K1 w - - 0 1', ok: ['c4b5'], free: true, no: 'Give check from far away, so the king cannot take your bishop.', hint: 'Find a slant that points at e8.' },
     ] },
     { id: 'escape', name: 'Getting out of check', icon: 'shield', about: 'Move, block or take', steps: [
-      { t: 'say', text: 'There are three ways to stop a check. One: *move* the king to a safe square.', fen: '4k3/8/8/8/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['e8d7'] },
+      { t: 'say', text: 'There are three ways out of a check. One: *move* the king to a safe square.', fen: '4k3/8/8/8/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['e8d7'] },
+      { t: 'move', text: 'You are in check. Move your king to a safe square.', fen: '6k1/8/8/8/8/6P1/5P2/r5K1 w - - 0 1', ok: ['g1g2', 'g1h2'], hint: 'The rook guards the whole bottom row.' },
       { t: 'say', text: 'Two: *block* the check. Put a piece in between.', fen: '4k3/3b4/8/8/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['d7e6'] },
+      { t: 'move', text: 'You are in check. Block it!', fen: '6k1/5ppp/8/8/8/8/3R1PPP/r5K1 w - - 0 1', ok: ['d2d1'], hint: 'Slide your rook between the king and the black rook.' },
       { t: 'say', text: 'Three: *take* the piece that gives check!', fen: '4k3/8/8/b7/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['a5e1'] },
       { t: 'move', text: 'You are in check. Take the attacker!', fen: '6k1/5ppp/8/8/8/2B5/5PPP/r5K1 w - - 0 1', ok: ['c3a1'] },
-      { t: 'move', text: 'You are in check. Block it!', fen: '6k1/5ppp/8/8/8/8/3R1PPP/r5K1 w - - 0 1', ok: ['d2d1'], hint: 'Slide your rook between the king and the black rook.' },
-      { t: 'move', text: 'You are in check. Move your king somewhere safe.', fen: '6k1/8/8/8/8/6P1/5P2/r5K1 w - - 0 1', ok: ['g1g2', 'g1h2'], hint: 'The rook guards the whole bottom row.' },
       { t: 'quiz', text: 'Can you block a check from a knight?', options: ['No, knights jump over', 'Yes, always'], fen: '6k1/8/8/8/8/5n2/5PPP/6K1 w - - 0 1' },
     ] },
     { id: 'mate', name: 'Checkmate', icon: 'crown', about: 'How to win the game', steps: [
@@ -124,6 +131,7 @@ export const HATCHLING: Rank = {
       { t: 'mate', text: 'Be careful: only a checkmate wins. Find it!', fen: '7k/8/6K1/8/8/8/5Q2/8 w - - 0 1', hint: 'Moving to f7 is stalemate! Try to give check on the back row.' },
       { t: 'say', text: 'If you are losing, stalemate can save you. If you are winning, always leave the king a move until you can give mate.', fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1' },
       { t: 'mate', text: 'One more. Mate, not stalemate!', fen: 'k7/8/1K6/8/8/8/8/2R5 w - - 0 1' },
+      { t: 'drill', text: 'Finish the game! Give mate, not stalemate.', tag: 'mateIn1', lo: 425, hi: 490, n: 2 },
     ] },
     { id: 'castling', name: 'Castling', icon: 'p4', about: 'Tuck your king into bed', steps: [
       { t: 'say', text: '*Castling* moves two pieces at once. The king goes two steps towards a rook, and the rook hops over him.', fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1', demo: ['e1g1'] },
@@ -143,18 +151,19 @@ export const HATCHLING: Rank = {
       { t: 'play', text: 'Walk a pawn home and make a queen before black can stop you.', fen: '8/8/8/8/k7/8/5PPP/6K1 w - - 0 1', goal: 'promote', max: 12 },
     ] },
     { id: 'enpassant', name: 'En passant', icon: 'p1', about: 'The strangest move in chess', steps: [
-      { t: 'say', text: 'This move is rare and funny. If a pawn runs two steps and lands right beside your pawn, you may take it as if it had only gone one step.', fen: '8/3p4/8/4P3/8/8/8/8 b - - 0 1', demo: ['d7d5', 'e5d6'] },
-      { t: 'say', text: 'It is called *en passant*. That is French for "in passing". You must do it at once, or the chance is gone!', fen: '8/8/8/3pP3/8/8/8/8 w - d6 0 1', arrows: ['e5d6'] },
+      { t: 'say', text: 'A rare and funny move! When a pawn runs two steps and lands beside yours, you may take it as if it took one step.', fen: '8/3p4/8/4P3/8/8/8/8 b - - 0 1', demo: ['d7d5', 'e5d6'] },
+      { t: 'move', text: 'It is called *en passant*. That is French for "in passing". Try it: move your pawn to d6!', fen: '8/8/8/3pP3/8/8/8/8 w - d6 0 1', ok: ['e5d6'], free: true, hint: 'Step on the slant, behind the black pawn.', praise: 'You must do it at once, or the chance is gone!' },
       { t: 'move', text: 'Black just played d7 to d5. Take it en passant!', fen: '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', ok: ['e5d6'], free: true, hint: 'Move to d6, behind the black pawn.' },
       { t: 'move', text: 'Black just played g7 to g5. Do it again.', fen: '6k1/5p1p/8/5Pp1/8/8/6PP/6K1 w - g6 0 1', ok: ['f5g6'], free: true },
       { t: 'quiz', text: 'A black pawn went one step and stands beside yours. Can you take it en passant?', options: ['No, only after a two-step move', 'Yes, always'] },
       { t: 'quiz', text: 'When must you take en passant?', options: ['Right away, on your next move', 'Any time you like'] },
+      { t: 'drill', text: 'Look back! Is it a mate or a free piece? You find out.', tag: 'mateIn1', lo: 430, hi: 510, mix: [{ tag: 'hangingPiece', lo: 390, hi: 450 }], n: 4 },
     ] },
   ],
 };
 
 export const FLEDGLING: Rank = {
-  id: 'fledgling', name: 'Fledgling', about: 'Keep pieces safe and finish the game', color: '#71a84d', test: [{ tag: 'mateIn1', lo: 520, hi: 680 }, { tag: 'hangingPiece', lo: 420, hi: 650 }, { tag: 'backRankMate', lo: 600, hi: 760 }],
+  id: 'fledgling', name: 'Fledgling', about: 'Keep pieces safe and finish the game', color: '#71a84d', test: [{ tag: 'mateIn1', lo: 520, hi: 660, quick: true }, { tag: 'hangingPiece', lo: 420, hi: 560, quick: true }, { tag: 'backRankMate', lo: 600, hi: 780, quick: true }],
   lessons: [
     { id: 'safe', name: 'Is it safe?', icon: 'eye', about: 'Look before you leap', steps: [
       { t: 'say', text: 'A piece that nobody guards is *hanging*. Hanging pieces get eaten! Here the knight is hanging.', fen: '6k1/5ppp/8/3n4/8/1B6/5PPP/6K1 w - - 0 1', arrows: ['b3d5'] },
@@ -181,7 +190,7 @@ export const FLEDGLING: Rank = {
     ] },
     { id: 'queenmate', name: 'King and queen win', icon: 'p5', about: 'The most useful mate to know', steps: [
       { t: 'say', text: 'A queen needs her king to help. First she makes the box smaller and smaller.', fen: '8/8/8/3k4/8/8/1Q6/K7 w - - 0 1', demo: ['b2b4', 'd5e5'] },
-      { t: 'say', text: 'A good trick: put the queen a knight hop away from the king. Then copy his steps!', fen: '8/8/8/4k3/8/3Q4/8/K7 w - - 0 1', arrows: ['d3e5'] },
+      { t: 'move', text: 'A good trick: put the queen a knight hop away from the king. Then copy his steps! Try it.', fen: '8/8/8/4k3/8/8/8/KQ6 w - - 0 1', ok: ['b1d3', 'b1g6'], free: true, no: 'Think of an L shape between the queen and the king.', hint: 'From d3 a knight could hop to e5.', praise: 'Now he has less room, and he cannot touch her.' },
       { t: 'say', text: 'When he is on the edge, stop the queen and bring your king.', fen: '7k/3Q4/8/4K3/8/8/8/8 w - - 0 1', demo: ['e5f6', 'h8g8', 'd7g7'] },
       { t: 'mate', text: 'Deliver the mate.', fen: '6k1/3Q4/5K2/8/8/8/8/8 w - - 0 1' },
       { t: 'mate', text: 'And from the side.', fen: 'k7/3Q4/1K6/8/8/8/8/8 w - - 0 1' },
@@ -192,7 +201,7 @@ export const FLEDGLING: Rank = {
       { t: 'mate', text: 'Find the back-row mate.', fen: '2r3k1/5ppp/8/8/8/8/2Q2PPP/6K1 w - - 0 1' },
       { t: 'line', text: 'The back row is guarded once. Attack twice!', fen: '3r2k1/5ppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1', moves: ['d2d8'], praise: 'The rook is taken and it is mate!' },
       { t: 'move', text: 'Now keep YOUR king safe. Make a little window for him.', fen: '3r2k1/5pp1/7p/8/8/8/1R3PPP/6K1 w - - 0 1', ok: ['h2h3', 'g2g3', 'g2g4', 'h2h4', 'f2f3', 'f2f4'], free: true, no: 'He still has no window. Push a pawn!', hint: 'Push a pawn in front of your king.', praise: 'Now the king has a window to escape.' },
-      { t: 'drill', text: 'Real back-row mates.', tag: 'backRankMate', lo: 600, hi: 740, n: 3 },
+      { t: 'drill', text: 'Real back-row mates.', tag: 'backRankMate', lo: 600, hi: 740, quick: true, n: 3 },
     ] },
     { id: 'helper', name: 'Mate with a helper', icon: 'team', about: 'Queen plus a friend', steps: [
       { t: 'say', text: 'The queen is strongest with a helper. The helper guards her, so the king cannot take her.', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1', demo: ['h5f7'], arrows: ['c4f7'] },
@@ -216,6 +225,7 @@ export const FLEDGLING: Rank = {
       { t: 'move', text: 'A plus sign means check. Play *Re1+*.', fen: '4k3/8/8/8/8/8/8/3R2K1 w - - 0 1', ok: ['d1e1'], free: true },
       { t: 'move', text: 'The # sign means checkmate. Play *Qg7#*.', fen: '7k/8/5K2/6Q1/8/8/8/8 w - - 0 1', ok: ['g5g7'], free: true },
       { t: 'quiz', text: 'What does O-O mean?', options: ['Castling', 'A surprised face', 'A draw'] },
+      { t: 'drill', text: 'Look back! Mates and free pieces, all mixed up.', tag: 'mateIn1', lo: 540, hi: 640, quick: true, mix: [{ tag: 'hangingPiece', lo: 430, hi: 500, quick: true }, { tag: 'backRankMate', lo: 620, hi: 760, quick: true }], n: 3 },
     ] },
   ],
 };

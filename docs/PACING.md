@@ -1,0 +1,54 @@
+# Pacing
+
+How fast the game goes, and why. The choices live in `src/core/pace.ts`, the lessons in `src/content`, the worlds in `scripts/worlds.ts`. `tests/pacing.test.ts` holds what can be measured, `tests/saves.test.ts` keeps old progress safe.
+
+There is no data from real children. What is marked (guess) comes from judgement and a rough learner model. Change it when children show otherwise.
+
+## Three children in mind
+
+- **5 to 6, brand new.** Listens more than reads. Needs to touch the board soon.
+- **8, knows how the pieces move.** Reads slowly. Starts at Hatchling.
+- **10 to 12, knows forks and pins.** Starts at Glider. Is bored by free pieces.
+
+A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
+
+## Targets
+
+**Lessons**
+- At most 2 talking steps, and at most 65 words, before the child does something. Never three talking steps in a row. No step over 34 words.
+- A child touches a board within 5 taps of opening the game for the first time.
+- A new trick is practised in the same lesson. From Fledgling on, every rank also has a mixed drill that looks back at older tricks.
+- Drills go from easy to hard without a jump of more than 320 points.
+- A test asks only for tricks practised in its rank or before, hardly harder than the practice. A new try brings new puzzles.
+- Two-move answers arrive bit by bit. Lessons and tests up to Fledgling ask for one move.
+
+**Puzzles**
+- In a world, no step of more than 50 points from one puzzle to the next, and every lantern is a little harder than the last.
+- A new world starts easier than the last one ended, but not more than 200 points easier.
+- At most one more move per answer than in the world before. Never the same piece four times in a row.
+- A trick from a lesson the child has not had yet is shown before its first puzzle.
+- Practice aims 180 points below the child's score: about three in four right at the first try (guess). Journey and daily puzzles count for the score too. No more than two of the same kind in a row.
+- After a lantern with four or more misses, the easier practice is offered. When the journey is two ranks ahead of the lessons, practice is offered too. Nothing is locked.
+
+**Games**
+- First a pawn race, after the pawn lesson. First whole game after "Setting up".
+- Each character is a step up of about 140 to 360 rating points over the one before (measured with `tests/ladder.ts`, 109 to 190 games a pair).
+- After two losses in a row an easier friend is suggested. After 40 moves each, a game can end as a draw.
+
+**A visit**
+- After each thing, one clear button for the next. When the egg has hatched, nothing asks for more, and the game says that it is a good place to stop.
+- Practice comes in fives, the Try again box in tens.
+
+**Rewards**
+- The first badge comes with the first lesson. No more than three days of play without a badge or a level (guess, from the model).
+- Things earned in the same moment share one note. One big note at a time.
+
+**Time to look and read**
+- We plan for 100 words a minute (guess). Notes stay up for 1.9 to 3 seconds plus 0.45 seconds for each word.
+- A demo waits until the text can be started, then plays again once the slowest readers are done. In calm mode it plays once.
+- The other side waits 0.95 seconds before the first move of a puzzle and 0.8 seconds before an answer. A wrong move stays for 1 second. In Three hearts the right move is shown after a miss, until the child taps.
+- After a game the last position stays visible for 1.7 seconds. With reading aloud on, a character waits until its sentence is over.
+
+## What never changes for the sake of pace
+
+No lost stars, no timers on learning, no reminders to come back, nothing locked again. Old saves open with everything a child had: when steps are put into a lesson, `was` in the lesson says where each old step went.

@@ -5,6 +5,8 @@ import type { Profile } from '../state/store';
 export interface Badge { id: string; name: string; how: string; icon: string; color: string; have: (p: Profile) => number; need: number }
 const wonBots = (p: Profile) => BOTS.filter((b) => p.bots[b.id]?.[0]).length;
 const lanterns = (p: Profile) => p.worlds.reduce((n, w) => n + Math.floor(w / 5), 0);
+/** Older children start with a high score. It counts once they have solved some puzzles. */
+const rated = (p: Profile) => (p.solved >= 10 ? p.rating : 0);
 const C = ['#ef6351', '#f5a524', '#71a84d', '#2f9488', '#3a86c8', '#7d4fb0'];
 const RAW: (Omit<Badge, 'color'> & { color?: string })[] = [
   { id: 'first-lesson', name: 'First flight', how: 'Finish a lesson', icon: 'learn', have: (p) => Object.keys(p.lessons).length, need: 1 },
@@ -18,8 +20,8 @@ const RAW: (Omit<Badge, 'color'> & { color?: string })[] = [
   { id: 'puzzle-10', name: 'Puzzler', how: 'Solve 10 puzzles', icon: 'puzzle', have: (p) => p.solved, need: 10 },
   { id: 'puzzle-100', name: 'Puzzle fan', how: 'Solve 100 puzzles', icon: 'puzzle', have: (p) => p.solved, need: 100 },
   { id: 'puzzle-500', name: 'Puzzle hero', how: 'Solve 500 puzzles', icon: 'puzzle', have: (p) => p.solved, need: 500 },
-  { id: 'rating-800', name: 'Sharp eyes', how: 'Reach puzzle score 800', icon: 'target', have: (p) => p.rating, need: 800 },
-  { id: 'rating-1200', name: 'Eagle eyes', how: 'Reach puzzle score 1200', icon: 'target', have: (p) => p.rating, need: 1200 },
+  { id: 'rating-800', name: 'Sharp eyes', how: 'Reach puzzle score 800', icon: 'target', have: (p) => rated(p), need: 800 },
+  { id: 'rating-1200', name: 'Eagle eyes', how: 'Reach puzzle score 1200', icon: 'target', have: (p) => rated(p), need: 1200 },
   { id: 'race-win', name: 'Quick beak', how: 'Win a puzzle race', icon: 'bolt', have: (p) => p.raceWins, need: 1 },
   { id: 'survive-15', name: 'Lion heart', how: 'Solve 15 in Three hearts', icon: 'heart', have: (p) => p.bestSurvival, need: 15 },
   { id: 'win-1', name: 'First win', how: 'Beat a character', icon: 'play', have: wonBots, need: 1 },

@@ -8,7 +8,7 @@ It installs like an app, works offline, has no ads, no accounts and no tracking.
 ```
 npm install
 npm run dev        # local development
-npm test           # rules, engine and content checks
+npm test           # rules, engine, content, pacing and old saves
 npm run build      # makes dist/
 ```
 
@@ -19,8 +19,9 @@ npm run build      # makes dist/
 - `src/core` rules, engine, worker, sounds
 - `src/content` lessons, worlds, bots, glossary, training positions
 - `src/screens` and `src/ui` the interface and all artwork (SVG in code)
-- `scripts/puzzles.ts` builds the puzzle files
-- `docs/REQUIREMENTS.md` what the app does and why
+- `src/core/pace.ts` what comes next, how hard and how long
+- `scripts/puzzles.ts` builds the puzzle files, `scripts/worlds.ts` lays out the worlds
+- `docs/REQUIREMENTS.md` what the app does and why, `docs/PACING.md` how fast it goes and why
 
 ## Credits
 

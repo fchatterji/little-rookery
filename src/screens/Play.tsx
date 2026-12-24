@@ -10,12 +10,10 @@ import { moveSound } from '../ui/Solver';
 import { Chess, gameEnd, mFlags, F_CAP, mTo, toPgn, type Color, type GameEnd } from '../core/chess';
 import { think, botMove } from '../core/brain';
 import { review, accuracy, GRADES, winPct, type Ply, type Grade } from '../core/review';
-import { sfx, autoSay, hush } from '../core/sound';
-import { useMe, update, reward, log, type SavedGame, type Profile } from '../state/store';
+import { sfx, autoSay, hush, quiet } from '../core/sound';
+import { useMe, update, reward, log, type SavedGame } from '../state/store';
+import { suggested, chessWins, pawnsFirst, eggReady } from '../core/pace';
 import { Card } from './Puzzles';
-
-export const wins = (p: Profile, id: string) => p.bots[id]?.[0] ?? 0;
-export const suggested = (p: Profile) => BOTS.find((b) => !wins(p, b.id)) ?? BOTS[13];
 
 export function Play() {
   const p = useMe(), s = suggested(p), c = p.current;
@@ -34,7 +32,7 @@ export function Play() {
 }
 
 export function Setup({ bot, mode }: { bot: string; mode?: string }) {
-  const p = useMe(), b = botById(bot); const [m, setM] = useState(mode ?? 'chess'), [side, setSide] = useState<'w' | 'b' | '?'>('w'), [coach, setCoach] = useState(b.level < 9), [ask, setAsk] = useState(false); const [w, l, d] = p.bots[b.id] ?? [0, 0, 0];
+  const p = useMe(), b = botById(bot); const [m, setM] = useState(mode ?? (pawnsFirst(p) ? 'pawnrace' : 'chess')), [side, setSide] = useState<'w' | 'b' | '?'>('w'), [coach, setCoach] = useState(b.level < 9), [ask, setAsk] = useState(false); const [w, l, d] = p.bots[b.id] ?? [0, 0, 0];
   const start = () => { const S = modeById(m); const mine: 0 | 1 = side === 'w' ? 0 : side === 'b' ? 1 : Math.random() < 0.5 ? 0 : 1; update((q) => { q.current = { id: Date.now().toString(36), date: Date.now(), bot: b.id, variant: S.id, start: S.start(), moves: [], me: mine, result: null, coach }; }); go('/game'); };
   return <main class="page setup"><Top title={b.name} back="#/play" read />
     <div class="setup-head"><Critter kind={b.animal} size={150} /><div><p>{b.blurb}</p><p class="tip"><Icon n="hint" size={18} /> {b.tip}</p><p class="muted">Level {b.level} of 14. {w + l + d ? `You won ${w}, lost ${l}, drew ${d}.` : 'You have not played yet.'}</p></div></div>
@@ -50,7 +48,7 @@ const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 const VAL = [0, 1, 3, 3, 5, 9, 0], NM = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const ahead = (g: Chess, side: Color) => [...g.b].reduce((n, x) => n + (x >> 3 === side ? 1 : -1) * VAL[x & 7], 0);
 function replay(s: SavedGame) { const g = new Chess(s.start), checks: [number, number] = [0, 0]; for (const u of s.moves) { if (!g.play(u)) break; if (g.inCheck()) checks[1 - g.turn]++; } return { g, checks }; }
-const END: Record<string, string> = { checkmate: 'Checkmate', stalemate: 'Stalemate. No moves left', repetition: 'The same position came three times', fifty: 'Fifty moves without a capture', material: 'Not enough pieces to checkmate', hill: 'The king reached the hill', threecheck: 'Three checks', promotion: 'A pawn made it home', captured: 'All pawns are gone', blocked: 'Everyone is stuck', resign: 'You stopped the game' };
+const END: Record<string, string> = { checkmate: 'Checkmate', stalemate: 'Stalemate. No moves left', repetition: 'The same position came three times', fifty: 'Fifty moves without a capture', material: 'Not enough pieces to checkmate', hill: 'The king reached the hill', threecheck: 'Three checks', promotion: 'A pawn made it home', captured: 'All pawns are gone', blocked: 'Everyone is stuck', resign: 'You stopped the game', agreed: 'You both said: let us call it a draw' };
 
 /** Pieces a side has lost, compared with the starting position. */
 function Lost({ g, start, side, set }: { g: Chess; start: string; side: Color; set: string }) {
@@ -82,14 +80,15 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
       const r = (q.bots[b.id] ??= [0, 0, 0]); const firstWin = res === 'win' && !r[0]; r[res === 'win' ? 0 : res === 'loss' ? 1 : 2]++; log(q, 'games');
       const stars = res === 'win' ? (helped.current ? 3 : 5) + (firstWin ? Math.ceil(b.level / 2) : 0) : 1, gems = res === 'win' ? 3 + Math.ceil(b.level / 2) + (firstWin ? 5 : 0) : res === 'draw' ? 3 : 2; q.stars += stars; q.gems += gems; setOut({ stars, gems });
     });
-    setTimeout(() => alive.current && setClose(true), 900);
+    // Time to look at the last position before the result covers it.
+    setTimeout(() => alive.current && setClose(true), 1700);
   };
   const applied = (u: string) => { const c = g.current; if (!c.play(u)) return null; moves.current.push(u); if (c.inCheck()) checks.current[1 - c.turn]++; moveSound(c); store(); re(); return gameEnd(c, M.engine, checks.current); };
   const botTurn = async () => {
     const id = ++turnId.current; setBusy(true); const t = Date.now(); const h = moves.current.length; let u = '';
     try { u = await botMove(s.start, moves.current, b, M.engine, checks.current); } catch { /* fall through */ }
     if (!u) { const L = g.current.legal(); u = L.length ? g.current.uci(L[Math.floor(Math.random() * L.length)]) : ''; }
-    await new Promise((r) => setTimeout(r, Math.max(0, 550 + Math.random() * 500 - (Date.now() - t)))); if (!alive.current || id !== turnId.current || h !== moves.current.length || !u) return;
+    await new Promise((r) => setTimeout(r, Math.max(0, 550 + Math.random() * 500 - (Date.now() - t)))); await quiet(2500); if (!alive.current || id !== turnId.current || h !== moves.current.length || !u) return;
     const e = applied(u); const last = g.current.stack[g.current.stack.length - 1]; if (e) { finish(e); return; } setBusy(false);
     if (g.current.inCheck()) chat(pick(b.say.check)); else if (last.cap && Math.random() < 0.7) chat(pick(b.say.capture)); else if (Math.random() < 0.18) chat(pick(b.say.idle));
   };
@@ -114,7 +113,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const hint = async () => { const f = g.current.fen(); setPip('Let me think...'); const L = await think(f, { ms: 700, variant: M.engine, checks: [...checks.current] }); if (!alive.current || f !== g.current.fen() ) return; if (!L[0]) { setPip('I am not sure. What do you think?'); return; } helped.current = true; store(); if (arrow.length || pip.startsWith('Look')) { setArrow([L[0].move.slice(0, 4)]); setPip('I would play this.'); } else { const q = NM[g.current.b[g.current.find(L[0].move)! & 63] & 7]; setPip(`Look at your ${q} on ${L[0].move.slice(0, 2)}. Tap Hint again to see the move.`); } };
   const c = g.current, last = moves.current[moves.current.length - 1] ?? null; const sans = useMemo(() => { const x = new Chess(s.start); return moves.current.map((u) => { const m = x.find(u)!; const t = x.san(m); x.make(m); return t; }); }, [moves.current.length]);
   const threat = s.coach && !busy && !end && c.inCheck() ? 'Check! Move your king, block, or take the attacker.' : '';
-  const next = BOTS.find((x) => x.level > b.level && !wins(p, x.id)); const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null;
+  const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null, races = M.id === 'pawnrace' && pawnsFirst(p), sug = suggested(p);
+  // After a win a new friend, after a loss an easier one.
+  const next = res === 'win' ? (M.id === 'chess' ? BOTS.find((x) => x.level > b.level && !chessWins(p, x.id)) : races && sug.level > b.level ? sug : undefined) : res === 'loss' && (M.id === 'chess' || races) && sug.level < b.level ? sug : undefined, long = moves.current.length >= 80;
   // On a small screen the warning can land below the edge, so bring it up.
   const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (warn || pip) tips.current?.scrollIntoView({ block: 'nearest' }); }, [warn, pip]);
   const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.length]);
@@ -132,8 +133,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
           <div class="row tools">{end ? <><Btn kind="gold" href={M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? `#/review/${s.id}` : '#/play'}>{M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy} onClick={hint}>Hint</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>
         </div>
       </div>
-      {ask && <Sheet label="Stop the game?" onClose={() => setAsk(false)}><h2>Stop this game?</h2><p>You can also go back and carry on later. {b.name} will wait for you.</p><div class="row center"><Btn onClick={() => setAsk(false)}>Keep playing</Btn><Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: (1 - mine) as Color, reason: 'resign' }); }}>Give up</Btn></div></Sheet>}
-      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<div class={`versus ${res === 'win' ? 'won' : ''}`}><Bird outfit={p.outfit} size={110} mood={res === 'win' ? 'cheer' : 'happy'} /><Critter kind={b.animal} size={110} /></div><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.{res === 'loss' && ' Every game makes you stronger.'}</p>{out && <p class="earned"><Icon n="star" /> {out.stars} <Icon n="gem" /> {out.gems}</p>}<div class="row center">{M.id !== 'pawnrace' && moves.current.length > 3 && <Btn kind="gold" href={`#/review/${s.id}`}>Look back with Pip</Btn>}{res === 'win' && M.id === 'chess' && next && <Btn kind={moves.current.length > 3 ? 'main' : 'gold'} href={`#/setup/${next.id}`}>Meet {next.name}</Btn>}<Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></div></Sheet>}
+      {ask && <Sheet label="Stop the game?" onClose={() => setAsk(false)}><h2>Stop this game?</h2><p>{long ? 'This is a long game! You can carry on later, or call it a draw.' : `You can also go back and carry on later. ${b.name} will wait for you.`}</p><div class="row center"><Btn onClick={() => setAsk(false)}>Keep playing</Btn>{long && <Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: null, reason: 'agreed' }); }}>Call it a draw</Btn>}<Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: (1 - mine) as Color, reason: 'resign' }); }}>Give up</Btn></div></Sheet>}
+      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<div class={`versus ${res === 'win' ? 'won' : ''}`}><Bird outfit={p.outfit} size={110} mood={res === 'win' ? 'cheer' : 'happy'} /><Critter kind={b.animal} size={110} /></div><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.{res === 'loss' && ' Every game makes you stronger.'}</p>{out && <p class="earned"><Icon n="star" /> {out.stars} <Icon n="gem" /> {out.gems}</p>}<div class="row center">{M.id !== 'pawnrace' && moves.current.length > 3 && <Btn kind="gold" href={`#/review/${s.id}`}>Look back with Pip</Btn>}{next && <Btn kind={M.id !== 'pawnrace' && moves.current.length > 3 ? 'main' : 'gold'} href={`#/setup/${next.id}${races ? '/pawnrace' : ''}`}>{res === 'win' ? 'Meet' : 'Play'} {next.name}</Btn>}{eggReady(p) ? <Btn kind="soft" href="#/">Hatch your egg</Btn> : <Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn>}</div></Sheet>}
     </main>
   );
 }
