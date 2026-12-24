@@ -28,6 +28,10 @@
 .tale-card { margin-bottom: 14px; } .spot .dare { position: absolute; right: -6px; top: -4px; border-radius: 50%; box-shadow: 0 0 0 3px var(--gold); line-height: 0; background: #fff; }
 .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .tasks li { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 16px; padding: 8px 14px 8px 8px; font-weight: 700; } .tasks b { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #3b2703; display: grid; place-items: center; font: 800 1.05rem/1 var(--head); flex: none; }
 
+.not-yet > .rig { width: min(170px, 24dvh); height: auto; }
+/* The pieces a new child has met stand in the light. */
+.friends-met { display: flex; justify-content: center; gap: min(8px, 1.5vw); background: #fff; border-radius: 20px; padding: 10px; } .friends-met span { width: min(60px, 13vw); aspect-ratio: 1; opacity: .22; } .friends-met .on { opacity: 1; } .friends-met svg { width: 100%; height: 100%; }
+
 /* ---- the story ---- */
 html:has(.page.stage) { scrollbar-gutter: auto; }
 .page.stage { max-width: none; min-height: calc(100dvh - var(--tabs)); display: grid; grid-template-rows: minmax(0, 1fr) auto auto; align-content: end; justify-items: center; gap: 0; padding: 16px 16px 22px; position: relative; overflow: hidden; }
@@ -35,14 +39,24 @@ html:has(.page.stage) { scrollbar-gutter: auto; }
 .cast { display: flex; justify-content: center; align-items: flex-end; gap: clamp(4px, 3vw, 34px); }
 .actor { width: clamp(88px, min(27vw, 22dvh), 172px); display: grid; justify-items: center; transform: scale(.84); transform-origin: 50% 100%; opacity: .82; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .3s; } .actor.on { transform: none; opacity: 1; animation: speak .5s; } .actor svg { display: block; max-width: 100%; }
 .actor small { background: #fffffff0; color: var(--ink); border-radius: 99px; padding: 4px 12px 2px; font: 800 .92rem/1.2 var(--head); margin-top: -4px; position: relative; } .actor.on small { background: var(--gold); color: #3b2703; }
-.actor.glim { width: clamp(64px, min(20vw, 16dvh), 118px); } .actor.dot { width: clamp(72px, min(22vw, 18dvh), 130px); }
-.tale { width: 100%; max-width: 620px; display: grid; gap: 14px; margin-top: 14px; color: var(--ink); } .tale .bubble { min-height: 104px; align-content: center; box-shadow: 0 8px 30px #0003; } .tale .pip-face { display: none; } .finish .tale { max-width: 480px; margin-top: 0; } .finish .tale .bubble { min-height: 0; text-align: left; justify-items: start; } .tale .bubble::before { left: calc(50% - 10px); top: -10px; border: 10px solid transparent; border-bottom-color: #fff; border-top: 0; }
-.moth .wing { transform-origin: 50px 52px; animation: flutter 1.5s ease-in-out infinite alternate; } .glim .halo { transform-origin: 50px 52px; animation: halo 2.4s ease-in-out infinite alternate; }
+.actor.a-glim { width: clamp(64px, min(20vw, 16dvh), 118px); } .actor.a-dot { width: clamp(72px, min(22vw, 18dvh), 130px); }
+.tale { width: 100%; max-width: 620px; display: grid; gap: 14px; margin-top: 14px; color: var(--ink); } .tale .bubble { min-height: 104px; align-content: center; box-shadow: 0 8px 30px #0003; } .tale .pip-face { display: none; } .finish .tale { max-width: 480px; margin-top: 0; } .finish .tale .bubble { min-height: 0; text-align: left; justify-items: start; } .tale .bubble::before { left: calc(var(--tail, 50%) - 10px); top: -10px; border: 10px solid transparent; border-bottom-color: #fff; border-top: 0; }
+.moth .wing { transform-origin: 50px 52px; animation: wings 1.5s ease-in-out infinite alternate; } .glim .halo { transform-origin: 50px 52px; animation: halo 2.4s ease-in-out infinite alternate; }
 @keyframes speak { 0% { transform: scale(.84); } 45% { transform: translateY(-14px) scale(1.04); } 100% { transform: none; } }
-@keyframes flutter { from { transform: scaleX(1); } to { transform: scaleX(.84); } }
+@keyframes wings { from { transform: scaleX(1); } to { transform: scaleX(.84); } }
 @keyframes halo { from { transform: scale(.86); opacity: .3; } to { transform: scale(1.08); opacity: .6; } }
 .tale-book { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .chapter-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 14px; min-height: 112px; border-radius: 24px; padding: 14px; } .chapter-card.locked { filter: grayscale(.85); opacity: .75; } .chapter-card > div { background: #fffffff0; border-radius: 16px; padding: 9px 14px; display: grid; gap: 3px; color: var(--ink); } .chapter-card b { font: 800 1.15rem/1.2 var(--head); } .who-knows { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: #ffffffcc; color: var(--ink2); }
+/* The last scene: a crowd on the hill, a road of light, and a star on her way home. */
+.last-sky { position: relative; width: 100%; max-width: 860px; min-height: 0; align-self: stretch; container-type: size; } .last-sky > :is(.sister, .climber, .goodbye, .step) { position: absolute; translate: -50% -50%; }
+.sister { width: min(9cqw, 11cqh); animation: bob 4s ease-in-out infinite; } .climber { width: min(17cqw, 19cqh); z-index: 1; }
+.last-sky .step { --z: calc(min(2.4cqw, 2.6cqh) * var(--s)); width: calc(var(--z) * 1.7); height: var(--z); border-radius: 50%; background: #fff2b0; box-shadow: 0 0 calc(var(--z) * 1.4) calc(var(--z) * .5) #ffd45ecc; opacity: 0; transform: scale(.2); transition: opacity .4s, transform .5s var(--spring); } :is(.f1, .f2, .f3, .f4) .step { opacity: 1; transform: none; }
+.goodbye { width: min(17cqw, 18cqh); left: 24%; top: 47%; transition: transform 1.6s ease-in-out; } .goodbye.high { transform: translate(5cqw, -13cqh); }
+.fans { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: flex-end; } .fan { position: relative; width: min(15cqw, 21cqh); margin: 0 -1.2cqw; } .fan > svg { display: block; } .fans.back { bottom: min(9.500cqw, 14cqh); } .fans.back .fan { width: min(13cqw, 18cqh); } .fan.a-dot { width: min(11cqw, 15cqh); } .fan.on > .rig { animation: speak-up .5s; }
+.fan > .hand-lamp { position: absolute; right: 2%; bottom: 0; width: 34%; height: auto; overflow: visible; transition: transform .5s var(--spring); } .hand-lamp > * { transition: inherit; transition-property: opacity, fill; transition-duration: .4s; } .hand-lamp .glass { fill: #8c93a8; } .hand-lamp .shine { opacity: 0; } .finale:not(.f-1) .hand-lamp { transform: translateY(-60%); } .finale:not(.f-1) .glass { fill: #ffe27a; } .finale:not(.f-1) .shine { opacity: .55; }
+.finale .tale { margin-top: 20px; position: relative; } .finale .tale .bubble::before { display: none; } .speaker { position: absolute; top: -14px; left: 18px; z-index: 1; background: var(--gold); color: #3b2703; border-radius: 99px; padding: 5px 13px 3px; font: 800 .95rem/1.2 var(--head); } .the-end { background: #fff; border-radius: 24px; padding: 14px 20px 16px; text-align: center; box-shadow: 0 8px 30px #0003; } .the-end h2 { font-size: 1.7rem; }
+@media (max-height: 520px) and (orientation: landscape) { .page.stage { grid-template: minmax(0, 1fr) / minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; align-content: stretch; column-gap: 16px; } .stage-spot { grid-area: 1 / 1; align-self: start; } .cast { grid-area: 1 / 1; } .tale { grid-area: 1 / 2; align-self: center; margin-top: 0; } .page.stage .tale .bubble::before { display: none; } }
+@keyframes speak-up { 45% { transform: translateY(-12px) scale(1.06); } }
 @media (min-width: 900px) { .page.stage { min-height: 100dvh; } }
 @media (max-height: 640px) { .stage-spot { width: 90px; } .actor { width: min(22vw, 20dvh); } .tale .bubble { min-height: 76px; } }
 @media (prefers-reduced-motion: reduce) { .actor { transition: none; } }

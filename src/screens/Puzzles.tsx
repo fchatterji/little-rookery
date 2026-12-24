@@ -28,10 +28,10 @@ function score(x: Item, clean: boolean): number {
 const nameOf = (x: Item) => (isRiddle(x) ? KINDS[x.kind].name : x.themes.split('').filter((c) => c !== 'z').map((c) => THEMES[c].name)[0] ?? 'Win material');
 
 export function Puzzles() {
-  const p = useMe(), w = currentWorld(p), day = today(), h = hostOf(day);
+  const p = useMe(), w = currentWorld(p), day = today(), h = hostOf(day), all = p.worlds[w] >= 30, own = p.mine.filter((x) => !x.done).length;
   return (
     <main class="page"><Top title="Puzzles" read />
-      <a class="hero world" href="#/worlds"><Backdrop w={w} class="hero-bg" lit={p.worlds[w] / 30} /><div><small>Lantern Journey</small><h2>{WORLDS[w].name}</h2><p>{p.worlds[w] % 5 || !p.worlds[w] ? 'Solve puzzles to light the lanterns.' : 'A new lantern is waiting.'}</p><span class="btn gold"><span>{p.worlds.some((x) => x) ? 'Keep going' : 'Start the journey'}</span></span></div><Spot w={w} i={Math.min(5, Math.floor(p.worlds[w] / 5))} lit size={150} /></a>
+      <a class="hero world" href="#/worlds"><Backdrop w={w} class="hero-bg" lit={p.worlds[w] / 30} /><div><small>Lantern Journey</small><h2>{all ? 'All 72 lanterns shine!' : WORLDS[w].name}</h2><p>{all ? 'You did that. Every world is open, to play again.' : p.worlds[w] % 5 || !p.worlds[w] ? 'Solve puzzles to light the lanterns.' : 'A new lantern is waiting.'}</p><span class="btn gold"><span>{all ? 'Visit the worlds' : p.worlds.some((x) => x) ? 'Keep going' : 'Start the journey'}</span></span></div><Spot w={w} i={Math.min(5, Math.floor(p.worlds[w] / 5))} lit size={150} /></a>
       <div class="cards">
         <Card to="#/riddles" art={<Friend id="quill" size={58} />} c="#2f9488" t="The riddle tree" d="Twelve friends, and each asks something else" />
         <Card to="#/daily" icon="star" c="#f5a524" t="Puzzle of the day" d={p.daily[day] === undefined ? `Today: ${h.name}` : p.daily[day] ? 'Solved! Come back tomorrow' : 'Done for today'} done={p.daily[day] !== undefined} />
@@ -39,7 +39,8 @@ export function Puzzles() {
         <Card to="#/themes" icon="search" c="#3a86c8" t="Pick a trick" d="Forks, pins, mates and more" />
         <Card to="#/race" icon="bolt" c="#ef6351" t="Puzzle race" d={p.bestRace ? `Two minutes against a friend. Best: ${p.bestRace}` : 'Two minutes against a friend'} />
         <Card to="#/survival" icon="heart" c="#d6478a" t="Three hearts" d={p.bestSurvival ? `How far can you go? Best: ${p.bestSurvival}` : 'How far can you go?'} />
-        <Card to="#/missed" icon="again" c="#7d4fb0" t="Try again box" d={p.missed.length ? `${p.missed.length} tricky one${p.missed.length > 1 ? 's' : ''} inside` : 'Empty. Well done!'} />
+        <Card to="#/missed" icon="again" c="#7d4fb0" t="Try again box" d={p.missed.length ? `${p.missed.length} tricky one${p.missed.length > 1 ? 's' : ''} inside` : p.tried ? 'Empty. Well done!' : 'Puzzles that went wrong wait here'} />
+        {own > 0 && <Card to="#/again" icon="eye" c="#275f97" t="From your own games" d={`${own} chance${own > 1 ? 's' : ''} you missed. Can you see ${own > 1 ? 'them' : 'it'} now?`} />}
       </div>
     </main>
   );

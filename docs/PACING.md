@@ -30,6 +30,8 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 - A trick from a lesson the child has not had yet is shown before its first puzzle.
 - The middle puzzle of every lantern is a riddle, another kind than in the lantern before. The last lantern is a challenge: riddles of different kinds and one or two puzzles, with "Fewest moves" at the end. A lantern costs the same five answers as before.
 - A scene comes on the first visit of a world and after 2, 4 and 6 lanterns: two to four short lines, one tap each, and one tap to skip all of it. It never stands between a child and a lantern that was begun. What was heard can be read again in the story book.
+- The way on stands under the last line of a scene. A lantern is lit once, never a second time after its scene.
+- A child who does not know all six pieces yet is led through the lessons, with a pawn race after every second one. The first lantern is offered after the knight. The journey itself stays open, and says so.
 
 **Riddles**
 - Twelve kinds. Each has a friend who asks it, and asks in one sentence what to do.

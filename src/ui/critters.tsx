@@ -126,12 +126,12 @@ const A: Record<string, Animal> = {
     over: () => <><circle cx="51" cy="71" r="2.600" fill={INK} /><circle cx="69" cy="71" r="2.600" fill={INK} /><path d="M48 82l3 6 3-4M72 82l-3 6-3-4" fill="#fff" /><g class="x-smoke" fill="#d9cfe8"><P c="x-puff" o={[50, 66]}><circle cx="48" cy="64" r="5" /></P><P c="x-puff" o={[70, 66]}><circle cx="72" cy="64" r="5" /></P><P c="x-puff" o={[60, 60]}><circle cx="60" cy="60" r="4" /></P></g></>,
     front: () => <P c="x-flame" o={[60, 84]}><path d="M60 82q22 6 14 30-4-6-7-4 0 8-7 12-7-4-7-12-3-2-7 4-8-24 14-30z" fill="#ff9a3c" /><path d="M60 88q11 5 7 18-3-3-7 6-4-9-7-6-4-13 7-18z" fill="#ffe27a" /></P> },
 };
-/** One of the friends. `mood` changes face and posture, `talk` moves the mouth, `bare` leaves out the coloured tile so that it can stand in a scene. */
+/** One of the friends. `mood` changes face and posture, `talk` moves the mouth, `bare` leaves out the coloured tile so that it can stand in a scene. Whoever jumps may look out over the top of the tile. */
 export function Critter({ kind, size = 72, round = true, class: cls, mood = 'happy', talk, bare }: { kind: string; size?: number | string; round?: boolean; class?: string; mood?: Mood; talk?: boolean; bare?: boolean }) {
   const a = A[kind] ?? A.ladybird, f = a.face, ref = useSeen<SVGSVGElement>();
   return (
-    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`rig ${kind} m-${mood} ${bare ? 'bare' : ''} ${wee(size)} ${cls ?? ''}`} data-cast="" data-habit={mood === 'happy' || mood === 'think' ? a.habit : undefined} data-poke={a.poke} data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ borderRadius: round && !bare ? '28%' : 0, flex: 'none', display: 'block', '--neck': a.neck ? `${a.neck[0]}px ${a.neck[1]}px` : undefined }}>
-      {!bare && <><rect width="120" height="120" fill={a.bg} /><circle cx="60" cy="76" r="54" fill="#fff" opacity=".16" /></>}
+    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`rig ${kind} m-${mood} ${bare ? 'bare' : ''} ${wee(size)} ${cls ?? ''}`} data-cast="" data-habit={mood === 'happy' || mood === 'think' ? a.habit : undefined} data-poke={a.poke} data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ ...(round && !bare ? { overflow: 'visible', clipPath: 'inset(-36% 0 0 round 0 0 28% 28%)' } : {}), flex: 'none', display: 'block', '--neck': a.neck ? `${a.neck[0]}px ${a.neck[1]}px` : undefined }}>
+      {!bare && <><rect width="120" height="120" rx={round ? 33.6 : 0} fill={a.bg} /><circle cx="60" cy="76" r="54" fill="#fff" opacity=".16" /></>}
       <g class="c-all"><g class="c-turn">{a.back?.()}<g class="c-body">{a.body()}</g>
         <g class="c-head"><g class="c-nod"><g class="c-bob">{a.head()}{f.blush && <Blush at={f.blush} />}<Eyes f={f} m={mood} /><Brows f={f} m={mood} /><Mouth f={f} m={mood} />{a.over?.(mood)}</g></g></g>
         {a.front?.()}{a.arms && <Arms {...a.arms} />}</g><Air f={f} m={mood} /></g>
