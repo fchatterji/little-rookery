@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Chess, sqName, sqOf, isLight, mTo, mPromo, type Color } from '../core/chess';
 import { Piece, boardTheme } from './pieces';
 import { BoardFx, prior, type Place } from './boardfx';
@@ -68,8 +68,6 @@ export function Board(q: BoardProps) {
   // While a new piece is chosen, the pawn already waits on its last square.
   const [pf, pt] = promo ? [sqOf(promo), sqOf(promo.slice(2))] : [-1, -1];
   if (!same(marks.current, q.marks ?? {})) marks.current = { ...q.marks }; if (stars.current.join() !== (q.stars ?? []).join()) stars.current = q.stars ?? [];
-  useEffect(() => { setSel(null); setPromo(null); letGo(false); }, [q.fen]);
-  useEffect(() => { if (can === null) { setSel(null); letGo(false); } }, [can]);
 
   const xy = (s: number): [number, number] => { const x = s & 7, y = s >> 3; return flip ? [7 - x, y] : [x, 7 - y]; };
   const keyOf = (s: number) => list.find((o) => o.s === s)?.key ?? -1;
@@ -79,6 +77,9 @@ export function Board(q: BoardProps) {
     fx.current!.commit({ list: promo ? list.map((o) => (o.s === pf ? { ...o, s: pt } : o)) : list, xy, flip, pos: real, fresh, last: q.last, marks: marks.current, stars: stars.current, quiet: !!q.quiet, live: can !== null || !!q.onTap, busy: sel !== null || !!drag.current, up: lifted.current, own: own.current, hand: q.hand, jar: q.jar });
     own.current = false; point(-1);
   }, [list, flip, promo, marks.current, stars.current]);
+  // Before the next touch can come in. An effect after painting would take away what a fast child has just picked up.
+  const at0 = useRef(q.fen); useLayoutEffect(() => { if (at0.current === q.fen) return; at0.current = q.fen; setSel(null); setPromo(null); letGo(false); }, [q.fen]);
+  useLayoutEffect(() => { if (can === null) { setSel(null); letGo(false); } }, [can]);
   useLayoutEffect(() => { lifted.current = sel === null ? null : keyOf(sel); fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo); });
   useLayoutEffect(() => { if (q.show) fx.current!.show(); }, [q.show]);
 
@@ -105,8 +106,9 @@ export function Board(q: BoardProps) {
     if (sel !== null && go(sel, s)) return;
     if (mine(s)) { if (sel === s) { setSel(null); sfx('put'); } else pick(s); } else { if (sel !== null) refuse(sel); setSel(null); }
   };
-  const downSel = useRef<number | null>(null);
+  const downSel = useRef<number | null>(null), justPicked = useRef(false);
   const down = (e: PointerEvent) => {
+    justPicked.current = false; // a new touch, so its click counts
     if (promo || (e.button ?? 0) > 0) return; const s = at(e); if (s < 0) return; fx.current!.touch();
     if (q.onTap || can === null) return;
     if (mine(s)) {
@@ -127,7 +129,6 @@ export function Board(q: BoardProps) {
     const w = d.r.width / 8, px = (e.clientX - d.r.left) / w - 0.5, py = (e.clientY - d.r.top) / w - 0.8;
     d.tilt = Math.max(-16, Math.min(16, d.tilt * 0.75 + (px - d.at[0]) * 26)); d.at = [px, py]; fx.current!.drag(d.key, d.at, d.tilt); point(at(e));
   };
-  const justPicked = useRef(false);
   /** The hand opens. `to` is false when nothing was meant by it. */
   function letGo(refused: boolean) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(d.key, d.at, xy(d.s), refused); } }
   const up = (e: PointerEvent) => {
