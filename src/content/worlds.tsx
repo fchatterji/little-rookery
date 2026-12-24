@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { SCENES, hills, night, anyFar, anyNear } from './scenery';
 import { useSeen } from '../ui/motion';
-export interface World { id: string; name: string; theme: string; intro: string; done: string; guide: string; dark: boolean; sky: [string, string]; hills: [string, string, string]; /** Small things on the hills, for a world that has no painting in scenery.tsx. */ bits?: () => ComponentChildren; /** Things there is only one of, like the sun. */ one?: () => ComponentChildren; spots: { name: string; art: () => ComponentChildren }[] }
+export interface World { id: string; name: string; theme: string; guide: string; dark: boolean; sky: [string, string]; hills: [string, string, string]; /** Small things on the hills, for a world that has no painting in scenery.tsx. */ bits?: () => ComponentChildren; /** Things there is only one of, like the sun. */ one?: () => ComponentChildren; spots: { name: string; art: () => ComponentChildren }[] }
 const K = '#22304a', G = '#ffe27a';
 const st = { stroke: K, 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
 const S = ({ children }: { children: ComponentChildren }) => <g {...st}>{children}</g>;
@@ -12,7 +12,7 @@ const Puff = ({ x, y, r = 6, f = '#fff' }: { x: number; y: number; r?: number; f
 const Door = ({ x, y, w = 13, h = 19 }: { x: number; y: number; w?: number; h?: number }) => <path d={`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z`} fill="#6b4326" />;
 
 export const WORLDS: World[] = [
-  { id: 'meadow', name: 'Acorn Meadow', theme: 'Free pieces and first mates', dark: false, guide: 'tumble', intro: 'A storm blew out every lantern in the land! Let us start here in the meadow. Solve puzzles to light them again.', done: 'The meadow glows! The bees say thank you.',
+  { id: 'meadow', name: 'Acorn Meadow', theme: 'Free pieces and first mates', dark: false, guide: 'tumble',
     sky: ['#bfe6f5', '#f5f3cf'], hills: ['#b5dc8d', '#8cc96b', '#67ad55'],
     spots: [
       { name: 'The windmill', art: () => <S><path d="M36 92l7-50h16l7 50z" fill="#f7ead0" /><path d="M41 43q10-14 20 0z" fill="#d9583f" /><Win x={46} y={56} /><Door x={44} y={74} /><M a="turn" o="51px 42px" d={11}><g fill="#fff"><path d="M51 42L79 24l5 8zM51 42l18 28-8 5zM51 42L23 60l-5-8zM51 42L33 14l8-5z" /></g></M><circle cx="51" cy="42" r="4" fill="#f5b52e" /></S> },
@@ -22,7 +22,7 @@ export const WORLDS: World[] = [
       { name: 'The stone bridge', art: () => <S><path d="M4 92q46-14 92 0z" fill="#6cb7dc" /><path d="M6 78q44-46 88 0v10H76q-26-32-52 0H6z" fill="#c9c4b8" /><path d="M22 66v-22M78 66V44" stroke-width="4" /><M a="flick"><circle cx="22" cy="38" r="7" fill={G} class="glow" /></M><M a="flick" k={1}><circle cx="78" cy="38" r="7" fill={G} class="glow" /></M><M a="slide" d={4}><path d="M42 88h10M60 86h7" stroke="#e4f6fd" stroke-width="2.400" /></M></S> },
       { name: 'The bell tower', art: () => <S><path d="M34 92V38h32v54z" fill="#f2dcc0" /><path d="M28 38L50 8l22 30z" fill="#3f77a8" /><path d="M40 62V50a10 10 0 0 1 20 0v12z" fill={G} class="glow" /><M a="swing" o="50px 46px" d={1.1}><path d="M44 58q0-10 6-10t6 10z" fill="#d99a1e" /><circle cx="50" cy="60" r="1.500" fill="#22304a" /></M><Door x={43} y={73} w={14} /></S> },
     ] },
-  { id: 'bay', name: 'Tidepool Bay', theme: 'Checkmate in one', dark: false, guide: 'otis', intro: 'Ships cannot find the harbour without lights. Find the one move that ends the game!', done: 'The lighthouse shines and every ship is safely home.',
+  { id: 'bay', name: 'Tidepool Bay', theme: 'Checkmate in one', dark: false, guide: 'otis',
     sky: ['#8fd3e8', '#fdeccb'], hills: ['#63b8d3', '#3f9cc0', '#f3d9a0'],
     spots: [
       { name: 'The crab shack', art: () => <S><path d="M22 90V56h56v34z" fill="#f7e3c2" /><path d="M14 58l12-24h48l12 24z" fill="#ef7b5e" /><path d="M32 58l4-24M50 58V34M68 58l-4-24" stroke="#fff" /><Win x={28} y={65} w={16} h={12} /><Door x={56} y={70} /><M a="walk" d={7}><path d="M44 26l-5 6M56 26l5 6" stroke-width="2.200" /><ellipse cx="50" cy="24" rx="9" ry="7" fill="#e5533f" /><circle cx="47" cy="16" r="2" fill="#fff" stroke-width="1.600" /><circle cx="53" cy="16" r="2" fill="#fff" stroke-width="1.600" /><M a="swing" o="42px 21px" d={0.6}><path d="M42 21l-6-8" /><circle cx="35" cy="11" r="4" fill="#e5533f" /></M><M a="swing" o="58px 21px" d={0.6} k={0.3}><path d="M58 21l6-8" /><circle cx="65" cy="11" r="4" fill="#e5533f" /></M></M></S> },
@@ -32,7 +32,7 @@ export const WORLDS: World[] = [
       { name: 'The harbour clock', art: () => <S><path d="M6 90h88M18 90V78M82 90V78" stroke="#7a5238" stroke-width="6" /><path d="M42 84V48h16v36z" fill="#d6e7ef" /><circle cx="50" cy="32" r="20" fill="#3f77a8" /><circle cx="50" cy="32" r="14" fill={G} class="glow" /><M a="turn" o="50px 32px" d={8}><path d="M50 32V22" stroke-width="3.400" /></M><M a="turn" o="50px 32px" d={40}><path d="M50 32l7 5" stroke-width="3.400" /></M></S> },
       { name: 'The lighthouse', art: () => <S><path d="M10 92q40-14 80 0z" fill="#a89c8b" /><path d="M36 86l5-50h18l5 50z" fill="#fff" /><path d="M39 56h22l1.500 14H37.500z" fill="#e5533f" /><path d="M38 36h24V22H38z" fill={G} class="glow" /><path d="M34 22L50 8l16 14z" fill="#e5533f" /><M a="beam" o="50px 28px" d={6}><path d="M66 26l28-10v26zM34 26L6 16v26z" fill={G} stroke="none" opacity=".6" class="glow" /></M></S> },
     ] },
-  { id: 'marsh', name: 'Lantern Marsh', theme: 'Forks', dark: true, guide: 'ziggy', intro: 'Mind the mud! In the marsh, one clever piece can attack two things at once. That is a fork.', done: 'Ten thousand fireflies are dancing for you.',
+  { id: 'marsh', name: 'Lantern Marsh', theme: 'Forks', dark: true, guide: 'ziggy',
     sky: ['#1f4a50', '#4f8a72'], hills: ['#35695c', '#2a564b', '#1d4239'],
     spots: [
       { name: 'The reed boat', art: () => <S><M a="rock" o="50px 84px" d={4}><path d="M8 64q42 20 84 0-6 26-42 26T8 64z" fill="#c79a55" /><path d="M24 72v14M38 76v14M52 76v14M66 74v14" stroke="#8a6330" /><path d="M66 68V22q0-8 10-8" fill="none" stroke-width="4" /><M a="swing" o="76px 15px" d={2.2}><path d="M68 18h16v18H68z" fill={G} class="glow" /></M></M></S> },
@@ -42,7 +42,7 @@ export const WORLDS: World[] = [
       { name: 'The old willow', art: () => <S><path d="M42 92q6-30 0-52h16q-4 24 4 52z" fill="#7a5a3a" /><M a="skew" o="50px 20px" d={4.6}><path d="M10 74Q6 14 50 12t40 62q-8-4-10-20-2 20-12 24-2-14-6-22-4 14-12 20-8-6-12-20-4 8-6 22-10-4-12-24-2 16-10 20z" fill="#6fa35a" />{[[30, 46], [70, 46], [50, 34]].map(([x, y], k) => <M a="flick" k={k}><circle cx={x} cy={y} r="5" fill={G} class="glow" /></M>)}</M></S> },
       { name: 'The stilt hut', art: () => <S><path d="M28 92V60M72 92V60M28 80l44-16M28 64l44 16" stroke="#7a5238" stroke-width="5" /><Puff x={68} y={16} r={5} /><path d="M63 28V14h9v20" fill="#8a6a48" /><path d="M22 62V38h56v24z" fill="#d6b27c" /><path d="M12 40L50 10l38 30z" fill="#7b9e4a" /><Win x={30} y={44} w={12} h={12} /><Win x={58} y={44} w={12} h={12} /></S> },
     ] },
-  { id: 'clock', name: 'Clockwork Town', theme: 'Pins and skewers', dark: false, guide: 'bramble', intro: 'Everything here runs in straight lines. So do pins and skewers! Line them up.', done: 'Tick, tock! The whole town is turning again.',
+  { id: 'clock', name: 'Clockwork Town', theme: 'Pins and skewers', dark: false, guide: 'bramble',
     sky: ['#f7c98f', '#fbeed3'], hills: ['#d9a37c', '#b97a63', '#8c5a56'],
     spots: [
       { name: 'The toy shop', art: () => <S><path d="M18 90V40h64v50z" fill="#f6d9b0" /><path d="M14 40h72l-6-20H20z" fill="#3f8f8a" /><path d="M14 40q9 14 18 0 9 14 18 0 9 14 18 0 9 14 18 0z" fill="#ef6351" /><path d="M24 58h26v20H24z" fill={G} class="glow" /><M a="hop" o="37px 76px" d={2.4}><circle cx="37" cy="71" r="6" fill="#7d4fb0" /><path d="M31 71q6 4 12 0" stroke="#fff" stroke-width="2" fill="none" /></M><Door x={58} y={66} w={15} h={24} /></S> },
@@ -52,7 +52,7 @@ export const WORLDS: World[] = [
       { name: 'The little train', art: () => <S><path d="M4 88h92" stroke-width="4" /><path d="M52 40h34v36H52z" fill="#c8453a" /><path d="M14 52h40v24H14z" fill="#3f8f8a" /><path d="M48 34h42v7H48zM22 52V34h12v18z" fill="#39435f" /><Win x={60} y={47} w={18} h={13} />{[26, 50, 76].map((x) => <M a="turn" o={`${x}px 80px`} d={3}><circle cx={x} cy="80" r="9" fill="#f5b52e" /><path d={`M${x - 6} 80h12M${x} 74v12`} stroke-width="2.200" /></M>)}<Puff x={28} y={24} r={8} /><circle cx="11" cy="62" r="5" fill={G} class="glow" /></S> },
       { name: 'The clock tower', art: () => <S><path d="M30 92V30h40v62z" fill="#e8c69a" /><path d="M24 32L50 4l26 28z" fill="#6a4c86" /><circle cx="50" cy="47" r="14" fill={G} class="glow" /><M a="turn" o="50px 47px" d={8}><path d="M50 47v-9" stroke-width="3.400" /></M><M a="turn" o="50px 47px" d={40}><path d="M50 47l6 4" stroke-width="3.400" /></M><Door x={42} y={70} w={16} h={22} /></S> },
     ] },
-  { id: 'frost', name: 'Frostpeak Pass', theme: 'Back-row mates and mate in two', dark: false, guide: 'maple', intro: 'Brrr! Kings get stuck in the snow behind their own pawns. Plan two moves ahead.', done: 'The beacon burns on the peak. You can see it for miles!',
+  { id: 'frost', name: 'Frostpeak Pass', theme: 'Back-row mates and mate in two', dark: false, guide: 'maple',
     sky: ['#a9c8ec', '#eef5fc'], hills: ['#c3d8ee', '#dfeaf6', '#ffffff'],
     spots: [
       { name: 'The log cabin', art: () => <S><path d="M18 90V52h64v38z" fill="#a8713f" /><path d="M18 64h64M18 77h64" stroke="#7a4d26" /><path d="M8 54l42-32 42 32z" fill="#fff" /><Puff x={71} y={12} r={6} /><path d="M66 34V16h10v26" fill="#9aa4b5" /><Win x={26} y={60} w={14} h={13} /><Door x={56} y={68} w={14} h={22} /></S> },
@@ -62,7 +62,7 @@ export const WORLDS: World[] = [
       { name: 'The ice castle', art: () => <S><path d="M14 92V44l9-18 9 18v48zM68 92V44l9-18 9 18v48z" fill="#a8dcf0" /><path d="M30 92V52h40v40z" fill="#c9ecf8" /><path d="M38 52l12-42 12 42z" fill="#8ccbe6" /><Win x={18} y={52} /><Win x={72} y={52} /><path d="M42 92V76a8 8 0 0 1 16 0v16z" fill={G} class="glow" />{[[22, 34], [50, 20], [79, 36]].map(([x, y], k) => <M a="spark" o={`${x}px ${y}px`} k={k * 0.9} d={2.7}><path d={`M${x} ${y - 7}q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z`} fill="#fff" stroke="none" /></M>)}</S> },
       { name: 'The beacon', art: () => <S><path d="M10 92l26-32h28l26 32z" fill="#93a6c4" /><path d="M36 60h28l5-12H31z" fill="#6b4326" /><M a="flame" o="50px 48px" d={0.9}><path d="M50 4q20 20 16 32-4 12-16 12T34 36q0-10 8-14 0 8 4 8 6-8 4-26z" fill="#ff9a3c" class="glow" /></M><M a="flame" o="50px 46px" d={0.7} k={0.4}><path d="M50 26q8 8 6 14-2 6-6 6t-6-6q0-6 6-14z" fill={G} class="glow" /></M></S> },
     ] },
-  { id: 'library', name: 'The Sunken Library', theme: 'Discovered attacks and distracting the guards', dark: true, guide: 'quill', intro: 'Hush! Under the waves, old books hide secret attacks. Move one piece and reveal another.', done: 'The reading lamps are lit. Time for a story!',
+  { id: 'library', name: 'The Sunken Library', theme: 'Discovered attacks and distracting the guards', dark: true, guide: 'quill',
     sky: ['#164a72', '#2b86a5'], hills: ['#1e6a86', '#17566f', '#0f4058'],
     spots: [
       { name: 'The book stack', art: () => <S><path d="M16 78h64v14H16z" fill="#c8453a" /><path d="M24 64h60v14H24z" fill="#3aa17e" /><path d="M14 50h60v14H14z" fill="#f5b52e" /><path d="M24 78v14M32 64v14M22 50v14" stroke="#fff" /><M a="breathe" o="48px 48px" d={3}><path d="M48 46Q34 36 18 40V22q18-4 30 6 12-10 30-6v18q-16-4-30 6z" fill="#fff7e2" /><path d="M48 28v18" /></M><M a="bob" d={2.4}><circle cx="48" cy="13" r="6" fill={G} class="glow" /></M></S> },
@@ -72,7 +72,7 @@ export const WORLDS: World[] = [
       { name: 'The treasure chest', art: () => <S><path d="M14 50h72v38H14z" fill="#9a5f2e" /><path d="M14 46q0-26 36-26t36 26z" fill="#b87439" /><path d="M20 46h60l-6-10-8 4-8-8-8 8-8-8-8 8-8-4z" fill={G} class="glow" />{[[30, 34], [54, 28], [72, 36]].map(([x, y], k) => <M a="spark" o={`${x}px ${y}px`} k={k * 0.8} d={2.4}><path d={`M${x} ${y - 7}q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z`} fill="#fff" stroke="none" /></M>)}<path d="M28 50v38M72 50v38" stroke="#f5b52e" stroke-width="5" /><circle cx="50" cy="58" r="6" fill="#f5b52e" /></S> },
       { name: 'The giant lamp', art: () => <S><path d="M30 92h40l-6-10H36z" fill="#7a4d86" /><path d="M50 82V54" stroke-width="6" stroke="#b98a4c" /><path d="M20 54l14-40h32l14 40z" fill="#5a3f86" /><path d="M20 54h60q-8 14-30 14T20 54z" fill={G} class="glow" /><M a="flick" d={2.4}><path d="M22 70L8 92M36 72l-6 20M78 70l14 22M64 72l6 20" stroke={G} stroke-width="3.400" class="lamp-beam" /></M></S> },
     ] },
-  { id: 'ember', name: 'Ember Canyon', theme: 'Sacrifices and king attacks', dark: true, guide: 'fizz', intro: 'It takes courage here. Sometimes you must give up a piece to win the game!', done: 'The great forge roars! Even the dragons are cheering.',
+  { id: 'ember', name: 'Ember Canyon', theme: 'Sacrifices and king attacks', dark: true, guide: 'fizz',
     sky: ['#5a2140', '#e0693f'], hills: ['#a2422f', '#7f2f2c', '#5b2127'],
     spots: [
       { name: 'The rope bridge', art: () => <S><path d="M0 92V46l18 6v40zM100 92V46l-18 6v40z" fill="#8c3a30" /><M a="breathe" o="50px 44px" d={2.6}><path d="M14 54q36 30 72 0" fill="none" stroke="#d6a865" stroke-width="7" /><path d="M14 38q36 26 72 0M30 46v18M50 50v20M70 46v18" fill="none" /></M><M a="flick"><circle cx="14" cy="34" r="6" fill={G} class="glow" /></M><M a="flick" k={1}><circle cx="86" cy="34" r="6" fill={G} class="glow" /></M></S> },
@@ -82,7 +82,7 @@ export const WORLDS: World[] = [
       { name: 'The volcano', art: () => <S><path d="M4 92l30-58h32l30 58z" fill="#6b3034" /><path d="M34 34q16 10 32 0l6 12q-6 14-12 2-4 24-10 6-6 16-10-4-8 6-12-4z" fill="#ff9a3c" class="glow" />{[[42, 24, 5], [50, 20, 6], [58, 24, 4.5]].map(([x, y, R], k) => <M a="spit" k={k * 0.7} d={2.1}><circle cx={x} cy={y} r={R} fill={k % 2 ? G : '#ff9a3c'} class="glow" /></M>)}</S> },
       { name: 'The great forge', art: () => <S><path d="M14 92V44h72v48z" fill="#8b7f86" /><Puff x={67} y={10} r={7} f="#d9cfd3" /><path d="M58 44V12h18v32" fill="#6c626b" /><path d="M8 46l12-16h34l6 16z" fill="#4d4450" /><path d="M26 92V72a14 14 0 0 1 28 0v20z" fill={G} class="glow" /><M a="flame" o="40px 92px" d={0.6}><path d="M40 68q9 12 0 24-9-12 0-24z" fill="#ff7a45" class="glow" /></M><path d="M62 76h22l-4 6h-4v10h-8V82h-4z" fill="#39435f" /></S> },
     ] },
-  { id: 'star', name: 'Starfall Observatory', theme: 'The hardest puzzles of all', dark: true, guide: 'ember', intro: 'The last lanterns are stars! Only a true puzzle master can reach them.', done: 'You lit the whole sky! The land will never be dark again.',
+  { id: 'star', name: 'Starfall Observatory', theme: 'The hardest puzzles of all', dark: true, guide: 'ember',
     sky: ['#151a45', '#5a3f8f'], hills: ['#3b3476', '#2d285f', '#1f1c48'],
     spots: [
       { name: 'The star well', art: () => <S><path d="M20 90V62h60v28z" fill="#8d86b8" /><path d="M20 74h60M36 62v12M60 62v12M48 74v16" /><path d="M24 62V30M76 62V30" stroke-width="5" /><path d="M14 32L50 10l36 22z" fill="#6a4c9f" /><M a="bob" d={2.4}><M a="tilt" o="50px 50px" d={3.2}><path d="M50 38l3.500 7 8 1-6 5.500 1.500 8-7-4-7 4 1.500-8-6-5.500 8-1z" fill={G} class="glow" /></M></M></S> },

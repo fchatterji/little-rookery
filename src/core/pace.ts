@@ -61,16 +61,22 @@ export const eggReady = (p: Profile) => goalsDone(p) >= 2 && p.egg !== today();
 export const WORLD_RANK = [0, 1, 3, 3, 3, 4, 4, 5, 4, 4, 5, 6];
 /** Runs the journey far ahead of the lessons? Then practice, which adapts to the child, is the better thing to offer. The world itself stays open. */
 const ahead = (p: Profile, w: number) => { const t = nextTest(p); return t >= 0 && p.worlds[w] % 5 === 0 && WORLD_RANK[w] > t + 1; };
-const lantern = (p: Profile): Next => { const w = currentWorld(p); return p.worlds[w] >= 30 || ahead(p, w) ? { text: 'Puzzle practice', to: '/practice' } : { text: p.worlds[w] % 5 ? 'Finish a lantern' : 'Light a lantern', to: `/world/${w}/${Math.min(5, Math.floor(p.worlds[w] / 5))}` }; };
+/** A new world begins on its map, where its story is told first. */
+const lantern = (p: Profile): Next => { const w = currentWorld(p), n = p.worlds[w]; return n >= 30 || ahead(p, w) ? { text: 'Puzzle practice', to: '/practice' } : { text: n % 5 ? 'Finish a lantern' : 'Light a lantern', to: `/world/${w}${n ? '/' + Math.min(5, Math.floor(n / 5)) : ''}` }; };
+/** Has a new child met all six pieces? The knight is the last one. Until then the first lanterns would ask for things nobody has shown. */
+export const piecesKnown = (p: Profile) => p.startRank > 0 || !!p.lessons.knight || !!p.tests.egg || p.worlds.some((n) => n > 0);
+const race = (p: Profile): Next => ({ text: `Pawn race with ${suggested(p).name}`, to: playLink(p) });
 /** What to offer when something is finished: an egg that is ready, a game the lesson was about, or what today still misses. */
 export function nextUp(p: Profile, lesson?: string): Next | null {
-  if (lesson === 'pawn' && pawnsFirst(p)) return { text: `Pawn race with ${suggested(p).name}`, to: playLink(p) };
+  if (lesson === 'pawn' && pawnsFirst(p)) return race(p);
   if (lesson === 'setup' && !BOTS.some((b) => chessWins(p, b.id))) return { text: `Play ${suggested(p, false).name}`, to: `/setup/${suggested(p, false).id}` };
   if (eggReady(p)) return { text: 'Hatch your egg', to: '/' };
   if (p.egg === today()) return null;
   const need = GOALS.filter((g) => goalCount(p, g.key) < g.need).map((g) => g.key), l = nextLesson(p), t = nextTest(p);
-  // Before the first piece is known there is nothing to solve or play.
-  if (l && (need.includes('lessons') || (p.startRank === 0 && !p.lessons.rook && l.rank === 0))) return { text: `Next: ${l.name}`, to: `/lesson/${l.id}` };
+  // Until all pieces are known, the way leads through the lessons, with a pawn race as a change after two of them.
+  const small = !piecesKnown(p) && l?.rank === 0;
+  if (small && need.includes('games') && p.lessons.pawn && pawnsFirst(p) && goalCount(p, 'lessons') > 1) return race(p);
+  if (l && (need.includes('lessons') || small)) return { text: `Next: ${l.name}`, to: `/lesson/${l.id}` };
   if (!l && t >= 0 && need.includes('lessons')) return { text: `${RANKS[t].name} test`, to: `/test/${RANKS[t].id}` };
   return need.includes('puzzles') ? lantern(p) : null;
 }
