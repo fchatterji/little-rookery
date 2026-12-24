@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RANKS, LESSONS, lessonById } from '../content/lessons';
 import type { Lesson, Page, Step } from '../content/lesson-types';
-import { Btn, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, Say as Aloud, go, useLoad } from '../ui/common';
+import { Btn, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, Say as Aloud, useLoad } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
 import { burst, calm, middle, useScript } from '../ui/motion';
@@ -13,11 +13,27 @@ import { Card } from './Puzzles';
 import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
-import { sfx } from '../core/sound';
-import { useMe, SHAPE, update, reward, log, today } from '../state/store';
+import { sfx, say, canSpeak } from '../core/sound';
+import { useMe, SHAPE, update, reward, log, today, type Profile } from '../state/store';
 
+interface Part { name?: string; lessons: Lesson[] }
 /** The lessons of a rank, chapter by chapter. */
-function chapters(list: Lesson[]) { const out: { name?: string; lessons: Lesson[] }[] = []; for (const l of list) { if (l.part || !out.length) out.push({ name: l.part, lessons: [] }); out[out.length - 1].lessons.push(l); } return out; }
+function chapters(list: Lesson[]) { const out: Part[] = []; for (const l of list) { if (l.part || !out.length) out.push({ name: l.part, lessons: [] }); out[out.length - 1].lessons.push(l); } return out; }
+const count = (p: Profile, L: Lesson[]) => L.filter((l) => p.lessons[l.id]).length;
+/** One bead for each lesson: filled when it is done, with a ring around the one that is next. */
+const Beads = ({ list, now, size = 15 }: { list: Lesson[]; now?: string; size?: number }) => { const p = useMe(); return <span class="beads" aria-hidden="true">{list.map((l) => <i key={l.id} class={`${p.lessons[l.id] ? 'on' : ''} ${l.id === now ? 'now' : ''}`}><Icon n={l.icon} size={size} /></i>)}</span>; };
+/** What was open above folds up, so what was tapped must not slide off the screen. */
+const stay = (el: Element) => requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }));
+/** Every rank opens at one chapter: the one with the next lesson, or the first that is not finished. */
+function Chapters({ i, ok, next }: { i: number; ok: boolean; next?: (typeof LESSONS)[number] }) {
+  const p = useMe(), r = RANKS[i], C = chapters(r.lessons), at = C.findIndex((c) => c.lessons.some((l) => (next?.rank === i ? l.id === next.id : !p.lessons[l.id]))), [open, setOpen] = useState(Math.max(0, at));
+  return <>{C.map((c, n) => { const on = open === n, done = count(p, c.lessons), all = done === c.lessons.length; return <section key={n} class={`chapter ${on ? 'open' : ''}`}>
+    <button type="button" class="chap-head" aria-expanded={on} onClick={(e) => { setOpen(on ? -1 : n); sfx('tap'); stay(e.currentTarget); }}><span><b>{c.name ?? r.name}</b><Beads list={c.lessons} now={next?.id} /></span><em>{all ? <Icon n="check" size={24} /> : ok ? `${done} / ${c.lessons.length}` : <Icon n="lock" size={20} />}</em></button>
+    {on && <ol class="tiles">{c.lessons.map((l) => ok ? (
+      <li key={l.id}><a class={`tile ${next?.id === l.id ? 'next' : ''} ${p.lessons[l.id] ? 'done' : ''}`} href={`#/lesson/${l.id}`}>{!!p.tests[r.id] && !p.lessons[l.id] && <i class="new">New</i>}<span class="tile-ic"><Icon n={l.icon} size={34} /></span><b>{l.name}</b><small>{l.about}</small><Stars n={p.lessons[l.id] ?? 0} size={18} /></a></li>
+    ) : <li key={l.id}><div class="tile"><span class="tile-ic"><Icon n="lock" size={30} /></span><b>{l.name}</b><small>{l.about}</small></div></li>)}</ol>}
+  </section>; })}</>;
+}
 export function Learn() {
   const p = useMe(), next = nextLesson(p), test = next ? -1 : nextTest(p);
   const cur = next?.rank ?? (test < 0 ? RANKS.length - 1 : test);
@@ -29,18 +45,16 @@ export function Learn() {
       {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={`${LESSONS.filter((l) => l.page && p.lessons[l.id]).length} pages`} /></div>}
       <div class="ranks">
         {RANKS.map((r, i) => {
-          const ok = rankOpen(p, i), done = r.lessons.filter((l) => p.lessons[l.id]).length, on = open === i;
+          const ok = rankOpen(p, i), done = count(p, r.lessons), left = r.lessons.length - done, on = open === i;
           return (
             <section key={r.id} class={`rank ${ok ? '' : 'locked'} ${on ? 'open' : ''}`} style={{ '--c': r.color }}>
-              <button type="button" class="rank-head" aria-expanded={on} onClick={() => { setOpen(on ? -1 : i); sfx('tap'); }}>
-                <NestEgg i={i} /><span><b>{r.name}</b><small>{r.about}</small></span>
-                <em>{p.tests[r.id] ? <Icon n="crown" size={26} /> : ok ? `${done} / ${r.lessons.length}` : <Icon n="lock" size={24} />}</em>
+              <button type="button" class="rank-head" aria-expanded={on} onClick={(e) => { setOpen(on ? -1 : i); sfx('tap'); stay(e.currentTarget); }}>
+                <NestEgg i={i} /><span><b>{r.name}</b><small>{r.about}</small>{ok && done > 0 && left > 0 && <Bar v={done} max={r.lessons.length} color={r.color} />}</span>
+                <em>{p.tests[r.id] ? <><Icon n="crown" size={26} />{done > 0 && left > 0 && <small>{left} new</small>}</> : ok ? `${done} / ${r.lessons.length}` : <Icon n="lock" size={24} />}</em>
               </button>
               {on && <div class="rank-body">
                 {!ok && <p class="note">Pass the {RANKS[i - 1].name} test to open these lessons.</p>}
-                {chapters(r.lessons).map((c, n) => <div key={n} class="chapter">{c.name && <h3>{c.name}</h3>}<ol class="tiles">{c.lessons.map((l) => ok ? (
-                  <li key={l.id}><a class={`tile ${next?.id === l.id ? 'next' : ''}`} href={`#/lesson/${l.id}`}>{!!p.tests[r.id] && !p.lessons[l.id] && <i class="new">New</i>}<span class="tile-ic"><Icon n={l.icon} size={34} /></span><b>{l.name}</b><small>{l.about}</small><Stars n={p.lessons[l.id] ?? 0} size={18} /></a></li>
-                ) : <li key={l.id}><div class="tile"><span class="tile-ic"><Icon n="lock" size={30} /></span><b>{l.name}</b><small>{l.about}</small></div></li>)}</ol></div>)}
+                <Chapters i={i} ok={ok} next={next} />
                 <div class="row center">
                   {(ok || i === 0 || rankOpen(p, i - 1)) && <Btn kind={done === r.lessons.length && !p.tests[r.id] ? 'gold' : 'soft'} icon="crown" href={`#/test/${r.id}`}>{p.tests[r.id] ? 'Try the test again' : ok ? `${r.name} test` : `Skip ahead: ${r.name} test`}</Btn>}
                   {!!p.tests[r.id] && <Btn kind="soft" icon="print" href={`#/certificate/${r.id}`}>Certificate</Btn>}
@@ -84,8 +98,10 @@ export function LessonPlayer({ id }: { id: string }) {
   };
   if (done) {
     const s = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; const l = nextLesson(p), t = nextTest(p), more = l ? { text: `Next: ${l.name}`, to: `/lesson/${l.id}` } : t >= 0 ? { text: `${RANKS[t].name} test`, to: `/test/${RANKS[t].id}` } : null, up = nextUp(p, id) ?? more;
+    const part = chapters(RANKS[lesson.rank].lessons).find((c) => c.lessons.some((x) => x.id === id))!, whole = count(p, part.lessons) === part.lessons.length;
+    const how = whole && part.name ? `You finished the chapter "${part.name}"!` : s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.';
     return (
-      <main class="page finish"><Confetti n={18 * s} delay={300 + s * 380} /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${up ? `${up.text}.` : ''}`} /><div class="cheer-spot"><i class="sunrays" /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /></div><h1>Lesson done!</h1><Stars n={s} size={52} /><p>{s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.'}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
+      <main class="page finish"><Confetti n={18 * s} delay={300 + s * 380} /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><div class="cheer-spot"><i class="sunrays" /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /></div><h1>Lesson done!</h1><Stars n={s} size={52} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
         <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
       </main>
     );
@@ -102,11 +118,12 @@ export function LessonPlayer({ id }: { id: string }) {
 /** One page of the notebook. */
 function PageCard({ page, title, to }: { page: Page; title: string; to?: string }) {
   const inner = <><Board fen={page.fen} flip={page.flip} arrows={page.arrows} marks={page.marks} quiet coords={false} /><span><b>{title}</b><small>{page.text}</small></span></>;
-  return to ? <a class="leaf" href={to}>{inner}</a> : <div class="leaf">{inner}</div>;
+  return <div class="leaf">{to ? <a href={to} aria-label={`Lesson: ${title}`}>{inner}</a> : inner}{canSpeak && <button type="button" class="speak" aria-label={`Read aloud: ${title}`} onClick={() => say(`${title}. ${page.text}`)}><Icon n="sound" size={20} /></button>}</div>;
 }
+/** The pages of one rank at a time, the newest rank first: that is where a child looks something up. */
 export function Notebook() {
-  const p = useMe(), mine = RANKS.map((r) => ({ r, L: r.lessons.filter((l) => l.page && p.lessons[l.id]) })).filter((x) => x.L.length);
-  return <main class="page"><Top title="My notebook" back="#/learn" />{mine.length ? mine.map(({ r, L }) => <section key={r.id}><h2 class="sub">{r.name}</h2><div class="leaves">{L.map((l) => <PageCard key={l.id} page={l.page!} title={l.name} to={`#/lesson/${l.id}`} />)}</div></section>) : <><Pip text="Your notebook is still empty. Each lesson you finish adds a page." mood="think" /><svg class="blank" viewBox="0 0 220 130" aria-hidden="true"><path d="M10 24q50-16 100 6 50-22 100-6v92q-50-14-100 8-50-22-100-8z" fill="#7d4fb0" /><path d="M18 18q46-14 92 6v92q-46-20-92-8z" fill="#fffdf4" /><path d="M202 18q-46-14-92 6v92q46-20 92-8z" fill="#fffdf4" /><g stroke="#cfe0ee" stroke-width="3" fill="none"><path d="M30 38q34-6 68 6M30 56q34-6 68 6M30 74q34-6 68 6M122 44q34-12 68-6M122 62q34-12 68-6M122 80q34-12 68-6" /></g><path class="leafing" d="M110 24q40-18 84-12v90q-44-6-84 14z" fill="#fff" stroke="#dde8f0" stroke-width="2" /></svg><div class="row center"><Btn href="#/learn">To the lessons</Btn></div></>}</main>;
+  const p = useMe(), mine = RANKS.map((r) => ({ r, L: r.lessons.filter((l) => l.page && p.lessons[l.id]) })).filter((x) => x.L.length).reverse(), [k, setK] = useState(0), now = mine[k];
+  return <main class="page"><Top title="My notebook" back="#/learn" />{now ? <>{mine.length > 1 && <div class="chips" role="group" aria-label="Choose a rank">{mine.map(({ r, L }, j) => <button type="button" key={r.id} class={j === k ? 'on' : ''} aria-pressed={j === k} onClick={() => { setK(j); sfx('tap'); }}>{r.name} ({L.length})</button>)}</div>}<div key={k} class="leaves">{now.L.map((l) => <PageCard key={l.id} page={l.page!} title={l.name} to={`#/lesson/${l.id}`} />)}</div></> : <><Pip text="Your notebook is still empty. Each lesson you finish adds a page." mood="think" /><svg class="blank" viewBox="0 0 220 130" aria-hidden="true"><path d="M10 24q50-16 100 6 50-22 100-6v92q-50-14-100 8-50-22-100-8z" fill="#7d4fb0" /><path d="M18 18q46-14 92 6v92q-46-20-92-8z" fill="#fffdf4" /><path d="M202 18q-46-14-92 6v92q46-20 92-8z" fill="#fffdf4" /><g stroke="#cfe0ee" stroke-width="3" fill="none"><path d="M30 38q34-6 68 6M30 56q34-6 68 6M30 74q34-6 68 6M122 44q34-12 68-6M122 62q34-12 68-6M122 80q34-12 68-6" /></g><path class="leafing" d="M110 24q40-18 84-12v90q-44-6-84 14z" fill="#fff" stroke="#dde8f0" stroke-width="2" /></svg><div class="row center"><Btn href="#/learn">To the lessons</Btn></div></>}</main>;
 }
 /** Five questions from lessons that were finished a while ago. */
 export function WarmUp() {
@@ -118,7 +135,7 @@ export function WarmUp() {
   return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
 }
 
-const NEED = 6, TOTAL = 8;
+const NEED = 6, TOTAL = 8, RULES = `Solve ${NEED} of ${TOTAL} puzzles on your first try, without hints. You can take the test as often as you like.`;
 export function RankTest({ id }: { id: string }) {
   const i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], p = useMe(); const [salt, setSalt] = useState(() => String(Date.now() % 1000));
   const [ps, bad, again] = useLoad<Puzzle[]>(async () => (r ? setFor(r.test, TOTAL, salt) : []), [id, salt]);
@@ -126,11 +143,12 @@ export function RankTest({ id }: { id: string }) {
   if (!r) return <main class="page"><Top title="Test" back="#/learn" /></main>;
   if (bad) return <Trouble again={again} />; if (!ps) return <Loading />;
   const good = res.filter(Boolean).length, over = res.length >= TOTAL && !wait;
-  if (k < 0) return <main class="page finish"><NestEgg i={i} size={120} /><h1>{r.name} test</h1><p>Solve {NEED} of {TOTAL} puzzles on your first try, without hints. You can take the test as often as you like.</p><div class="row center"><Btn big kind="gold" onClick={() => setK(0)}>I am ready</Btn><Btn big kind="soft" href="#/learn">Not yet</Btn></div></main>;
+  if (k < 0) return <main class="page finish"><Aloud text={`${r.name} test. ${RULES}`} /><NestEgg i={i} size={120} /><h1>{r.name} test</h1><p>{RULES}</p><div class="row center"><Btn big kind="gold" onClick={() => setK(0)}>I am ready</Btn><Btn big kind="soft" href="#/learn">Not yet</Btn></div></main>;
   if (over) {
     const pass = good >= NEED;
     if (pass) return <Promotion i={i} good={good}><Btn big kind="gold" icon="print" href={`#/certificate/${r.id}`}>My certificate</Btn><Btn big kind="soft" href="#/learn">{i < RANKS.length - 1 ? `Open ${RANKS[i + 1].name} lessons` : 'All lessons'}</Btn></Promotion>;
-    return <main class="page finish"><Aloud text="So close! Practise a little and try again. You can do this." /><Bird outfit={p.outfit} round={false} size={150} mood="sad" /><h1>So close!</h1><p>{good} of {TOTAL} right. Practise a little and try again. You can do this.</p><div class="row center">{<><Btn big kind="gold" onClick={() => { setRes([]); setK(-1); setSalt(String(Date.now() % 1000)); }}>Try again</Btn><Btn big kind="soft" href="#/learn">Back to lessons</Btn></>}</div></main>;
+    const near = good >= NEED - 2, head = near ? 'So close!' : 'Good try!', more = near ? 'Take a little break, and try again. You can do this!' : 'Some of these were new for you. The lessons show how they work. Then try again!', retry = () => { setRes([]); setK(-1); setSalt(String(Date.now() % 1000)); };
+    return <main class="page finish"><Aloud text={`${head} ${good} of ${TOTAL} right. ${more}`} /><Bird outfit={p.outfit} round={false} size={150} mood="happy" /><h1>{head}</h1><p>{good} of {TOTAL} right. {more}</p><div class="row center"><Btn big kind={near ? 'gold' : 'soft'} onClick={retry}>Try again</Btn><Btn big kind={near ? 'soft' : 'gold'} href="#/learn">To the lessons</Btn></div></main>;
   }
   return <main class="page game"><Top title={`${r.name} test`} back="#/learn"><span class="count">{Math.min(k + 1, TOTAL)} / {TOTAL}</span></Top><div class="pips">{ps.map((_, j) => <i key={j} class={res[j] === undefined ? '' : res[j] ? 'yes' : 'no'} />)}</div>
     <Solver p={ps[k]} noHint onDone={(x) => {
