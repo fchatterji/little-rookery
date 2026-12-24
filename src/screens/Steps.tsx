@@ -128,7 +128,11 @@ export function PlayOut({ s, next, slip, onWin }: Omit<V<'play'>, 'back'> & { on
     const c = g.current, e = gameEnd(c), lm = c.stack[c.stack.length - 1];
     if (s.goal === 'promote') {
       if (mineMoved && mPromo(lm.m)) { const safe = !c.attackers(mTo(lm.m), c.turn).some((q) => c.legal(q).some((m) => mTo(m) === mTo(lm.m))); if (safe && !(e?.reason === 'stalemate')) { end(true, 'A new queen! You did it!', count); return true; } }
-      if (![...c.b].some((x) => x === 1 + me * 8 || x === 5 + me * 8)) { end(false, 'Oh no, the pawn is gone. Try again!', count); return true; }
+      if (![...c.b].some((x) => x === 1 + me * 8 || x === 5 + me * 8)) {
+        // Their last piece for your pawn, and you can take it back: with a rook left that is a win, not a lost pawn.
+        const gift = !mineMoved && c.b.includes(4 + me * 8) && [...c.b].filter((x) => x && (x > 8 ? 1 : 0) !== me).length === 2 && c.legal().some((m) => mTo(m) === mTo(lm.m));
+        if (gift) end(true, 'They gave their last piece for your pawn. You can take it, and then you win!', count); else end(false, 'Oh no, the pawn is gone. Try again!', count); return true;
+      }
     }
     if (e) { if (e.reason === 'checkmate' && e.winner === me) end(true, 'Checkmate! Fantastic!', count); else if (e.winner === null && s.goal === 'draw') end(true, 'A draw! You saved the game!', count); else end(false, e.reason === 'stalemate' ? 'Stalemate! The king had no moves left. Leave him some space next time.' : e.winner === null ? 'That is a draw. Try again!' : 'They got you this time. Try again!', count); return true; }
     if (!mineMoved && count >= s.max) { if (s.goal === 'draw') { end(true, 'You held on! That is a draw.', count); } else end(false, `That took more than ${s.max} moves. Try again!`, count); return true; }
