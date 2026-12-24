@@ -45,8 +45,15 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 
 **Games**
 - First a pawn race, after the pawn lesson. First whole game after "Setting up".
-- Each character is a step up of about 140 to 360 rating points over the one before (measured with `tests/ladder.ts`, 109 to 190 games a pair).
+- Each character is a step up of about 140 to 360 rating points over the one before (measured with `tests/ladder.ts`, 183 to 220 games a pair, with the favourite openings in place). Sable to Professor Quill came out at only 85 on a busy machine with 60 ms a move. With 250 ms a move it was about 240 (72 games), so his settings stayed as they were.
+- In the first six moves a character mostly plays its favourite opening or little habits. The weaker it is, the more often it forgets them.
+- Pip speaks up at a danger or a missed chance, and names each one only once. After three missed chances he keeps the rest for the story. He is quiet when the child is far ahead, sees dangers alone, or has a checkmate on the board. Hints go from a question to the piece to the move.
+- A game is told as a story of at most three moments. Slips with one clear answer become puzzles, at most 40 are kept.
 - After two losses in a row an easier friend is suggested. After 40 moves each, a game can end as a draw.
+
+**Training**
+- The gym is one path of 34 exercises in seven parts, from a mate in two to the hardest endings. Nothing is locked, the next one is marked. Three stars need about a third more moves than the shown line. Trying again never costs stars.
+- The new board games have six rounds a level and no clock. Four right at the first try open the next suggestion, and any level can be chosen. The four older games can be played without the clock too.
 
 **A visit**
 - After each thing, one clear button for the next. When the egg has hatched, nothing asks for more, and the game says that it is a good place to stop.
