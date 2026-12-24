@@ -127,7 +127,7 @@ export function Board(q: BoardProps) {
     const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; }
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key); setHeld(d.s); }
     const w = d.r.width / 8, px = (e.clientX - d.r.left) / w - 0.5, py = (e.clientY - d.r.top) / w - 0.8;
-    d.tilt = Math.max(-16, Math.min(16, d.tilt * 0.75 + (px - d.at[0]) * 26)); d.at = [px, py]; fx.current!.drag(d.key, d.at, d.tilt); point(at(e));
+    d.tilt = Math.max(-16, Math.min(16, d.tilt * 0.75 + (px - d.at[0]) * 26)); d.at = [px, py]; fx.current!.drag(d.at, d.tilt); point(at(e));
   };
   /** The hand opens. `to` is false when nothing was meant by it. */
   function letGo(refused: boolean) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(d.key, d.at, xy(d.s), refused); } }

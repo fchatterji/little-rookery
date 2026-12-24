@@ -17,7 +17,7 @@
 .bd { position: absolute; inset: 0; transform-origin: 50% 86%; transform: translate(0%, 0%) rotate(0deg) scale(1, 1); transition: transform .13s cubic-bezier(.3, 1.6, .5, 1); }
 .sh { position: absolute; left: 20%; right: 20%; bottom: 5%; height: 10%; border-radius: 50%; background: #000; opacity: .16; transition: transform .13s, opacity .13s; }
 .pc[data-near] .bd { transform: translate(0%, -4%) rotate(0deg) scale(1.05, 1.05); } .pc.up .bd { transform: translate(0%, -9%) rotate(0deg) scale(1.1, 1.1); } .pc.up .sh { transform: scale(.86); opacity: .12; }
-.pc.held { z-index: 9 !important; } .pc.held .bd { transform: translate(0%, -6%) rotate(var(--tilt, 0deg)) scale(1.25, 1.25); transition-duration: .16s; } .pc.held .sh { transform: translate(0%, 260%) scale(1.1); opacity: .14; }
+.pc.held { z-index: 9 !important; will-change: transform; } .pc.held .bd { transform: translate(0%, -6%) rotate(var(--tilt, 0deg)) scale(1.25, 1.25); transition-duration: .16s; will-change: transform; } .pc.held .sh { transform: translate(0%, 260%) scale(1.1); opacity: .14; }
 @media (pointer: coarse) { .pc.held .bd { transform: translate(0%, -24%) rotate(var(--tilt, 0deg)) scale(1.4, 1.4); } }
 .pc.under { opacity: .25; } .eye { transform-box: fill-box; transform-origin: center; }
 

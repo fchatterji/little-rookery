@@ -51,7 +51,7 @@ export function prior(flip: boolean) {
 }
 
 export class BoardFx {
-  left = 0; private seen = new Map<number, Seen>(); private v: View | null = null; private scene: Element[] = []; private kept: Element[] = []; private drop: { key: number; at: XY } | null = null; private life = 0; private touched = 0;
+  left = 0; private seen = new Map<number, Seen>(); private v: View | null = null; private scene: Element[] = []; private kept: Element[] = []; private drop: { key: number; at: XY } | null = null; private life = 0; private touched = 0; private held: HTMLElement | null = null; private tilt = 0; private rest = 0;
   constructor(public root: HTMLElement, private low: HTMLElement, private high: HTMLElement, from: BoardFx | null) { if (from) this.seen = new Map(from.seen); }
 
   private el = (key: number) => this.root.querySelector<HTMLElement>(`[data-k="${key}"]`);
@@ -69,11 +69,15 @@ export class BoardFx {
 
   // ---- what the finger does ----
   touch() { this.touched = performance.now(); }
-  hold(key: number) { const el = this.el(key); if (!el) return; const p = this.where(el); halt(el); halt(this.body(el)); halt(el.children[0]); if (p) el.style.transform = place(p); this.drop = null; }
-  drag(key: number, at: XY, tilt: number) { const el = this.el(key); if (!el) return; el.style.transform = place(at); el.style.setProperty('--tilt', `${tilt}deg`); }
+  hold(key: number) { const el = this.el(key); if (!el) return; this.held = el; this.tilt = 0; const p = this.where(el); halt(el); halt(this.body(el)); halt(el.children[0]); if (p) el.style.transform = place(p); this.drop = null; }
+  drag(at: XY, tilt: number) {
+    const el = this.held; if (!el) return; el.style.transform = place(at); this.lean(Math.round(tilt / 5) * 5); clearTimeout(this.rest); this.rest = window.setTimeout(() => this.lean(0), 90);
+  }
+  /** It swings a little behind the finger, in few steps, so that it need not be drawn at every one. */
+  private lean(deg: number) { if (deg === this.tilt) return; this.tilt = deg; this.held?.style.setProperty('--tilt', `${deg}deg`); }
   /** The finger let go. The piece stays there until the new position comes, or goes home. */
   release(key: number, at: XY, home: XY, refused: boolean) {
-    const el = this.el(key); if (!el) return; el.style.removeProperty('--tilt'); this.drop = { key, at };
+    const el = this.el(key); clearTimeout(this.rest); this.held = null; if (!el) return; el.style.removeProperty('--tilt'); this.drop = { key, at };
     const back = () => { if (this.drop?.key !== key) return; this.drop = null; el.style.transform = place(home); const far = Math.hypot(at[0] - home[0], at[1] - home[1]); if (still()) { run(el, [{ transform: place(at) }, { transform: place(home) }], { duration: 120 }); return; }
       this.fly(el, run(el, [{ transform: place(at) }, { transform: place(home) }], { duration: 190 + far * 22, easing: 'cubic-bezier(.3,.9,.35,1.06)' })); if (refused) this.no(key, 150 + far * 18); };
     if (refused || !this.v) back(); else setTimeout(back, 60);
@@ -199,7 +203,7 @@ export class BoardFx {
   /** A line of light from one square to another. */
   private beam(v: View, a: number, b: number, cls: string, delay: number, stay: number) {
     const [x, y] = v.xy(a), [x2, y2] = v.xy(b), L = Math.hypot(x2 - x, y2 - y), e = make('beam ' + cls, this.low); e.style.cssText = `left:${(x + 0.5) * 12.5}%;top:${(y + 0.5) * 12.5}%;width:${L * 12.5}%;transform:rotate(${Math.atan2(y2 - y, x2 - x)}rad)`;
-    const i = make('', e); this.scene.push(e); run(i, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 80 + L * 9, delay, fill: 'both', easing: 'ease-out' }); run(i, [{ opacity: 1 }, { opacity: stay }], { duration: 420, delay: delay + 260, fill: 'forwards' });
+    const i = make('', e); this.scene.push(e); if (still()) { i.style.opacity = String(stay); return; } run(i, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 80 + L * 9, delay, fill: 'both', easing: 'ease-out' }); run(i, [{ opacity: 1 }, { opacity: stay }], { duration: 420, delay: delay + 260, fill: 'forwards' });
   }
   /** The king notices a check. */
   private shiver(v: View, king: number, t: number) {
