@@ -1,0 +1,51 @@
+// Checks every lesson step: positions, right answers, demos, drills. Uses Stockfish when it is installed.
+import { readFileSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { RANKS } from '../src/content/lessons';
+import { THEMES } from '../src/content/themes';
+import { Chess, gameEnd, sqOf, type Color } from '../src/core/chess';
+import { tapAnswer, fewest } from '../src/core/steps';
+let bad = 0; const err = (...a: unknown[]) => { bad++; console.log('✗', ...a); };
+const SF = '/usr/games/stockfish', has = existsSync(SF);
+const sf = has ? spawn(SF) : null; let on: (l: string) => void = () => {}; if (sf) createInterface({ input: sf.stdout }).on('line', (l) => on(l));
+sf?.stdin.write('setoption name MultiPV value 60\n');
+const evalAll = (fen: string) => new Promise<{ m: string; s: number }[]>((res) => { const L: { m: string; s: number }[] = []; on = (l) => { const k = / multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/.exec(l); if (k) L[+k[1] - 1] = { m: k[4], s: k[2] === 'mate' ? Math.sign(+k[3]) * (10000 - Math.abs(+k[3])) : +k[3] }; if (l.startsWith('bestmove')) res(L); }; sf!.stdin.write(`position fen ${fen}\ngo depth 14\n`); });
+const lib = readFileSync('public/data/puzzles.txt', 'utf8').split('\n').map((l) => l.split('|'));
+const count = (tag: string, lo: number, hi: number) => { const c = Object.entries(THEMES).find(([, t]) => t.tag === tag)?.[0]; return c ? lib.filter((p) => +p[2] >= lo && +p[2] <= hi && p[3].includes(c)).length : 0; };
+async function main() {
+  const ids = new Set<string>();
+  for (const r of RANKS) {
+    for (const t of r.test) if (count(t.tag, t.lo, t.hi) < 12) err('test', r.id, t);
+    for (const l of r.lessons) {
+      if (ids.has(l.id)) err('dup id', l.id); ids.add(l.id);
+      for (let i = 0; i < l.steps.length; i++) {
+        const s = l.steps[i], w = `${l.id}#${i + 1} (${s.t})`;
+        if (/[—–]/.test(JSON.stringify(s))) err(w, 'dash in text');
+        if ('fen' in s && s.fen) {
+          const g = new Chess(s.fen);
+          const kings = g.king[0] >= 0 && g.king[1] >= 0;
+          if (kings && g.inCheck((1 - g.turn) as Color)) err(w, 'side not to move is in check', s.fen);
+          if (['move', 'line', 'mate', 'play'].includes(s.t) && gameEnd(g)) err(w, 'already over');
+          if (s.t === 'say' && s.demo) { for (const m of s.demo) { g.turn = (g.b[sqOf(m.slice(0, 2))] >> 3) as Color; if (!g.play(m)) err(w, 'bad demo move', m); } }
+          if (s.t === 'say' || s.t === 'quiz') for (const a of s.arrows ?? []) if (!/^[a-h][1-8][a-h][1-8]$/.test(a)) err(w, 'arrow', a);
+          if (s.t === 'move') {
+            for (const m of s.ok) if (!g.find(m)) err(w, 'illegal answer', m);
+            if (!s.free && has) { const L = await evalAll(s.fen); const best = L[0].s; const good = L.filter((x) => x.s > best - 80).map((x) => x.m); if (!s.ok.some((m) => good.includes(m))) err(w, 'answer not best', s.ok, L.slice(0, 3)); const extra = good.filter((m) => !s.ok.includes(m)); if (extra.length && best < 9000) err(w, 'other good moves', extra, 'vs', s.ok, best); }
+          }
+          if (s.t === 'line') for (let k = 0; k < s.moves.length; k++) {
+            if (!s.free && has && k % 2 === 0) { const L = await evalAll(g.fen()); const good = L.filter((x) => x.s > L[0].s - 80).map((x) => x.m); if (!good.includes(s.moves[k])) err(w, 'line move not best', s.moves[k], L.slice(0, 2)); else if (good.length > 1 && L[0].s < 9000) err(w, 'line has other good moves', good); }
+            if (!g.play(s.moves[k])) { err(w, 'illegal', s.moves[k]); break; }
+          }
+          if (s.t === 'mate') { const n = g.legal().filter((m) => { g.make(m); const e = gameEnd(g)?.reason === 'checkmate'; g.undo(); return e; }); if (!n.length) err(w, 'no mate in one', s.fen); }
+          if (s.t === 'tap') { const a = tapAnswer(s); if (!a.length) err(w, 'no answer'); if (s.ask.hanging) console.log('  hanging', w, a); if (s.ask.attackers) console.log('  attackers', w, a); }
+          if (s.t === 'collect' || s.t === 'take') { const f = fewest(s.fen, s.t === 'collect' ? s.stars : null, s.t === 'collect' ? s.rocks : []); if (f !== s.par) err(w, `par ${s.par} but fewest is ${f}`); }
+          if (s.t === 'play' && has) { const L = await evalAll(s.fen); if (s.goal !== 'draw' && L[0].s < 500) err(w, 'not winning', L[0]); }
+        }
+        if (s.t === 'drill' && count(s.tag, s.lo, s.hi) < Math.max(10, s.n * 2)) err(w, 'few puzzles', count(s.tag, s.lo, s.hi));
+      }
+    }
+  }
+  console.log('lessons', ids.size, 'steps', RANKS.flatMap((r) => r.lessons).reduce((n, l) => n + l.steps.length, 0), 'problems', bad); sf?.kill(); process.exit(bad ? 1 : 0);
+}
+void main();

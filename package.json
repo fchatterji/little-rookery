@@ -4,14 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx tests/core.test.ts && tsx tests/content.test.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@fontsource/andika": "^5.3.1",
-    "@fontsource/grandstander": "^5.3.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

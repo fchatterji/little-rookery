@@ -46,7 +46,7 @@ export const EGG: Rank = {
       { t: 'say', text: 'A king may never step onto a square that an enemy piece attacks. The red squares are not allowed.', fen: '8/8/8/8/3K4/8/4r3/8 w - - 0 1', marks: { e3: 'bad', e4: 'bad', e5: 'bad' } },
       { t: 'tap', text: 'Tap every square this king is allowed to move to.', fen: '8/8/8/8/8/3K4/8/2r5 w - - 0 1', ask: { moves: 'd3' }, hint: 'The rook guards the whole c-file.' },
       { t: 'tap', text: 'This time a bishop is watching. Where can the king go?', fen: '8/8/5b2/8/8/3K4/8/8 w - - 0 1', ask: { moves: 'd3' }, hint: 'Follow the slant from the bishop.' },
-      { t: 'take', text: 'Kings can take pieces too, if no one guards them. Take both pawns.', fen: '8/8/8/3p4/2p5/8/3K4/8 w - - 0 1', par: 3, hint: 'The d5 pawn guards the c4 pawn. Take the guard first!' },
+      { t: 'take', text: 'Kings can take pieces too, if no one guards them. Take both pawns.', fen: '8/8/8/3p4/2p5/8/3K4/8 w - - 0 1', par: 4, hint: 'The d5 pawn guards the c4 pawn. Take the guard first!' },
       { t: 'quiz', text: 'How far can a king move?', options: ['One square, any direction', 'As far as he wants', 'Two squares forward'] },
     ] },
     { id: 'knight', name: 'The knight', icon: 'p2', about: 'The jumping horse', steps: [
@@ -86,9 +86,9 @@ export const HATCHLING: Rank = {
       { t: 'say', text: 'Some pieces are stronger than others. A pawn is worth 1. Knights and bishops are worth 3.', fen: '8/8/8/8/3PNB2/8/8/8 w - - 0 1' },
       { t: 'say', text: 'A rook is worth 5, and the queen is worth 9. The king has no number, because losing him loses the game!', fen: '8/8/8/8/3RQK2/8/8/8 w - - 0 1' },
       { t: 'quiz', text: 'Which is worth more?', options: ['A rook', 'A knight', 'Three pawns'], fen: '8/8/8/8/2R1N1P1/6P1/6P1/8 w - - 0 1', why: 'Rook 5. Knight 3. Three pawns make 3.' },
-      { t: 'move', text: 'You can take the rook or the knight. Take the best one!', fen: '6k1/3n4/8/8/6r1/8/4BPPP/3R2K1 w - - 0 1', ok: ['e2g4'], hint: 'Rook is 5, knight is 3. Which one is free?', no: 'Look for the piece with the bigger number.' },
+      { t: 'move', text: 'You can take the rook or the knight. Take the best one!', fen: '6k1/3n4/8/8/6r1/8/4BPPP/3R2K1 w - - 0 1', ok: ['e2g4'], free: true, hint: 'Rook is 5, knight is 3.', no: 'Look for the piece with the bigger number.' },
       { t: 'quiz', text: 'You give your knight and take a rook. Is that a good trade?', options: ['Yes! 5 is more than 3', 'No, knights are cuter', 'They are the same'] },
-      { t: 'move', text: 'Is the pawn safe to take with your queen? Find a better capture.', fen: '6k1/pp3ppp/2p5/3p2n1/8/6Q1/PP3PPP/6K1 w - - 0 1', ok: ['g3g5'], hint: 'One of these pieces has no guard.' },
+      { t: 'move', text: 'Is the pawn safe to take with your queen? Find a better capture.', fen: 'r5k1/pp3ppp/2p5/3p2n1/8/6Q1/PP3PPP/6K1 w - - 0 1', ok: ['g3g5'], hint: 'One of these pieces has no guard.' },
       { t: 'drill', text: 'Now find the free pieces in real games.', tag: 'hangingPiece', lo: 320, hi: 460, n: 3 },
     ] },
     { id: 'check', name: 'Check!', icon: 'bell', about: 'When the king is under attack', steps: [
@@ -96,8 +96,8 @@ export const HATCHLING: Rank = {
       { t: 'quiz', text: 'Is the black king in check?', options: ['Yes, from the bishop', 'No'], fen: '4k3/8/8/1B6/8/8/8/6K1 b - - 0 1', why: 'Follow the slant from b5 to e8.' },
       { t: 'quiz', text: 'Is the black king in check?', options: ['No, a pawn is in the way', 'Yes, from the rook'], fen: '4k3/4p3/8/8/8/8/8/4R1K1 b - - 0 1' },
       { t: 'move', text: 'Give check with your rook!', fen: '4k3/8/8/8/8/8/8/R5K1 w - - 0 1', ok: ['a1a8', 'a1e1'], free: true, hint: 'Put the rook on the same line as the king.' },
-      { t: 'move', text: 'Give check with your knight.', fen: '4k3/8/8/3N4/8/8/8/6K1 w - - 0 1', ok: ['d5c7', 'd5f6'], free: true, hint: 'Look for squares one knight hop from the king.' },
-      { t: 'move', text: 'Give check with your bishop.', fen: '4k3/8/8/8/2B5/8/8/6K1 w - - 0 1', ok: ['c4b5', 'c4f7'], free: true, no: 'Check from far away is safer.', hint: 'Find a slant that points at e8.' },
+      { t: 'move', text: 'Give check with your knight.', fen: '4k3/8/8/3N4/8/8/5PPP/6K1 w - - 0 1', ok: ['d5c7', 'd5f6'], free: true, hint: 'Look for squares one knight hop from the king.' },
+      { t: 'move', text: 'Give check with your bishop.', fen: '4k3/8/8/8/2B5/8/5PPP/6K1 w - - 0 1', ok: ['c4b5', 'c4f7'], free: true, no: 'Check from far away is safer.', hint: 'Find a slant that points at e8.' },
     ] },
     { id: 'escape', name: 'Getting out of check', icon: 'shield', about: 'Move, block or take', steps: [
       { t: 'say', text: 'There are three ways to stop a check. One: *move* the king to a safe square.', fen: '4k3/8/8/8/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['e8d7'] },
@@ -105,7 +105,7 @@ export const HATCHLING: Rank = {
       { t: 'say', text: 'Three: *take* the piece that gives check!', fen: '4k3/8/8/b7/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['a5e1'] },
       { t: 'move', text: 'You are in check. Take the attacker!', fen: '6k1/5ppp/8/8/8/2B5/5PPP/r5K1 w - - 0 1', ok: ['c3a1'] },
       { t: 'move', text: 'You are in check. Block it!', fen: '6k1/5ppp/8/8/8/8/3R1PPP/r5K1 w - - 0 1', ok: ['d2d1'], hint: 'Slide your rook between the king and the black rook.' },
-      { t: 'move', text: 'You are in check. Move your king somewhere safe.', fen: '6k1/8/8/8/8/6P1/5P2/r5K1 w - - 0 1', ok: ['g1g2'], hint: 'The rook guards the whole bottom row.' },
+      { t: 'move', text: 'You are in check. Move your king somewhere safe.', fen: '6k1/8/8/8/8/6P1/5P2/r5K1 w - - 0 1', ok: ['g1g2', 'g1h2'], hint: 'The rook guards the whole bottom row.' },
       { t: 'quiz', text: 'Can you block a check from a knight?', options: ['No, knights jump over', 'Yes, always'], fen: '6k1/8/8/8/8/5n2/5PPP/6K1 w - - 0 1' },
     ] },
     { id: 'mate', name: 'Checkmate', icon: 'crown', about: 'How to win the game', steps: [
@@ -136,10 +136,10 @@ export const HATCHLING: Rank = {
     ] },
     { id: 'promote', name: 'Pawns become queens', icon: 'star', about: 'Reach the other side', steps: [
       { t: 'say', text: 'When a pawn reaches the last row, it turns into a new piece! Nearly everyone picks a queen.', fen: '8/4P3/8/8/8/8/8/8 w - - 0 1', demo: ['e7e8q'] },
-      { t: 'move', text: 'Make a new queen.', fen: '8/2P3k1/8/8/8/8/6K1/8 w - - 0 1', ok: ['c7c8q'], hint: 'Push the pawn, then choose the queen.' },
+      { t: 'move', text: 'Make a new queen.', fen: '8/2P3k1/8/8/8/8/6K1/8 w - - 0 1', ok: ['c7c8q'], free: true, hint: 'Push the pawn, then choose the queen.' },
       { t: 'mate', text: 'Make a queen AND give checkmate.', fen: '6k1/3P1ppp/8/8/8/8/5PPP/6K1 w - - 0 1' },
       { t: 'move', text: 'You can also take a piece and become a queen at the same time.', fen: '3r2k1/2P2ppp/8/8/8/8/5PPP/6K1 w - - 0 1', ok: ['c7d8q'], hint: 'Take the rook on a slant.' },
-      { t: 'move', text: 'Sometimes a knight is even better. Make a knight and give a double attack!', fen: '8/3P1k2/8/2q5/8/8/8/6K1 w - - 0 1', ok: ['d7d8n'], hint: 'A knight on d8 gives check. Choose the knight.', free: true, praise: 'Clever! That is called underpromotion.' },
+      { t: 'move', text: 'Sometimes a knight is even better. Make a knight and give a double attack!', fen: '8/3P1k2/2q5/8/8/8/5PPP/6K1 w - - 0 1', ok: ['d7d8n'], hint: 'A knight on d8 gives check. Choose the knight.', free: true, praise: 'Clever! That is called underpromotion.' },
       { t: 'play', text: 'Walk a pawn home and make a queen before black can stop you.', fen: '8/8/8/8/k7/8/5PPP/6K1 w - - 0 1', goal: 'promote', max: 12 },
     ] },
     { id: 'enpassant', name: 'En passant', icon: 'p1', about: 'The strangest move in chess', steps: [
@@ -158,7 +158,7 @@ export const FLEDGLING: Rank = {
   lessons: [
     { id: 'safe', name: 'Is it safe?', icon: 'eye', about: 'Look before you leap', steps: [
       { t: 'say', text: 'A piece that nobody guards is *hanging*. Hanging pieces get eaten! Here the knight is hanging.', fen: '6k1/5ppp/8/3n4/8/1B6/5PPP/6K1 w - - 0 1', arrows: ['b3d5'] },
-      { t: 'tap', text: 'Tap every black piece that white attacks and nobody guards.', fen: '6k1/2n2ppp/8/8/1b4r1/2N5/5PPB/1R4K1 w - - 0 1', ask: { hanging: 'b' }, hint: 'Check where the rook and the bishop are pointing.' },
+      { t: 'tap', text: 'Tap every black piece that white attacks and nobody guards.', fen: '6k1/2n2ppp/8/6r1/1b6/2N5/5PPB/1R4K1 w - - 0 1', ask: { hanging: 'b' }, hint: 'Check where the rook and the bishop are pointing.' },
       { t: 'say', text: 'Before every move, ask: "What will they do next?" Then look at every check and every capture.', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1' },
       { t: 'move', text: 'Your bishop is attacked. Move it to the one safe square on this side where it still looks at the knight.', fen: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', ok: ['b5a4'], free: true, hint: 'Step back along the slant to a4.' },
       { t: 'quiz', text: 'White wants to play the queen to h5. Is that a safe square?', options: ['No, the knight would take her', 'Yes, it is safe'], fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/3P4/PPP2PPP/RNBQKBNR w KQkq - 0 1', arrows: ['d1h5'] },
@@ -168,9 +168,9 @@ export const FLEDGLING: Rank = {
       { t: 'say', text: 'Want to take a guarded piece? Count! If you have more attackers than they have guards, you usually win it.', fen: '3r2k1/5ppp/8/3n4/8/8/3R1PPP/3R2K1 w - - 0 1', arrows: ['d2d5', 'd8d5'] },
       { t: 'tap', text: 'Tap every white piece that attacks the pawn on e5.', fen: '6k1/5ppp/3b4/4p3/8/2N2N2/1B3PPP/4R1K1 w - - 0 1', ask: { attackers: 'e5' }, hint: 'Is something blocking the bishop?' },
       { t: 'quiz', text: 'White has 2 attackers on d5. Black has 1 guard. Who wins the knight?', options: ['White wins it', 'Black keeps it'], fen: '3r2k1/5ppp/8/3n4/8/8/3R1PPP/3R2K1 w - - 0 1' },
-      { t: 'line', text: 'Take the knight, then take back again!', fen: '3r2k1/5ppp/8/3n4/8/8/3R1PPP/3R2K1 w - - 0 1', moves: ['d2d5', 'd8d5', 'd1d5'] },
+      { t: 'line', text: 'Take the knight, then take back again!', fen: '3r2k1/5ppp/8/3n4/8/8/3R1PPP/3R2K1 w - - 0 1', moves: ['d2d5', 'd8d5', 'd1d5'], free: true },
       { t: 'quiz', text: 'Should the queen take this pawn?', options: ['No! A pawn guards it', 'Yes, it is free'], fen: '6k1/5ppp/2p5/3p4/8/8/3Q1PPP/6K1 w - - 0 1', why: 'Queen is 9 and pawn is 1. That is a bad trade.' },
-      { t: 'move', text: 'One of these pawns is free. Take it safely.', fen: '6k1/5pp1/2p4p/p2p4/8/8/3Q1PPP/6K1 w - - 0 1', ok: ['d2a5'], hint: 'Which pawn has no friend next to it?' },
+      { t: 'move', text: 'One of these pawns is free. Take it safely.', fen: '6k1/5pp1/2p4p/p2p4/8/8/3Q1PPP/6K1 w - - 0 1', ok: ['d2a5'], free: true, hint: 'Which pawn has no friend next to it?' },
     ] },
     { id: 'ladder', name: 'The ladder', icon: 'ladder', about: 'Mate with two rooks', steps: [
       { t: 'say', text: 'Two rooks can walk a king to the edge, like climbing a *ladder*. One rook guards a row, the other gives check.', fen: '8/8/8/3k4/R7/1R6/8/6K1 w - - 0 1', demo: ['b3b5', 'd5c6', 'b5h5', 'c6b6', 'a4g4'] },
@@ -180,7 +180,7 @@ export const FLEDGLING: Rank = {
       { t: 'play', text: 'You try it! Checkmate with two rooks.', fen: '8/8/8/3k4/8/8/8/R3K2R w - - 0 1', goal: 'mate', max: 20, hint: 'Cut the king off, then climb the ladder.' },
     ] },
     { id: 'queenmate', name: 'King and queen win', icon: 'p5', about: 'The most useful mate to know', steps: [
-      { t: 'say', text: 'A queen needs her king to help. First she makes the box smaller and smaller.', fen: '8/8/8/4k3/8/8/1Q6/K7 w - - 0 1', demo: ['b2c3', 'e5d5'] },
+      { t: 'say', text: 'A queen needs her king to help. First she makes the box smaller and smaller.', fen: '8/8/8/3k4/8/8/1Q6/K7 w - - 0 1', demo: ['b2b4', 'd5e5'] },
       { t: 'say', text: 'A good trick: put the queen a knight hop away from the king. Then copy his steps!', fen: '8/8/8/4k3/8/3Q4/8/K7 w - - 0 1', arrows: ['d3e5'] },
       { t: 'say', text: 'When he is on the edge, stop the queen and bring your king.', fen: '7k/3Q4/8/4K3/8/8/8/8 w - - 0 1', demo: ['e5f6', 'h8g8', 'd7g7'] },
       { t: 'mate', text: 'Deliver the mate.', fen: '6k1/3Q4/5K2/8/8/8/8/8 w - - 0 1' },
