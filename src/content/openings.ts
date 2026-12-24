@@ -96,8 +96,6 @@ export function openingOf(moves: string[], start = START): { o: Opening; at: num
   if (start !== START) return null; const g = new Chess(start), T = book(); let hit: { o: Opening; at: number } | null = null;
   for (let i = 0; i < moves.length && i < 14; i++) { if (!g.play(moves[i])) break; const x = T.get(key(g)); if (x) hit = { o: x, at: i + 1 }; } return hit;
 }
-/** Is there still a longer named line to come? */
-export function inBook(moves: string[]): boolean { return lines().some((l) => l.length > moves.length && moves.every((m, i) => l[i] === m)); }
 let all: string[][] | null = null; const lines = () => (all ??= OPENINGS.flatMap((x) => x.lines.map(toUci)));
 /** Openings that say something. A first move alone hardly does. */
 export const isReal = (x: Opening) => x.lines[0].includes(' ') || x.group === 'odd' || x.group === 'side';
