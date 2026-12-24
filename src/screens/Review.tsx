@@ -19,6 +19,7 @@ import { tell, goodMoves, fair, inWords, type Moment, type Story } from '../core
 import { begin } from '../core/games';
 import { rankOpen, LOOK } from '../core/pace';
 import { sfx, autoSay } from '../core/sound';
+import { giveFile } from '../pwa';
 import { useMe, me as player, update, reward, log, type SavedGame, type Own } from '../state/store';
 
 /** Games that were thought through during this visit. */
@@ -98,7 +99,7 @@ function Moves({ s, ps, plain, back }: { s: SavedGame; ps: Ply[]; plain?: boolea
   const my = ps.filter((x) => x.by === mine), cur = at >= 0 ? ps[at] : null, weak = cur && cur.by === mine && ['oops', 'uhoh', 'ok'].includes(cur.grade), bads = ps.map((x, i) => (x.by === mine && (x.grade === 'oops' || x.grade === 'uhoh') ? i : -1)).filter((i) => i >= 0), nextBad = bads.find((i) => i > at), count = (g: Grade) => my.filter((x) => x.grade === g).length, before = at > 0 ? ps[at - 1].fen : s.start;
   const evalNow = cur ? cur.cp : 20, W = Math.max(1, ps.length - 1), pts = ps.map((x, i) => `${(i / W) * 100},${100 - winPct(x.cp)}`), acc = accuracy(ps, mine), up = mine === (flip ? 1 : 0);
   const summary = acc >= 85 ? 'What a careful game!' : acc >= 65 ? 'A good game with a few slips.' : 'A wild game! Tap on the wavy picture to jump to a moment.';
-  const save = () => { const t = toPgn(s.start, s.moves, { Event: 'Little Rookery', White: mine ? b.name : 'Me', Black: mine ? 'Me' : b.name, Date: new Date(s.date).toISOString().slice(0, 10).replace(/-/g, '.'), Result: s.result === 'draw' ? '1/2-1/2' : (s.result === 'win') === (mine === 0) ? '1-0' : '0-1' }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/x-chess-pgn' })); a.download = 'game.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const save = () => { const t = toPgn(s.start, s.moves, { Event: 'Little Rookery', White: mine ? b.name : 'Me', Black: mine ? 'Me' : b.name, Date: new Date(s.date).toISOString().slice(0, 10).replace(/-/g, '.'), Result: s.result === 'draw' ? '1/2-1/2' : (s.result === 'win') === (mine === 0) ? '1-0' : '0-1' }); void giveFile(t, 'game.pgn', 'application/x-chess-pgn'); };
   const controls = <><div class="moves" ref={row}>{ps.map((x, i) => <button type="button" key={i} class={i === at ? 'on' : ''} onClick={() => setAt(i)}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{x.san}{!plain && x.by === mine && x.grade !== 'good' && x.grade !== 'forced' && <u style={{ background: GRADES[x.grade].color }} />}</button>)}</div>
     <div class="row steps"><Btn kind="soft" icon="first" label="Start" onClick={() => setAt(-1)} /><Btn kind="soft" icon="back" label="Back one move" onClick={() => setAt(Math.max(-1, at - 1))} /><Btn icon="next" label="Next move" onClick={() => setAt(Math.min(ps.length - 1, at + 1))} /><Btn kind="soft" icon="last" label="End" onClick={() => setAt(ps.length - 1)} />{nextBad !== undefined && !plain && <Btn kind="gold" onClick={() => setAt(nextBad)}>Next slip</Btn>}</div>
     <div class="row">{back && <Btn kind="plain" icon="learn" onClick={back}>The story</Btn>}<Btn kind="plain" icon="down" onClick={save}>Save game file</Btn></div></>;
