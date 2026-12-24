@@ -35,7 +35,7 @@ function steps(lv: number, r: Rnd): Choice {
     const k = lv === 1 ? pick(r, [4, 6]) : lv === 2 ? pick(r, [3, 5, 3]) : lv === 3 ? 2 : pick(r, [2, 3, 4, 5]), a = int(r, 64), b = int(r, 64); if (a === b) continue;
     const walls = new Set<number>(); if (lv === 4) while (walls.size < 7) { const s = int(r, 64); if (s !== a && s !== b) walls.add(s); }
     const never = k === 3 && isLight(a) !== isLight(b), P = never ? null : way(k, a, b, walls); if (!P && !never) continue; const n = P ? P.length - 1 : 0;
-    if (n > 4 || (never && r() < (lv === 4 ? 0.85 : 0.5)) || (lv === 4 && !never && (n < 2 || n === way(k, a, b, new Set())!.length - 1)) || (lv === 1 && k === 6 && n < 2)) continue;
+    if (n > (k === 3 ? 3 : 4) || (never && r() < (lv === 4 ? 0.85 : 0.5)) || (lv === 4 && !never && (n < 2 || n === way(k, a, b, new Set())!.length - 1)) || (lv === 1 && k === 6 && n < 2)) continue;
     const L = never || k === 3 ? ['1', '2', '3', 'Never'] : ['1', '2', '3', '4'], N = NAME[k];
     return { t: 'choice', fen: board([[k, a], ...[...walls].map((s): [number, number] => [1, s])]), stars: [sqName(b)], ask: `How many moves does the ${N} need to reach the star?`, options: L, answer: never ? 3 : n - 1, arrows: P ? legs(P) : [], why: never ? `This bishop lives on ${isLight(a) ? 'light' : 'dark'} squares. The star is on a ${isLight(b) ? 'light' : 'dark'} one!` : n === 1 ? `The ${N} gets there in one move.` : `The ${N} needs ${words[n]} moves. Follow the arrows.` };
   }

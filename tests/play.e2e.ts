@@ -1,10 +1,11 @@
-/** Plays the gym, one full game in every mode, puzzles, a race and an offline visit in a real browser. */
+/** Plays the gym and the board games, one full game in every mode, its story, puzzles, a race and an offline visit in a real browser. */
 import { chromium, type Page, type BrowserContext } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { GYM, WORDS } from '../src/content/training';
 import { MODES } from '../src/content/variants';
-import { Chess, gameEnd, positionProblem } from '../src/core/chess';
+import { Chess, START, gameEnd, positionProblem, sqName, sqOf } from '../src/core/chess';
 import { Engine } from '../src/core/engine';
+import { LEVELS, goes, feasts, seen } from '../src/core/vision';
 const URL_ = process.env.URL ?? 'http://localhost:4180/little-rookery/', only = process.argv.slice(2), bad: string[] = [], good: string[] = [];
 const short = (f: string) => f.split(' ').slice(0, 2).join(' '), key = new Map<string, string>();
 for (const file of ['puzzles', 'worlds']) for (const l of readFileSync(`public/data/${file}.txt`, 'utf8').trim().split('\n')) { const [f, m] = l.split('|'); const g = new Chess(f + ' 0 1'); m.split(' ').forEach((u, i) => { if (i % 2) key.set(short(g.fen()), u); g.play(u); }); }
@@ -21,8 +22,8 @@ async function solveUntil(p: Page, stop: string, max: number) { for (let i = 0; 
 const jobs: Record<string, () => Promise<void>> = {};
 for (const x of GYM) jobs['gym-' + x.id] = async () => {
   const [p, c] = await open(); await at(p, 'gym/' + x.id); const h: string[] = [];
-  for (let i = 0; i < x.max + 1; i++) { await p.locator('.board.live, .finish, .side .btn.big, .btn:has-text("Start again").main').first().waitFor(); if (!(await p.locator('.board.live').count())) break; const f = await fenOf(p); await drive(p, e.think(f, { ms: 400 })[0].move); h.push(f); await p.waitForTimeout(500); }
-  const t = await p.locator('main').innerText(); if (!/Checkmate! Fantastic|new queen!|draw|Done|done|Next|Best/.test(t) || /Try again/.test(t)) throw Error(`after ${h.length} moves: ` + t.replace(/\s+/g, ' ').slice(0, 160)); await c.close();
+  for (let i = 0; i < x.max + 1; i++) { await p.locator('.board.live, .finish, .side .btn.big').first().waitFor(); if (!(await p.locator('.board.live').count())) break; const f = await fenOf(p); await drive(p, e.think(f, { ms: 400 })[0].move); h.push(f); await p.waitForTimeout(500); }
+  const t = await p.locator('main').innerText(); if (!/Next exercise|Done/.test(t) || !(await p.locator('.side .stars .on').count())) throw Error(`after ${h.length} moves: ` + t.replace(/\s+/g, ' ').slice(0, 160)); await c.close();
 };
 for (const m of MODES) for (const side of ['White', 'Black']) jobs[`game-${m.id}-${side}`] = async () => {
   const [p, c] = await open(); await at(p, `setup/${side === 'White' ? 'dot' : 'tumble'}/${m.id}`); await p.locator('.sides button', { hasText: side }).click(); if (side === 'White') await p.locator('.toggle').first().click(); await p.getByRole('button', { name: 'Play!' }).click();
@@ -34,7 +35,7 @@ for (const m of MODES) for (const side of ['White', 'Black']) jobs[`game-${m.id}
   }
   const t = (await p.locator('body').innerText()).replace(/\s+/g, ' '); if (n >= 90) throw Error('never ended: ' + t.slice(-200)); const g = await p.evaluate(() => JSON.parse(localStorage.getItem('little-rookery')!).profiles[0].games[0]).catch(() => null); await p.waitForTimeout(400);
   const s = await p.evaluate(() => JSON.parse(localStorage.getItem('little-rookery')!).profiles[0]); if (!s.games.length || s.games[0].result !== 'win') throw Error('result ' + (s.games[0]?.result ?? 'missing') + ' ' + (g?.reason ?? ''));
-  await at(p, 'review/' + s.games[0].id); await p.locator('.score, .tally').first().waitFor({ timeout: 60000 }); await c.close();
+  await at(p, 'review/' + s.games[0].id); await p.locator('.chapters, .score, .tally').first().waitFor({ timeout: 90000 }); if (await p.locator('.chapters').count()) { await p.getByRole('button', { name: 'All moves' }).click(); await p.locator('.score, .tally').first().waitFor(); } await c.close();
 };
 jobs.practice = async () => { const [p, c] = await open(); await at(p, 'practice'); for (let i = 0; i < 4; i++) { await solveUntil(p, '.side .btn.big', 12); await p.locator('.side .btn.big').click(); await p.waitForTimeout(300); } const s = await p.evaluate(() => new Promise<any>((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery')!).profiles[0]), 500))); if (s.solved !== 4 || s.rating <= 380) throw Error(`solved ${s.solved} rating ${s.rating}`); await c.close(); };
 jobs.daily = async () => { const [p, c] = await open(); await at(p, 'daily'); await solveUntil(p, '.btn.big', 12); await c.close(); };
@@ -75,9 +76,53 @@ jobs.engine = async () => { for (const kind of ['silent', 'throws']) {
 jobs.coach = async () => {
   const [p, c] = await open(); await start(p, seed({ current: game('7k/8/6K1/8/8/8/5Q2/8 w - - 0 1', true) }), 'game'); await drive(p, 'f2f7'); await p.getByText('That is stalemate').first().waitFor(); await p.getByRole('button', { name: 'Take it back' }).click(); await drive(p, 'f2f8'); await p.getByText('You won!').waitFor();
   // Missing a mate in one is pointed out even when the game is easily won.
-  await start(p, seed({ games: [{ ...game('6k1/5ppp/8/8/8/8/5PPP/Q2R2K1 w - - 0 1'), moves: ['g1f1', 'h7h6'], result: 'win' }] }), 'review/g'); await p.locator('.score').waitFor({ timeout: 20000 }); await p.getByLabel('Next move').click(); await p.getByText('You missed checkmate').first().waitFor();
+  await start(p, seed({ games: [{ ...game('6k1/5ppp/8/8/8/8/5PPP/Q2R2K1 w - - 0 1'), moves: ['g1f1', 'h7h6'], result: 'win' }] }), 'review/g'); await p.locator('.chapters').waitFor({ timeout: 20000 }); await p.getByRole('button', { name: 'All moves' }).click(); await p.locator('.score').waitFor(); await p.getByLabel('Next move').click(); await p.getByText('You missed checkmate').first().waitFor();
   // The gym has a take-back too.
   await at(p, 'gym/q'); await p.locator('.board.live').waitFor(); const f = short(await fenOf(p)); await drive(p, 'd1d3'); await p.waitForTimeout(300); await p.locator('.board.live').waitFor(); await p.getByRole('button', { name: 'Take back' }).click(); await p.waitForTimeout(100); if (short(await fenOf(p)) !== f) throw Error('take back went wrong'); await c.close();
+};
+const saved = (p: Page) => p.evaluate(() => new Promise<any>((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery')!).profiles[0]), 500)));
+const btn = (p: Page, t: string | RegExp) => p.locator('.btn', { hasText: t }).first();
+const lost = { ...game(START), bot: 'waffles', moves: 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5h4 f8e7 d2d3 d7d6 g1f3 c8g4'.split(' '), result: 'loss', reason: 'resign' };
+// The story of a game: every moment is told, a missed checkmate can be found after all, and it comes back as an own puzzle.
+jobs.story = async () => {
+  const [p, c] = await open(); await start(p, seed({ games: [lost] }), 'review/g'); await p.locator('.chapters').waitFor({ timeout: 40000 }); await p.locator('.meanwhile', { hasText: 'Early Queen' }).waitFor(); await btn(p, 'Tell me').click(); let found = false;
+  for (let i = 0; i < 4 && !(await p.locator('.takeaway').count()); i++) { const f = btn(p, 'Find something better'); if (await f.count()) { await f.click(); await p.locator('.board.live').waitFor(); if ((await fenOf(p)).startsWith('r1bqkb1r/pppp1ppp/2n2n2/4p2Q')) { await drive(p, 'h5h4'); await p.waitForTimeout(1500); await p.locator('.board.live').waitFor(); await drive(p, 'h5f7'); await p.locator('.side', { hasText: /Yes/ }).waitFor(); found = true; } } await btn(p, /Go on|And the end/).click(); await p.waitForTimeout(250); }
+  if (!found) throw Error('the missed checkmate is not in the story'); if ((await p.locator('.takeaway').count()) < 2) throw Error('no ending'); await p.waitForTimeout(3000); const s = await saved(p); if (!s.mine.some((x: any) => x.ok[0] === 'h5f7')) throw Error('no puzzle was kept: ' + JSON.stringify(s.mine));
+  await at(p, 'again'); for (let i = 0; i < s.mine.length; i++) { await p.locator('.board.live').waitFor(); const f = await fenOf(p), m = s.mine.find((x: any) => x.fen.split(' ')[0] === f.split(' ')[0]); await drive(p, m.ok[0]); await btn(p, /Next|Done/).click(); await p.waitForTimeout(200); } if ((await saved(p)).mine.some((x: any) => !x.done)) throw Error('own puzzles are not ticked off'); await c.close();
+};
+// Hints come in steps, the opening has its name on the table, and the friend talks.
+jobs.helper = async () => {
+  const [p, c] = await open(); await start(p, seed({ current: { ...game(START, true), moves: 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5'.split(' ') } }), 'game'); await p.locator('.board.live').waitFor(); await p.locator('.optag', { hasText: 'Italian' }).click(); await p.locator('.sheet .board').waitFor(); await p.keyboard.press('Escape'); if (!(await p.locator('.says').innerText()).trim()) throw Error('the friend is silent');
+  const T = new Set<string>(); for (let i = 0; i < 3; i++) { await p.locator('.playing .btn', { hasText: /Hint|More help|The move/ }).first().click(); await p.waitForTimeout(1200); T.add((await p.locator('.coach .bubble p').first().innerText()).trim()); } if (T.size < 3) throw Error('hints repeat: ' + [...T].join(' | ')); if (!(await p.locator('.board .arrows').count())) throw Error('the last hint shows no arrow'); await c.close();
+};
+jobs.openings = async () => { const [p, c] = await open(); await start(p, seed({ opens: { italian: 2 } }), 'openings'); await p.locator('.open-card.met').click(); await btn(p, 'Show me how').click(); await btn(p, 'Got it').click(); await at(p, 'openings'); await p.locator('.open-card.met').click(); await btn(p, 'Play it against').click(); await p.locator('.board.live').waitFor(); if ((await p.locator('.moves > span').count()) < 1 && short(await fenOf(p)) === short(START)) throw Error('the opening is not on the board'); await c.close(); };
+// Every level of the board games is played with the right answers.
+for (const kind of Object.keys(LEVELS)) if (kind !== 'tour') jobs['rounds-' + kind] = async () => {
+  const [p, c] = await open(); await at(p, 'vision/' + kind); for (let lv = 1; lv <= LEVELS[kind]; lv++) {
+    await at(p, 'train'); await at(p, 'vision/' + kind); await p.locator('.levels button').nth(lv - 1).click(); await btn(p, 'Start').click(); for (let k = 0; k < 6; k++) {
+      await p.locator('.side .bubble p').first().waitFor(); const f = await fenOf(p), g = new Chess(f), text = await p.locator('.side .bubble p').first().innerText();
+      if (await p.locator('.answers').count()) { const O = p.locator('.answers button'); for (let i = 0; i < 4 && !(await p.locator('.option.yes').count()); i++) await O.nth(i).click(); }
+      else if (kind === 'memory') { await btn(p, 'I know it').click(); for (let i = 0; i <= lv; i++) { const [, col, n] = /the (white|black) (\w+)/.exec(await p.locator('.side .bubble p').first().innerText())!, want = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].indexOf(n) + (col === 'black' ? 8 : 0); await p.locator(`[data-sq=${sqName([...g.b].indexOf(want))}]`).first().click({ force: true }); } }
+      else if (kind === 'blind') { let q = /stands on (\w\d)/.exec(text)?.[1] ?? sqName([...g.b].findIndex((x) => x)); let s = sqOf(q); for (const [, n, d] of text.matchAll(/(\d) (up|down|left|right)/g)) s += +n * { up: 8, down: -8, left: -1, right: 1 }[d]!; await p.locator(`[data-sq=${sqName(s)}]`).first().click({ force: true }); }
+      else { const a = [...g.b].findIndex((x) => x && x < 8), me = g.b[a], foes = [...g.b.keys()].filter((s) => g.b[s] > 8); let P: number[];
+        if (kind === 'snack') P = [a, ...feasts(me, a, foes)[0]]; else { P = []; const to = sqOf((await p.locator('[data-sq]:has(.star)').first().getAttribute('data-sq'))!), from = new Map([[a, -1]]); let Q = [a]; const safe = (s: number) => { const h = new Chess(f); h.b[a] = 0; h.b[s] = me; return !seen(h.fen(), s).length; }; while (Q.length) { const N: number[] = []; for (const s of Q) for (const t of goes(me, s, new Set(foes))) if (!from.has(t) && safe(t)) { from.set(t, s); N.push(t); } Q = N; } for (let s = to; s >= 0; s = from.get(s)!) P.unshift(s); }
+        for (let i = 1; i < P.length; i++) { await drive(p, sqName(P[i - 1]) + sqName(P[i])); await p.waitForTimeout(60); } }
+      await btn(p, 'Next').click();
+    } await p.locator('.finish').waitFor();
+  } await c.close();
+};
+jobs.tour = async () => { const [p, c] = await open(); await at(p, 'vision/tour'); await btn(p, 'Start').click(); await p.locator('.hopto').first().click(); await btn(p, 'Take back').click(); for (let i = 0; i < 40 && !(await btn(p, 'Bigger board').count()); i++) { await btn(p, 'Hint').click(); await p.locator('.tour .hint-sq').click(); } await btn(p, 'Bigger board').waitFor(); if ((await saved(p)).vision.tour !== 1) throw Error('the tour is not saved'); await c.close(); };
+jobs.quiet = async () => { const [p, c] = await open(); await at(p, 'vision/colour'); await btn(p, 'Start').click(); for (let i = 0; i < 10; i++) { const s = sqOf(await p.locator('.bigsq').innerText()); await p.locator((s >> 3) + (s & 7) & 1 ? '.lightdark.l' : '.lightdark.d').click(); } await p.locator('h1', { hasText: 'Ten found' }).waitFor(); await c.close(); };
+jobs.words = async () => { const [p, c] = await open(); await start(p, seed({ lessons: { fork: 3 } }), 'words'); await btn2(p, 'From my lessons').click(); await p.locator('.words button', { hasText: 'Fork' }).click(); await p.locator('.sheet .board').waitFor(); await p.keyboard.press('Escape'); await p.fill('input[type=search]', 'zug'); await p.locator('.words button').first().click(); await p.locator('.sheet h2', { hasText: 'Zugzwang' }).waitFor(); await p.getByText('You will learn more').waitFor(); if ((await saved(p)).words.length !== 2) throw Error('words are not counted'); await c.close(); };
+const btn2 = (p: Page, t: string) => p.locator('.chips button', { hasText: t }).first();
+jobs.board = async () => { const [p, c] = await open(); await at(p, 'board'); await p.locator('.toggle').click(); await p.getByText('My idea for White').first().waitFor(); await drive(p, 'd2d4'); await p.getByText('My idea for Black').first().waitFor(); await btn(p, 'Open').click(); await p.locator('.saved button', { hasText: 'Rook ending' }).click(); await btn(p, 'Play from here').click(); await p.locator('.pals button').first().click(); await p.locator('.playing .board.live').waitFor(); if (!(await fenOf(p)).startsWith('4k3/pp3ppp')) throw Error('another position came up'); await c.close(); };
+jobs.demo = async () => { const [p, c] = await open(); await at(p, 'gym/qclose'); await btn(p, 'Show me how').click(); await p.getByText('Your turn!').waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await btn(p, i ? 'More help' : 'Hint').click(); await p.waitForTimeout(900); } if (!(await p.locator('.board .arrows').count())) throw Error('the last hint shows no arrow'); await c.close(); };
+// Nothing may stick out on the smallest phone.
+jobs.small = async () => {
+  const c = await b.newContext({ viewport: { width: 320, height: 568 }, serviceWorkers: 'block', reducedMotion: 'reduce', isMobile: true, hasTouch: true }); await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ games: [lost], opens: { italian: 1 }, current: { ...game(START, true), bot: 'quill', moves: ['e2e4', 'e7e5'] } })); const p = await c.newPage(); p.setDefaultTimeout(30000); await p.goto(URL_); const wide: string[] = [];
+  const look = async (n: string) => { const o = await p.evaluate(() => { const w = innerWidth, L = [...document.querySelectorAll<HTMLElement>('main *, .sheet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > w + 1 || r.left < -1) && !e.closest('.moves, .board, .chapters, svg, .confetti'); }); return L.slice(0, 2).map((e) => `${e.tagName}.${e.className}`.slice(0, 60)); }); if (o.length) wide.push(`${n}: ${o.join(', ')}`); };
+  for (const r of ['play', 'setup/quill', 'games', 'openings', 'train', 'words', 'board', 'game', 'gym/q', 'again', ...[...Object.keys(LEVELS), 'find', 'danger'].map((k) => 'vision/' + k)]) { await at(p, r); await p.waitForTimeout(350); await look(r); const s = btn(p, 'Start'); if (r.startsWith('vision') && (await s.count())) { await s.click(); await p.waitForTimeout(250); await look(r + ' playing'); } }
+  await at(p, 'review/g'); await p.locator('.chapters').waitFor({ timeout: 60000 }); await look('story'); if (wide.length) throw Error(wide.join('; ')); await c.close();
 };
 jobs.days = async () => {
   const c = await b.newContext({ serviceWorkers: 'block' }); const p = await c.newPage(); p.setDefaultTimeout(9000); await p.clock.install({ time: new Date(2026, 2, 28, 23, 50) }); const day = { sec: 9, puzzles: 5, lessons: 1, games: 0, training: 0 };
@@ -92,5 +137,5 @@ jobs.backup = async () => {
   await at(p, ''); await p.locator('.who button').first().click(); for (const r of ['', 'learn', 'play', 'games', 'game', 'train', 'board', 'me', 'themes']) { await at(p, r); await p.waitForTimeout(120); if (await p.getByText('fell over').count()) throw Error('broken screen: ' + r); } await c.close();
 };
 const list = Object.entries(jobs).filter(([n]) => !only.length || only.some((o) => n.startsWith(o)));
-await Promise.all(Array.from({ length: 6 }, async () => { for (let j = list.shift(); j; j = list.shift()) try { await j[1](); good.push(j[0]); } catch (x) { bad.push(`${j[0]}: ${String((x as Error).message).split('\n')[0]}`); } }));
+await Promise.all(Array.from({ length: +(process.env.AT_ONCE ?? 6) }, async () => { for (let j = list.shift(); j; j = list.shift()) try { await j[1](); good.push(j[0]); } catch (x) { bad.push(`${j[0]}: ${String((x as Error).message).split('\n')[0]}`); if (process.env.AT_ONCE === '1') for (const c of b.contexts()) { for (const p of c.pages()) bad.push('   on the screen: ' + (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); await c.close(); } } }));
 await b.close(); console.log(`${good.length} passed`); console.log(bad.join('\n') || 'PASS'); process.exit(bad.length ? 1 : 0);

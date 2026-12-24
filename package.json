@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx tests/core.test.ts && tsx tests/content.test.ts && tsx tests/pacing.test.ts && tsx tests/saves.test.ts",
+    "test": "tsx tests/core.test.ts && tsx tests/content.test.ts && tsx tests/pacing.test.ts && tsx tests/saves.test.ts && tsx tests/play.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",
