@@ -21,7 +21,8 @@ export type Step =
   | (Base & { t: 'place'; fen: string; piece: string; aim?: Aim; squares?: string[]; no?: string })
   /**
    * A game or an opening told move by move. `game` is written in chess notation, with what is said after a move in
-   * {braces}. ?{A question} before a move means that the child has to find that move.
+   * {braces}. ?{A question} before a move means that the child has to find that move, ?{A question | a clue} has a clue
+   * of its own, and ~Qh5>Nxh5{what goes wrong} after it answers a tempting wrong move, and shows the reply if there is one.
    */
   | (Base & { t: 'game'; game: string; fen?: string })
   | (Base & { t: 'drill'; n: number; /** More kinds in the same set, so a child must find out which trick it is. */ mix?: Drill[] } & Drill)
