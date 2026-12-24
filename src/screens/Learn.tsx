@@ -10,19 +10,18 @@ import { Chess, gameEnd, mTo, mPromo, sqOf, type Color } from '../core/chess';
 import { tapAnswer } from '../core/steps';
 import { think } from '../core/brain';
 import { setFor, type Puzzle } from '../core/library';
+import { rankOpen, nextLesson, nextTest, nextUp, demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK } from '../core/pace';
 import { sfx, sayList } from '../core/sound';
-import { useMe, me as player, update, reward, log, type Profile } from '../state/store';
-
-export const rankOpen = (p: Profile, i: number) => i <= p.startRank || !!p.tests[RANKS[i - 1].id] || !!p.tests[RANKS[i].id];
-export function nextLesson(p: Profile) { return LESSONS.find((l) => rankOpen(p, l.rank) && l.rank >= p.startRank && !p.lessons[l.id]) ?? LESSONS.find((l) => rankOpen(p, l.rank) && !p.lessons[l.id]); }
+import { useMe, me as player, update, reward, log, today } from '../state/store';
 
 export function Learn() {
-  const p = useMe(), next = nextLesson(p);
-  const cur = next?.rank ?? RANKS.length - 1;
+  const p = useMe(), next = nextLesson(p), test = next ? -1 : nextTest(p);
+  const cur = next?.rank ?? (test < 0 ? RANKS.length - 1 : test);
   const [open, setOpen] = useState(cur);
   return (
     <main class="page"><Top title="Lessons" read />
       {next && <a class="hero learn" href={`#/lesson/${next.id}`}><div><small>{p.place?.id === next.id ? 'Carry on' : 'Next lesson'}</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>{p.place?.id === next.id ? 'Carry on' : 'Start'}</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
+      {test >= 0 && <a class="hero learn" href={`#/test/${RANKS[test].id}`}><div><small>All lessons done</small><h2>{RANKS[test].name} test</h2><p>Show what you can do!</p><span class="btn gold"><span>Start</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
       <div class="ranks">
         {RANKS.map((r, i) => {
           const ok = rankOpen(p, i), done = r.lessons.filter((l) => p.lessons[l.id]).length, on = open === i;
@@ -72,16 +71,16 @@ export function LessonPlayer({ id }: { id: string }) {
   if (!rankOpen(p, lesson.rank)) return <main class="page"><Top title={lesson.name} back="#/learn" /><Pip text="This lesson is still locked. Pass the test before it to open it." /><Btn href="#/learn">Back to lessons</Btn></main>;
   const step = lesson.steps[i];
   const next = () => {
-    if (i + 1 < lesson.steps.length) { setI(i + 1); update((q) => { q.place = { id, i: i + 1, slips: slips.current }; }); return; }
+    if (i + 1 < lesson.steps.length) { setI(i + 1); update((q) => { q.place = { id, i: i + 1, slips: slips.current, v: 2 }; }); return; }
     const stars = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1;
     update((q) => { const old = q.lessons[id] ?? 0; q.lessons[id] = Math.max(old, stars); log(q, 'lessons'); q.place = null; reward(q, Math.max(0, stars - old), old ? 1 : 5, ''); });
     sfx('win'); setDone(true);
   };
   if (done) {
-    const s = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; const after = LESSONS[LESSONS.findIndex((l) => l.id === id) + 1];
+    const s = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; const l = nextLesson(p), t = nextTest(p), more = l ? { text: `Next: ${l.name}`, to: `/lesson/${l.id}` } : t >= 0 ? { text: `${RANKS[t].name} test`, to: `/test/${RANKS[t].id}` } : null, up = nextUp(p, id) ?? more;
     return (
-      <main class="page finish"><Confetti /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${after ? `Next: ${after.name}.` : ''}`} /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /><h1>Lesson done!</h1><Stars n={s} size={52} /><p>{s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.'}</p>
-        <div class="row center">{after && rankOpen(p, after.rank) ? <Btn big kind="gold" onClick={() => { setDone(false); setI(0); slips.current = 0; go(`/lesson/${after.id}`); }}>Next: {after.name}</Btn> : <Btn big kind="gold" href={`#/test/${RANKS[lesson.rank].id}`}>Take the {RANKS[lesson.rank].name} test</Btn>}<Btn big kind="soft" href="#/learn">All lessons</Btn></div>
+      <main class="page finish"><Confetti /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${up ? `${up.text}.` : ''}`} /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /><h1>Lesson done!</h1><Stars n={s} size={52} /><p>{s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.'}{p.egg === today() && ' This is a good place to stop, too.'}</p>
+        <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
       </main>
     );
   }
@@ -107,11 +106,16 @@ function StepView(q: { s: Step; next: () => void; slip: () => void; back?: () =>
 }
 type V<K extends Step['t']> = { s: Extract<Step, { t: K }>; next: () => void; slip: () => void; back?: () => void };
 
-function Say({ s, next, back }: V<'say'>) {
+/** Text with a picture. A demo plays again when a slow reader has finished, then the picture that goes with the text comes back. */
+export function Say({ s, next, back }: Omit<V<'say'>, 'slip'>) {
   const [fen, setFen] = useState(s.fen ?? null), [last, setLast] = useState<string | null>(null), [n, setN] = useState(0);
   useEffect(() => {
-    if (!s.demo || !s.fen) return; const T: number[] = []; const g = new Chess(s.fen); setFen(s.fen); setLast(null);
-    s.demo.forEach((m, k) => T.push(window.setTimeout(() => { g.turn = (g.b[sqOf(m)] >> 3) as Color; g.play(m); moveSound(g); setFen(g.fen()); setLast(m); }, 1100 + k * 1100)));
+    if (!s.demo || !s.fen) return; const T: number[] = [], start = () => { setFen(s.fen!); setLast(null); }; start();
+    const calm = player()?.set.calm || matchMedia('(prefers-reduced-motion: reduce)').matches, at = n ? [500] : demoStarts(s.text, s.demo.length, calm);
+    at.forEach((t, j) => {
+      const g = new Chess(s.fen!); s.demo!.forEach((m, k) => T.push(window.setTimeout(() => { g.turn = (g.b[sqOf(m)] >> 3) as Color; g.play(m); moveSound(g); setFen(g.fen()); setLast(m); }, t + k * DEMO_STEP)));
+      if (j < at.length - 1 || s.arrows || s.marks) T.push(window.setTimeout(start, t + (s.demo!.length - 1) * DEMO_STEP + DEMO_REST));
+    });
     return () => T.forEach(clearTimeout);
   }, [n]);
   const moved = last !== null;
@@ -134,7 +138,7 @@ function Tap({ s, next, slip }: V<'tap'>) {
     if (ans.includes(q)) { const n = [...got, q]; setGot(n); setBad(null); sfx(n.length === ans.length ? 'good' : 'star'); setMsg(n.length === ans.length ? s.praise ?? 'You found them all!' : ''); }
     else { slip(); setBad(q); sfx('oops'); setMsg(s.hint ?? OOPS[0]); setTimeout(() => setBad(null), 700); }
   };
-  const marks: Record<string, 'good' | 'bad' | 'look'> = {}; if (show) ans.forEach((a) => (marks[a] = 'look')); got.forEach((a) => (marks[a] = 'good')); if (bad) marks[bad] = 'bad';
+  const marks: Record<string, 'good' | 'bad' | 'look'> = { ...s.marks }; if (show) ans.forEach((a) => (marks[a] = 'look')); got.forEach((a) => (marks[a] = 'good')); if (bad) marks[bad] = 'bad';
   return <div class="duo"><Board fen={s.fen} onTap={tap} marks={marks} flip={s.flip} /><div class="side"><Pip text={ok ? msg : msg || s.text} mood={ok ? 'cheer' : bad ? 'oops' : 'think'} />{!ok && msg && <p class="q">{s.text}</p>}
     {ans.length > 1 && <p class="found">{got.length} of {ans.length} found</p>}<div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" onClick={() => { slip(); if (msg === s.hint || !s.hint) setShow(true); else setMsg(s.hint); }}>Hint</Btn>}</div></div></div>;
 }
@@ -166,16 +170,16 @@ function Find({ s, next, slip }: V<'move' | 'line' | 'mate'>) {
   const move = (u: string) => {
     const c = g.current; if (!c.play(u)) return; moveSound(c); const e = gameEnd(c); setFen(c.fen()); setArrow([]);
     const right = s.t === 'move' ? s.ok.includes(u) : s.t === 'line' ? u === s.moves[k] || e?.reason === 'checkmate' : e?.reason === 'checkmate';
-    if (right) { if (s.t === 'line' && k + 1 < s.moves.length && !e) { setLast(u); setPh('wait'); setMsg('Good! Keep going.'); later(() => { const r = s.moves[k + 1]; c.play(r); moveSound(c); setFen(c.fen()); setLast(r); if (k + 2 >= s.moves.length) win(r); else { setK(k + 2); setPh('think'); } }, 650); } else win(u); return; }
+    if (right) { if (s.t === 'line' && k + 1 < s.moves.length && !e) { setLast(u); setPh('wait'); setMsg('Good! Keep going.'); later(() => { const r = s.moves[k + 1]; c.play(r); moveSound(c); setFen(c.fen()); setLast(r); if (k + 2 >= s.moves.length) win(r); else { setK(k + 2); setPh('think'); } }, REPLY); } else win(u); return; }
     misses.current++; slip(); setPh('wait'); setBad(u.slice(2, 4)); later(() => sfx('oops'), 120);
     setMsg(e?.reason === 'stalemate' ? 'Careful, that is stalemate! Nobody wins.' : (s.t === 'move' && s.no) || OOPS[(misses.current - 1) % 3]);
-    later(() => { c.undo(); setFen(c.fen()); setBad(null); setPh('think'); if (misses.current >= 3) setArrow([answer().slice(0, 4)]); }, 900);
+    later(() => { c.undo(); setFen(c.fen()); setBad(null); setPh('think'); if (misses.current >= 3) setArrow([answer().slice(0, 4)]); }, LOOK);
   };
   const hint = () => { if (s.hint && msg !== s.hint) setMsg(s.hint); else { slip(); setArrow([answer().slice(0, 4)]); setMsg('Here is a clue.'); } };
   return <div class="duo"><Board fen={fen} flip={s.flip ?? me === 1} can={ph === 'think' ? me : null} onMove={move} last={last} marks={bad ? { [bad]: 'bad' } : ph === 'done' && last ? { [last.slice(2, 4)]: 'good' } : undefined} arrows={arrow} /><div class="side"><Pip text={msg || s.text} mood={ph === 'done' ? 'cheer' : bad ? 'oops' : 'think'} />{ph !== 'done' && msg && <p class="q">{s.text}</p>}<div class="row">{ph === 'done' ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" disabled={ph !== 'think'} onClick={hint}>Hint</Btn>}</div></div></div>;
 }
 function Drill({ s, next, slip }: V<'drill'>) {
-  const [ps, bad, again] = useLoad(() => setFor(s.tag, s.lo, s.hi, s.n), []); const [i, setI] = useState(-1), [ok, setOk] = useState(false);
+  const [ps, bad, again] = useLoad(() => setFor([s, ...(s.mix ?? [])], s.n), []); const [i, setI] = useState(-1), [ok, setOk] = useState(false);
   if (bad) return <Trouble again={again} />; if (!ps) return <Loading />;
   if (i < 0) return <div class="duo solo"><div class="side"><Pip text={s.text} mood="cheer" /><Btn big onClick={() => setI(0)}>Start ({ps.length} puzzles)</Btn></div></div>;
   return <Solver p={ps[i]} title={s.text} onDone={(r) => { if (r.mistakes + r.hints > 0) slip(); setOk(true); }} side={<><p class="found">Puzzle {i + 1} of {ps.length}</p>{ok && <Btn big onClick={() => { setOk(false); if (i + 1 < ps.length) setI(i + 1); else next(); }}>{i + 1 < ps.length ? 'Next puzzle' : 'Next'}</Btn>}</>} />;
@@ -211,7 +215,7 @@ export function PlayOut({ s, next, slip, onWin }: Omit<V<'play'>, 'back'> & { on
 const NEED = 6, TOTAL = 8;
 export function RankTest({ id }: { id: string }) {
   const i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], p = useMe(); const [salt, setSalt] = useState(() => String(Date.now() % 1000));
-  const [ps, bad, again] = useLoad<Puzzle[]>(async () => { if (!r) return []; const per = Math.ceil(TOTAL / r.test.length); const all: Puzzle[] = []; for (const t of r.test) for (const x of await setFor(t.tag, t.lo, t.hi, per + 4, salt)) if (!all.some((y) => y.id === x.id)) { all.push(x); if (all.length >= per * (r.test.indexOf(t) + 1)) break; } return all.slice(0, TOTAL); }, [id, salt]);
+  const [ps, bad, again] = useLoad<Puzzle[]>(async () => (r ? setFor(r.test, TOTAL, salt) : []), [id, salt]);
   const [k, setK] = useState(-1), [res, setRes] = useState<boolean[]>([]), [wait, setWait] = useState(false);
   if (!r) return <main class="page"><Top title="Test" back="#/learn" /></main>;
   if (bad) return <Trouble again={again} />; if (!ps) return <Loading />;

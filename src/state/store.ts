@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Chess } from '../core/chess';
+import { lessonById } from '../content/lessons';
+import { noteMs } from '../core/pace';
+import { sayNext } from '../core/sound';
 
 export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string }
 export interface SavedGame {
@@ -7,6 +10,8 @@ export interface SavedGame {
   result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number;
 }
 export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
+/** `v` is missing in saves from before steps were added to some lessons. */
+export interface Place { id: string; i: number; slips: number; v?: number }
 export interface Profile {
   id: string; name: string; created: number;
   outfit: Outfit; owned: string[]; board: string; pieces: string;
@@ -27,7 +32,7 @@ export interface Profile {
   egg: string; // last day an egg was hatched
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
-  place: { id: string; i: number; slips: number } | null; // where a lesson was left
+  place: Place | null; // where a lesson was left
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
 }
 export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean }
@@ -51,6 +56,11 @@ export function newProfile(name: string, body: string, startRank: number, voice:
 }
 
 function isProfile(p: any): p is Profile { return p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.stars === 'number' && p.outfit && p.set; }
+/** Lessons can grow. An older save then points at the wrong step, so find the one the child had reached. */
+export function movePlace(x: Place): Place | null {
+  const l = lessonById(x.id); if (!l || typeof x.i !== 'number') return null;
+  return { id: x.id, i: Math.max(0, Math.min(l.steps.length - 1, x.v ? x.i : l.was?.[x.i] ?? x.i)), slips: Number(x.slips) || 0, v: 2 };
+}
 const opens = (fen: unknown) => { try { return typeof fen === 'string' && !!new Chess(fen); } catch { return false; } };
 const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Array.isArray(g.moves) && g.moves.every((m: unknown) => typeof m === 'string') && (g.me === 0 || g.me === 1);
 /** Fill in anything missing, so old saves and hand-edited backups still open. */
@@ -61,7 +71,7 @@ function repair(raw: any): Save {
     // A field of the wrong kind gets its starting value; the rest of the profile is kept.
     const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
     for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
-    q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
+    q.place = q.place && movePlace(q.place); q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
     for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
     q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
@@ -137,17 +147,27 @@ export function log(p: Profile, k: 'puzzles' | 'lessons' | 'games' | 'training',
 }
 
 // ---- rewards ----
-export interface Toast { id: number; kind: 'reward' | 'badge' | 'level'; text: string; stars?: number; gems?: number; badge?: string }
-let toasts: Toast[] = []; let tid = 0;
-const tsubs = new Set<() => void>();
-export function useToasts() { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); tsubs.add(f); return () => { tsubs.delete(f); }; }, []); return toasts.slice(0, 2); }
-export function toast(t: Omit<Toast, 'id'>) {
-  toasts = [...toasts, { ...t, id: ++tid }]; tsubs.forEach((f) => f()); show();
+export interface Toast { id: number; kind: 'reward' | 'badge' | 'level'; text: string; stars?: number; gems?: number; badges?: string[] }
+type Note = Omit<Toast, 'id'>;
+let toasts: Toast[] = [], fresh: Note[] = []; let tid = 0;
+const tsubs = new Set<() => void>(), ring = () => tsubs.forEach((f) => f());
+/** One big note at a time, with a small one beside it at most, so they never cover the board. The rest wait their turn. */
+const upNow = () => { const big = toasts.find((t) => t.kind !== 'reward'), small = toasts.find((t) => t.kind === 'reward'); return toasts.filter((t) => t === big || t === small); };
+export function useToasts() { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); tsubs.add(f); return () => { tsubs.delete(f); }; }, []); return upNow(); }
+/** Things earned in the same moment share one note: all stars and gems together, then the badges together, then the new level. */
+export function mergeNotes(list: Note[]): Note[] {
+  const of = (k: Toast['kind']) => list.filter((t) => t.kind === k), sum = (L: Note[], k: 'stars' | 'gems') => L.reduce((n, t) => n + (t[k] ?? 0), 0), R = of('reward'), B = of('badge');
+  const small = R.length ? [{ kind: 'reward' as const, text: R.map((t) => t.text).filter(Boolean).pop() ?? '', stars: sum(R, 'stars'), gems: sum(R, 'gems') }] : [];
+  const big = B.length ? [{ kind: 'badge' as const, text: B.length > 3 ? `${B[0].text}, ${B[1].text} and ${B.length - 2} more` : B.map((t) => t.text).join(', '), gems: sum(B, 'gems'), badges: B.flatMap((t) => t.badges ?? []) }] : [];
+  return [...small, ...big, ...of('level').slice(-1)];
 }
-/** At most two notes at a time, so they never cover the board. The rest wait their turn. */
+export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, 0); }
 const shown = new Set<number>();
 function show() {
-  for (const x of toasts.slice(0, 2)) if (!shown.has(x.id)) { shown.add(x.id); setTimeout(() => { toasts = toasts.filter((q) => q.id !== x.id); shown.delete(x.id); tsubs.forEach((f) => f()); show(); }, x.kind === 'reward' ? 2200 : 3200); }
+  for (const x of upNow()) if (!shown.has(x.id)) {
+    shown.add(x.id); const big = x.kind !== 'reward'; if (big) sayNext(x.kind === 'badge' ? `New badge${x.badges!.length > 1 ? 's' : ''}: ${x.text}!` : `Your nest grew! ${x.text}.`);
+    setTimeout(() => { toasts = toasts.filter((q) => q.id !== x.id); shown.delete(x.id); ring(); show(); }, noteMs(big, x.text));
+  }
 }
 export function reward(p: Profile, stars: number, gems: number, text = '') {
   p.stars += stars; p.gems += gems;
@@ -158,4 +178,4 @@ export function level(stars: number) { let l = 1, need = 10, left = stars; while
 
 let badgeCheck: (p: Profile) => { id: string; name: string }[] = () => [];
 export function setBadgeCheck(f: typeof badgeCheck) { badgeCheck = f; }
-function checkBadges(p: Profile) { for (const b of badgeCheck(p)) { p.badges[b.id] = Date.now(); p.gems += 5; toast({ kind: 'badge', text: b.name, badge: b.id, gems: 5 }); } }
+function checkBadges(p: Profile) { for (const b of badgeCheck(p)) { p.badges[b.id] = Date.now(); p.gems += 5; toast({ kind: 'badge', text: b.name, badges: [b.id], gems: 5 }); } }

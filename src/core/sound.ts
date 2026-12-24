@@ -48,5 +48,9 @@ export function sayList(text: string, list: string[], at: (i: number) => void) {
   if (!canSpeak) return; const me = ++turn; speechSynthesis.cancel(); speechSynthesis.speak(utter(text));
   list.forEach((x, i) => { const u = utter(x); u.onstart = () => { if (me === turn) at(i); }; u.onend = u.onerror = () => { if (me === turn && i === list.length - 1) at(-1); }; speechSynthesis.speak(u); });
 }
+/** Says something after whatever is being read now, without cutting it off. */
+export function sayNext(text: string) { if (canSpeak && me()?.set.voice) speechSynthesis.speak(utter(text)); }
+/** Waits until the reading is over, but never longer than `max`. */
+export function quiet(max = 3500): Promise<void> { if (!canSpeak || !me()?.set.voice) return Promise.resolve(); const end = Date.now() + max; return new Promise((done) => { const f = () => { if (!speechSynthesis.speaking || Date.now() > end) done(); else setTimeout(f, 120); }; f(); }); }
 export function hush() { turn++; if (canSpeak) speechSynthesis.cancel(); }
 export function autoSay(text: string) { if (me()?.set.voice) say(text); }

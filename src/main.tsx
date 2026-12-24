@@ -91,7 +91,7 @@ function Break() {
 }
 function Toasts() {
   const t = useToasts();
-  return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind === 'reward' ? '' : 'badge'}`}>{x.kind === 'badge' ? <><BadgePic icon={BADGES.find((b) => b.id === x.badge)?.icon ?? 'star'} color={BADGES.find((b) => b.id === x.badge)?.color ?? '#f5a524'} size={46} /><span><small>New badge</small><b>{x.text}</b></span></> : x.kind === 'level' ? <><BadgePic icon="home" color="#2f9488" size={46} /><span><small>Your nest grew!</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
+  return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind === 'reward' ? '' : 'badge'}`}>{x.kind === 'badge' ? <>{x.badges!.slice(0, 3).map((id) => { const b = BADGES.find((y) => y.id === id); return <BadgePic key={id} icon={b?.icon ?? 'star'} color={b?.color ?? '#f5a524'} size={46} />; })}<span><small>{x.badges!.length > 1 ? 'New badges' : 'New badge'}</small><b>{x.text}</b></span><span class="extra"><Icon n="gem" size={20} class="blue" /> +{x.gems}</span></> : x.kind === 'level' ? <><BadgePic icon="home" color="#2f9488" size={46} /><span><small>Your nest grew!</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
 keepFocus();

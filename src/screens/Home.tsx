@@ -4,9 +4,9 @@ import { Icon } from '../ui/icons';
 import { Bird, Critter, BODIES } from '../ui/critters';
 import { WORLDS, Backdrop, Spot } from '../content/worlds';
 import { RANKS } from '../content/lessons';
-import { NestEgg, nextLesson } from './Learn';
-import { Card, currentWorld } from './Puzzles';
-import { suggested } from './Play';
+import { NestEgg } from './Learn';
+import { Card } from './Puzzles';
+import { nextLesson, nextTest, currentWorld, suggested, pawnsFirst, playLink, eggReady } from '../core/pace';
 import { useMe, useStore, update, updateSave, getSave, newProfile, keepStorage, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
 import { botById as BOT } from '../content/bots';
 import { sfx, canSpeak, say, sayList } from '../core/sound';
@@ -16,11 +16,11 @@ export function Purse({ p }: { p: Profile }) { return <span class="purse"><span 
 
 const greeted = new Set<string>();
 export function Home() {
-  const p = useMe(), s = useStore(), l = nextLesson(p), w = currentWorld(p), b = suggested(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = dn >= 2 && p.egg !== today(); const [egg, setEgg] = useState(0); useInstall(); const [ios, setIos] = useState(false);
+  const p = useMe(), s = useStore(), l = nextLesson(p), t = nextTest(p), w = currentWorld(p), b = suggested(p), pawns = pawnsFirst(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = eggReady(p), done = p.egg === today(); const [egg, setEgg] = useState(0); useInstall(); const [ios, setIos] = useState(false);
   const h = new Date().getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening';
   const hatch = () => { const g = 8 + Math.floor(Math.random() * 13); sfx('crack'); update((q) => { if (q.egg === today()) return; q.egg = today(); q.gems += g; }); setEgg(g); };
   const visit = Object.keys(p.lessons).length + p.solved + p.games.length;
-  const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${l ? (visit ? `Your next lesson is: ${l.name}. It is the red one.` : 'Tap the big red card to start your first lesson.') : 'What shall we play today?'}`; });
+  const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${ready ? 'Your egg is ready to hatch!' : done ? 'What shall we play?' : l ? (visit ? `Your next lesson is: ${l.name}. It is the red one.` : 'Tap the big red card to start your first lesson.') : t >= 0 ? `You are ready for the ${RANKS[t].name} test. It is the red one.` : 'What shall we play today?'}`; });
   return (
     <main class="page home">{hi && <Say text={hi} />}
       <section class="nest">
@@ -29,16 +29,17 @@ export function Home() {
       </section>
       <div class="home-grid">
         {l ? <a class="go learn" href={`#/lesson/${l.id}`} onClick={() => sfx('tap')}><NestEgg i={l.rank} size={74} /><span><small>{visit ? 'Next lesson' : 'Start here'}</small><b>{l.name}</b><i>{l.about}</i></span></a>
-          : <a class="go learn" href="#/learn"><NestEgg i={5} size={74} /><span><small>Lessons</small><b>{RANKS.every((r) => p.tests[r.id]) ? 'You know it all!' : 'Take the next test'}</b><i>Play your favourites again</i></span></a>}
+          : t >= 0 ? <a class="go learn" href={`#/test/${RANKS[t].id}`} onClick={() => sfx('tap')}><NestEgg i={t} size={74} /><span><small>You are ready</small><b>{RANKS[t].name} test</b><i>Show what you know</i></span></a>
+          : <a class="go learn" href="#/learn"><NestEgg i={5} size={74} /><span><small>Lessons</small><b>You know it all!</b><i>Play your favourites again</i></span></a>}
         <a class="go world" href={`#/world/${w}`} onClick={() => sfx('tap')}><Backdrop w={w} class="hero-bg" lit={p.worlds[w] / 30} /><Spot w={w} i={Math.min(5, Math.floor(p.worlds[w] / 5))} lit size={86} /><span><small>Lantern Journey</small><b>{WORLDS[w].name}</b><i>{Math.floor(p.worlds[w] / 5)} of 6 lanterns lit</i></span></a>
-        <a class="go bot" href={p.current ? '#/game' : `#/setup/${b.id}`} onClick={() => sfx('tap')}><Critter kind={(p.current ? BOT(p.current.bot) : b).animal} size={86} /><span><small>{p.current ? 'Carry on playing' : 'Play a game'}</small><b>{(p.current ? BOT(p.current.bot) : b).name}</b><i>{p.current ? `Move ${Math.floor(p.current.moves.length / 2) + 1}` : b.blurb}</i></span></a>
+        <a class="go bot" href={p.current ? '#/game' : `#${playLink(p)}`} onClick={() => sfx('tap')}><Critter kind={(p.current ? BOT(p.current.bot) : b).animal} size={86} /><span><small>{p.current ? 'Carry on playing' : pawns ? 'Pawn race' : 'Play a game'}</small><b>{(p.current ? BOT(p.current.bot) : b).name}</b><i>{p.current ? `Move ${Math.floor(p.current.moves.length / 2) + 1}` : pawns ? 'A small game with only pawns' : b.blurb}</i></span></a>
       </div>
-      <section class="today"><h2>Today</h2><ul>{GOALS.map((g) => { const n = goalCount(p, g.key), ok = n >= g.need; return <li key={g.key} class={ok ? 'ok' : ''}><a href={g.to}><span class="tick">{ok && <Icon n="check" size={20} />}</span>{g.text}{g.need > 1 && <em>{Math.min(n, g.need)} / {g.need}</em>}</a></li>; })}</ul>
-        <div class={`egg ${ready ? 'ready' : ''}`}><Egg /><p>{p.egg === today() ? 'Hatched! A new egg comes tomorrow.' : ready ? 'Your egg is ready!' : `Do ${2 - dn} more to hatch the egg`}</p>{ready && <Btn kind="gold" onClick={hatch}>Hatch it</Btn>}</div></section>
+      <section class="today"><h2>Today</h2><ul>{GOALS.map((g) => { const n = goalCount(p, g.key), ok = n >= g.need; return <li key={g.key} class={ok ? 'ok' : ''}><a href={g.key === 'games' ? (p.current ? '#/game' : `#${playLink(p)}`) : g.to}><span class="tick">{ok && <Icon n="check" size={20} />}</span>{g.text}{g.need > 1 && <em>{Math.min(n, g.need)} / {g.need}</em>}</a></li>; })}</ul>
+        <div class={`egg ${ready ? 'ready' : ''}`}><Egg /><p>{done ? 'Hatched! A new egg comes tomorrow. Play on or stop, both are fine.' : ready ? 'Your egg is ready!' : `Do ${2 - dn} more to hatch the egg`}</p>{ready && <Btn kind="gold" onClick={hatch}>Hatch it</Btn>}</div></section>
       <div class="cards"><Card to="#/daily" icon="star" c="#f5a524" t="Puzzle of the day" d={p.daily[today()] === undefined ? 'A fresh one every day' : 'Done for today'} done={p.daily[today()] !== undefined} /><Card to="#/race" icon="bolt" c="#ef6351" t="Puzzle race" d="Two minutes. Go!" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="My badges" d={`${Object.keys(p.badges).length} earned`} /></div>
       {!standalone() && !s.installHint && (canInstall() || isIos()) && visit > 2 && <div class="install"><p><b>Keep Little Rookery on this device.</b> It opens like an app and works without internet.</p><div class="row">{canInstall() ? <Btn kind="soft" icon="down" onClick={() => { void install(); }}>Install</Btn> : <Btn kind="soft" onClick={() => setIos(true)}>Show me how</Btn>}<Btn kind="plain" onClick={() => updateSave((q) => { q.installHint = true; })}>Not now</Btn></div></div>}
       {ios && <Sheet label="Add to Home Screen" onClose={() => setIos(false)}><h2>Add to your Home Screen</h2><ol class="how"><li>Tap the Share button in Safari.</li><li>Choose "Add to Home Screen".</li><li>Tap Add. Done!</li></ol></Sheet>}
-      {egg > 0 && <Sheet label="Your egg hatched" onClose={() => setEgg(0)}><Confetti /><Say text={`Crack! ${egg} gems!`} /><Egg open /><h2>{egg} gems!</h2><p>Spend them on hats, boards and pieces.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={() => setEgg(0)}>Save them</Btn></div></Sheet>}
+      {egg > 0 && <Sheet label="Your egg hatched" onClose={() => setEgg(0)}><Confetti /><Say text={`Crack! ${egg} gems!`} /><Egg open /><h2>{egg} gems!</h2><p>Spend them on hats, boards and pieces, or save them up.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={() => setEgg(0)}>Save them</Btn></div><p class="muted">This is a good place to stop for today.</p></Sheet>}
     </main>
   );
 }
@@ -50,7 +51,7 @@ export function NewPlayer({ first, onDone }: { first?: boolean; onDone: () => vo
   const [step, setStep] = useState(first ? 0 : 1), [name, setName] = useState(''), [body, setBody] = useState('indigo'), [voice, setVoice] = useState(false), [lit, setLit] = useState(-1);
   const know = `Nice to meet you, ${name.trim()}! How much chess do you know?`, ask = () => sayList(know, LEVELS.map(([t]) => t), setLit);
   const bird = { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' };
-  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice); updateSave((s) => { s.profiles.push(p); s.active = p.id; }); void keepStorage(); sfx('win'); location.hash = '/'; onDone(); };
+  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice); updateSave((s) => { s.profiles.push(p); s.active = p.id; }); void keepStorage(); sfx('win'); location.hash = first && !rank ? '/lesson/board' : '/'; onDone(); };
   return (
     <main class="welcome"><Backdrop w={0} class="scene-bg" lit={1} />
       <div class="welcome-card">
