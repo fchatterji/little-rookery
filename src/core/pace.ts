@@ -7,8 +7,8 @@ import { today, goalCount, goalsDone, GOALS, type Profile } from '../state/store
 export const rankOpen = (p: Profile, i: number) => i <= p.startRank || !!p.tests[RANKS[i - 1].id] || !!p.tests[RANKS[i].id];
 /** The highest open rank whose test is still to do, or -1. This is where the child is now. */
 export function nextTest(p: Profile) { for (let i = RANKS.length - 1; i >= 0; i--) if (i >= p.startRank && rankOpen(p, i) && !p.tests[RANKS[i].id]) return i; return -1; }
-/** The next lesson of that rank. There is none when only the test is left. Lessons of a rank that was skipped or passed wait until the end. */
-export function nextLesson(p: Profile) { const r = nextTest(p), left = LESSONS.filter((l) => rankOpen(p, l.rank) && !p.lessons[l.id]); return r < 0 ? left[0] : left.find((l) => l.rank === r); }
+/** The next lesson of that rank. There is none when only the test is left, or when every test is passed. Lessons of a rank that was skipped or passed stay open, but nobody is sent back to them. */
+export function nextLesson(p: Profile) { const r = nextTest(p); return LESSONS.find((l) => l.rank === r && !p.lessons[l.id]); }
 
 export const worldOpen = (p: Profile, w: number) => w === 0 || w <= p.startRank || p.worlds[w - 1] >= 20;
 /** Where the journey begins, for each starting rank. All worlds before it stay open. */

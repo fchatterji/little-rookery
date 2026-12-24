@@ -28,7 +28,7 @@ for (const [name, old] of Object.entries(OLD)) {
   // the first thing a child does must not take anything away or bring badges out of nowhere
   S.updateSave((s) => { s.active = s.profiles[0].id; }); const had = Object.keys(old.profiles[0].badges); S.update(() => {}); ok(had.every((x) => S.me().badges[x]), name, 'a badge is gone');
 }
-const first = OLD.first.profiles[0]; S.importSave(JSON.stringify(OLD.first)); ok(S.getSave().profiles[0].current?.moves.length === first.current!.moves.length && first.current!.moves.length > 0, 'the game in progress');
+ok(!P.nextLesson(OLD.all.profiles[0]), 'a child who has finished everything is sent back to a lesson'); const first = OLD.first.profiles[0]; S.importSave(JSON.stringify(OLD.first)); ok(S.getSave().profiles[0].current?.moves.length === first.current!.moves.length && first.current!.moves.length > 0, 'the game in progress');
 
 // Every place in every old lesson leads to the same step, or to one that took its place.
 let moved = 0, turned = 0;
