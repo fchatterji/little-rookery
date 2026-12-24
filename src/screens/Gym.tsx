@@ -40,7 +40,7 @@ function Bout({ e, tag, next, nextName, lesson }: { e: Exercise; tag: string; ne
   const back = () => { run.current++; const c = g.current; c.undo(); if (c.turn !== me) c.undo(); show(); setMsg(''); setArrow([]); setClue(0); setN(Math.max(0, n - 1)); setPh('me'); };
   // First the idea, then the piece, then the move with its reason.
   const hint = async () => {
-    if (!clue) { setClue(1); setMsg(e.hint); return; } const r = run.current, f = g.current.fen(), L = (await think(f, { ms: 600 }))[0]; if (!alive.current || r !== run.current || f !== g.current.fen() || !L) return;
+    if (!clue) { setClue(1); setMsg(e.hint); return; } const r = run.current, f = g.current.fen(), L = (await think(e.fen, { history: g.current.stack.map((x) => g.current.uci(x.m)), ms: 600 }))[0]; if (!alive.current || r !== run.current || f !== g.current.fen() || !L) return;
     if (clue === 1) { setClue(2); setArrow([L.move.slice(0, 2)]); setMsg('This piece can do it. Where should it go?'); } else { setClue(3); setArrow([L.move.slice(0, 4)]); setMsg(why(new Chess(f), L.move, L)?.text ?? 'Try this move.'); }
   };
   const demo = () => {

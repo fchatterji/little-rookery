@@ -27,7 +27,7 @@ export const SHOW: Record<string, string> = {
   bnclose: 'e4f5 b8a8 b6c7 a8a7 f5c8 a7a8 c8b7 a8a7 c3b5',
   rpp: 'g2g4 g7g6 h3h4 g8g7 f2f4 g7f8 h4h5 f8e7 d1a1 g6h5 g4h5 e7f6 a1a6 f6g7 g1g2 g7h7 g2h3 f7f6 h3g4 h7g8 g4f5 g8f7 a6e6 f7g7 e6f6 g7h7 f6f7 h7h8 f5g6 h8g8 f7f6 g8h8 f6f8',
   rvp: 'g1f1 c3c2 f1e2 c4c3 a1c1 c3c4 c1c2',
-  rp: 'g1g4 d2c2 c5d4 c2b2 d4e5 b2e2 g4e4 e2a2 d5d6 a2a8 d6d7 h7g6 e4d4 a8d8 e5e6 g6g5 e6e7 d8a8 d7d8q a8d8 d4d8',
+  rp: 'g1g4 h7h6 g4d4 d2c2 c5d5 c2c8 d6d7 c8a8 d4c4 h6g6 c4c8 a8a1 d7d8q',
   wall: 'b6b5 d5e6 b5b6 e6d5 b6a6 h7h8 e8d7 e5e6 d7e7 h8h7 e7e8 h7h8 e8e7 h8h7',
   bridge: 'c1d1 d8e7 d1d4 e7e6 b8c7 a2c2 c7b6 c2b2 b6c6 b2c2 c6b5 e6e5 d4b4 e5d5 b7b8q',
   decoy: 'h2h4 f7f6 f2f3 f6e5 a3a4 e5d6 f3e4 d6e6 a4a5 e6f6 a5a6 f6g6 a6a7 g6f7 a7a8q',

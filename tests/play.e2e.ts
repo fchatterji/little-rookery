@@ -22,8 +22,10 @@ async function solveUntil(p: Page, stop: string, max: number) { for (let i = 0; 
 const jobs: Record<string, () => Promise<void>> = {};
 for (const x of GYM) jobs['gym-' + x.id] = async () => {
   const [p, c] = await open(); await at(p, 'gym/' + x.id); const h: string[] = [];
-  for (let i = 0; i < x.max + 1; i++) { await p.locator('.board.live, .finish, .side .btn.big').first().waitFor(); if (!(await p.locator('.board.live').count())) break; const f = await fenOf(p); await drive(p, e.think(f, { ms: 400 })[0].move); h.push(f); await p.waitForTimeout(500); }
-  const t = await p.locator('main').innerText(); if (!/Next exercise|Done/.test(t) || !(await p.locator('.side .stars .on').count())) throw Error(`after ${h.length} moves: ` + t.replace(/\s+/g, ' ').slice(0, 160)); await c.close();
+  for (let i = 0; i < x.max + 1; i++) { await p.locator('.board.live, .finish, .side .btn.big').first().waitFor(); if (!(await p.locator('.board.live').count())) break; const f = await fenOf(p), g = new Chess(x.fen); h.forEach((u) => g.play(u)); if (h.length) { const r = g.legal().map((m) => g.uci(m)).find((u) => { const t = new Chess(g.fen()); t.play(u); return short(t.fen()) === short(f); }); if (!r) throw Error('lost track of the game'); h.push(r); }
+    // Plays what the Hint button would show.
+    const u = e.think(x.fen, { history: h, ms: 500 })[0].move; await drive(p, u); h.push(u); await p.waitForTimeout(500); }
+  const t = await p.locator('main').innerText(); if (!/Next exercise|Done/.test(t) || !(await p.locator('.side .stars .on').count())) throw Error(`after ${(h.length + 1) >> 1} moves: ` + t.replace(/\s+/g, ' ').slice(0, 160)); await c.close();
 };
 for (const m of MODES) for (const side of ['White', 'Black']) jobs[`game-${m.id}-${side}`] = async () => {
   const [p, c] = await open(); await at(p, `setup/${side === 'White' ? 'dot' : 'tumble'}/${m.id}`); await p.locator('.sides button', { hasText: side }).click(); if (side === 'White') await p.locator('.toggle').first().click(); await p.getByRole('button', { name: 'Play!' }).click();
