@@ -1,0 +1,9 @@
+{
+  "name": "Little Rookery: chess for kids", "short_name": "Rookery", "description": "Learn chess with a nest full of friends.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#dfeef0", "theme_color": "#dfeef0", "lang": "en", "categories": ["games", "education", "kids"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [ { "name": "Puzzles", "url": "./#/puzzles" }, { "name": "Play a game", "url": "./#/play" }, { "name": "Lessons", "url": "./#/learn" } ]
+}
