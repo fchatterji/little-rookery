@@ -10,6 +10,8 @@ import { Engine } from '../src/core/engine';
 import { OPENINGS, GROUPS, openingOf, openingById, toUci } from '../src/content/openings';
 import { EVENTS } from '../src/content/voices';
 import { BOTS } from '../src/content/bots';
+import { slip, plan as planFor, plain as plain2 } from '../src/core/coach';
+import { lookOf } from '../src/core/talk';
 import { MODES } from '../src/content/variants';
 import { GYM, PARTS, WORDS, TOPICS } from '../src/content/training';
 import { SHOW } from '../src/content/gymshow';
@@ -31,6 +33,17 @@ part('openings'); {
     for (const l of o.lines) { const g = new Chess(START), u = toUci(l); for (const m of u) if (!g.play(m)) err(o.name, 'illegal move', m); if (openingOf(u, START)?.o.id !== o.id) err(o.name, 'is found as', openingOf(u, START)?.o.name); }
   }
   for (const b of BOTS) for (const l of [...b.opens.w, ...b.opens.b]) { const g = new Chess(START); for (const m of toUci(l)) if (!g.play(m)) err(b.name, 'plays an illegal opening', l); }
+  // Another order of moves gives the same name.
+  for (const [l, id] of [['d4 e6 e4 d5', 'french'], ['d4 c6 e4', 'caro'], ['Nc3 e6 d4 d5 e4', 'french'], ['Nf3 c5 e4', 'sicilian'], ['Nf3 d5 d4', 'closed'], ['e4 d6 Nf3 e5', 'philidor']]) { const f = openingOf(toUci(l), START)?.o.id; if (f !== id) err(l, 'is found as', f); }
+}
+part('coach'); {
+  const L = (move: string, score: number, mate?: number, ...pv: string[]) => ({ move, score, mate, pv: [move, ...pv] });
+  // The queen stands there for free, and a pawn is loose as well: the queen is what counts.
+  const a = new Chess('4k3/8/8/3q4/8/2N3p1/7P/4K3 w - - 0 1'), b = new Chess(a.fen()); b.play('c3b1'); const S = slip(a, 'c3b1', b, L('c3d5', 900), L('g3h2', 900, undefined), 'Dot'); if (!S.missed || S.gain < 8) err('a free queen is not what was missed', S);
+  const c = new Chess('3rk3/8/8/8/3Q3p/8/8/K7 w - - 0 1'), d = new Chess(c.fen()); d.play('a1b1'); if (slip(c, 'a1b1', d, L('d4h4', 400), L('d8d4', 500), 'Dot').missed) err('losing the queen is told as a missed pawn');
+  if (plain2(L('a1a8', 29999, 1)).mate) err('a mate stays in a game with other rules');
+  for (const [f, w] of [['6k1/5ppp/8/8/8/8/8/R2QK3 w - - 0 1', /ladder/], ['6k1/8/8/P7/8/8/8/4K3 w - - 0 1', /free road/], ['6k1/8/8/8/8/8/8/3QK3 w - - 0 1', /king comes to help/], ['r1bqk3/8/8/8/8/8/8/RNBQK2R w - - 0 1', /trade/], ['8/8/8/8/3k4/8/p7/R3K2b b - - 0 1', /free road/]] as const) { const p = planFor(new Chess(f)); plain('plan', p.text, 190); if (!w.test(p.text)) err('plan', f, p.text); }
+  for (const x of BOTS) for (const e of Object.keys(EVENTS) as (keyof typeof EVENTS)[]) if (!lookOf(x, e)) err(x.name, 'has no face for', e);
 }
 part('voices'); for (const b of BOTS) { const all = new Set<string>(); for (const e of Object.keys(EVENTS) as (keyof typeof EVENTS)[]) { const L = b.voice[e]; if (!L?.length) err(b.name, 'is silent at', e); for (const t of L ?? []) { plain(`${b.name}, ${e}`, t, 60); if (all.has(t)) err(b.name, 'says it twice:', t); all.add(t); } } if (all.size < 45) err(b.name, 'has only', all.size, 'lines'); }
 part('variants'); for (const m of MODES) { for (const me of [0, 1] as const) { const f = m.start(me), p = /k/i.test(f.split(' ')[0]) ? positionProblem(f) : null; if (p) err(m.id, p); } plain(m.name, m.rule, 120); plain(m.name, m.tip, 120); }

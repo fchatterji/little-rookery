@@ -28,9 +28,9 @@ export function Play() {
       <div class="bots">{BOTS.map((b) => { const [w, l, d] = p.bots[b.id] ?? [0, 0, 0]; return (
         <a key={b.id} class={`bot ${b.id === s.id ? 'next' : ''}`} href={`#/setup/${b.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size="100%" /><b>{b.name}</b><small>Level {b.level}</small>{w > 0 && <span class="beat" title="Beaten"><Icon n="crown" size={18} /></span>}{(w + l + d > 0) && <span class="rec">{w} won</span>}{b.id === s.id && <span class="flagn">Try me</span>}</a>); })}</div>
       <h2 class="sub">Other games <small>with other rules</small></h2>
-      <div class="cards">{MODES.slice(1).filter((m) => !m.fun).map((m) => <Card key={m.id} to={`#/setup/${s.id}/${m.id}`} art={<Mini fen={m.win.fen} />} c={m.color} t={m.name} d={m.rule} />)}</div>
+      <div class="mtiles">{MODES.slice(1).filter((m) => !m.fun).map((m) => <a key={m.id} href={`#/setup/${s.id}/${m.id}`} onClick={() => sfx('tap')}><Mini fen={m.win.fen} /><b>{m.name}</b></a>)}</div>
       <h2 class="sub">A head start <small>dare a stronger friend</small></h2>
-      <div class="cards">{MODES.filter((m) => m.fun).map((m, i) => { const b = BOTS[Math.min(13, s.level + i * 2)]; return <Card key={m.id} to={`#/setup/${b.id}/${m.id}`} art={<Critter kind={b.animal} size={58} />} c={m.color} t={m.name.replace('Head start: ', 'Without the ')} d={`${b.name} plays without ${['one knight', 'both rooks', 'the queen'][i]}`} />; })}</div>
+      <div class="mtiles">{MODES.filter((m) => m.fun).map((m, i) => { const b = BOTS[Math.min(13, s.level + i * 2)]; return <a key={m.id} href={`#/setup/${b.id}/${m.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size={76} /><span><b>{b.name}</b><small>without {['a knight', 'the rooks', 'the queen'][i]}</small></span></a>; })}</div>
       <h2 class="sub">Look back and explore</h2>
       <div class="cards">
         <Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={p.games.length ? `${p.games.length} saved. Read their stories with Pip` : 'Your finished games go here'} />

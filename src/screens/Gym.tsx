@@ -17,10 +17,10 @@ const GOAL: Record<Exercise['goal'], string> = { mate: 'Checkmate', promote: 'Br
 type Phase = 'me' | 'them' | 'won' | 'lost' | 'show';
 export function Gym({ id }: { id: string }) {
   const p = useMe(), i = GYM.findIndex((x) => x.id === id), e = GYM[i];
-  if (!e) return <main class="page"><Top title="Gym" back="#/train" /><Pip text="I cannot find this exercise." /><Btn href="#/train">To the training page</Btn></main>;
+  if (!e) return <main class="page"><Top title="Gym" back="#/train/gym" /><Pip text="I cannot find this exercise." /><Btn href="#/train/gym">To the gym</Btn></main>;
   const next = GYM[i + 1], part = PARTS[e.part - 1], les = e.lesson ? lessonById(e.lesson) : undefined;
-  return <main class="page game"><Top title={e.name} back="#/train"><Stars n={gymStars(e, p.gym[e.id])} size={20} /></Top>
-    <Bout key={e.id} e={e} tag={`${part.name}, ${GYM.slice(0, i + 1).filter((x) => x.part === e.part).length} of ${GYM.filter((x) => x.part === e.part).length}`} next={next ? `#/gym/${next.id}` : '#/train'} nextName={next?.name} lesson={les && rankOpen(p, les.rank) ? { id: les.id, name: les.name } : undefined} /></main>;
+  return <main class="page game"><Top title={e.name} back="#/train/gym"><Stars n={gymStars(e, p.gym[e.id])} size={20} /></Top>
+    <Bout key={e.id} e={e} tag={`${part.name}, ${GYM.slice(0, i + 1).filter((x) => x.part === e.part).length} of ${GYM.filter((x) => x.part === e.part).length}`} next={next ? `#/gym/${next.id}` : '#/train/gym'} nextName={next?.name} lesson={les && rankOpen(p, les.rank) ? { id: les.id, name: les.name } : undefined} /></main>;
 }
 function Bout({ e, tag, next, nextName, lesson }: { e: Exercise; tag: string; next: string; nextName?: string; lesson?: { id: string; name: string } }) {
   const me = (e.fen.split(' ')[1] === 'b' ? 1 : 0) as Color, g = useRef(new Chess(e.fen)), run = useRef(0), alive = useRef(true), T = useRef(0);
