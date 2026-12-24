@@ -19,7 +19,7 @@ export function RiddleView({ r, next }: { r: Riddle; next: (clean: boolean) => v
   const slip = () => { slips.current++; }, on = () => next(!slips.current), best = r.kind === 'few' ? +r.data : 0;
   if (q.t === 'ask') return <AskView key={r.id} q={q} slip={slip} next={on} />;
   if (q.t === 'play') return <><PlayOut key={r.id} s={{ ...q, who: KINDS[r.kind].who }} next={on} slip={slip} onWin={setWon} />{won > 0 && <p class="found best" aria-live="polite">{won <= best ? `Only ${won === 1 ? 'one move' : `${won} moves`}. Nobody can do it faster!` : `You needed ${won} moves. It can be done in ${best === 1 ? 'one' : best}.`}</p>}</>;
-  return <StepView key={r.id} s={q} next={on} slip={slip} />;
+  return <div class="riddle"><StepView key={r.id} s={q} next={on} slip={slip} /></div>;
 }
 
 function AskView({ q, next, slip }: { q: Ask; next: () => void; slip: () => void }) {

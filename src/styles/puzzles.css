@@ -3,6 +3,11 @@
 .steps { justify-content: flex-start; } .steps .found { min-width: 6.5em; text-align: center; }
 .solver .side > .row:empty { display: none; }
 .best { text-align: center; margin-top: 4px; }
+.finish .versus { max-width: 100%; } .finish .versus b { white-space: nowrap; flex: none; } .finish .versus > svg { max-width: 30vw; height: auto; }
+/* However long the words are, the way on stays in view on a small screen. */
+.riddle { display: contents; }
+@media (max-width: 719px) and (orientation: portrait) { :is(.solver, .ask, .riddle) .side { display: flex; flex-direction: column; } .riddle .side:has(.btn.big) .q { display: none; } .ask .side:has(.btn.big) .options { order: 1; } :is(.solver, .ask, .riddle) .side > :is(.btn.big, .row:has(> .btn.big)) { position: sticky; bottom: max(12px, var(--safe-b, 0px)); z-index: 3; } }
+@media (max-width: 360px), (max-width: 430px) and (max-height: 720px) { :is(.solver, .ask, .riddle) .pip { gap: 9px; } :is(.solver, .ask, .riddle) .pip-face { width: 42px; } :is(.solver, .ask, .riddle) .bubble { padding: 10px 40px 10px 13px; font-size: 1.04rem; } }
 
 /* ---- riddles ---- */
 .options.short { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); } .options.short .option { text-align: center; font-size: 1.5rem; }
@@ -43,5 +48,8 @@ html:has(.page.stage) { scrollbar-gutter: auto; }
 @media (prefers-reduced-motion: reduce) { .actor { transition: none; } }
 
 /* Pictures to choose from are as wide as a board. Without a width of their own, four of them shrink to nothing beside the text on a wide screen. */
-.duo.pictures > .picks { width: var(--bw, 100%); max-width: 640px; }
-@media (min-width: 640px) { .duo.pictures > .picks.n3 { grid-template-columns: 1fr 1fr; } }
+.duo.pictures > .picks { width: var(--bw, 100%); max-width: 640px; min-width: 0; }
+/* Three pictures are always two and one: side by side they would be wider than a phone. */
+.duo.pictures > .picks.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .duo.pictures > .picks.n3 > :last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+/* The five dots above a puzzle take some height. */
+@media (min-width: 900px) { .app:has(.game > .lights) { --bw: min(100vw - 650px, 100dvh - 114px, 700px); } }
