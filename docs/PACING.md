@@ -32,7 +32,7 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 
 **Games**
 - First a pawn race, after the pawn lesson. First whole game after "Setting up".
-- Each character is a step up of about 150 to 330 rating points (measured with `tests/ladder.ts`).
+- Each character is a step up of about 140 to 360 rating points over the one before (measured with `tests/ladder.ts`, 109 to 190 games a pair).
 - After two losses in a row an easier friend is suggested. After 40 moves each, a game can end as a draw.
 
 **A visit**
