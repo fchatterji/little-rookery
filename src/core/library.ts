@@ -1,5 +1,6 @@
 import { THEMES } from '../content/themes';
 import type { Drill } from '../content/lesson-types';
+import { LESSONS } from '../content/lessons';
 import { quickShare, dailyBand, hostOf } from './pace';
 import type { Riddle, RiddleKind } from './riddles';
 export interface Puzzle { id: string; fen: string; moves: string[]; rating: number; themes: string }
@@ -37,10 +38,10 @@ export function pickRiddle(all: Riddle[], kinds: RiddleKind[], rating: number, s
   const near = (fresh.length ? fresh : own).sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating) || (a.id < b.id ? -1 : 1)).slice(0, 8); return near[Math.floor(rnd() * near.length)];
 }
 /** Same set every time, so a lesson is the same on each visit. `salt` gives a fresh set for retakes. Several kinds are mixed evenly, easiest first. */
-export function choose(all: Puzzle[], sets: Drill[], n: number, salt = ''): Puzzle[] {
+export function choose(all: Puzzle[], sets: Drill[], n: number, salt = '', not?: Set<string>): Puzzle[] {
   const out: Puzzle[] = [], kind = new Map<Puzzle, number>();
   sets.forEach(({ tag, lo, hi, quick }, i) => {
-    const c = codeOf(tag), left = Math.ceil((n - out.length) / (sets.length - i)); const pool = all.filter((p) => p.themes.includes(c) && p.rating >= lo && p.rating <= hi && (!quick || p.moves.length === 2) && !out.includes(p));
+    const c = codeOf(tag), left = Math.ceil((n - out.length) / (sets.length - i)); const pool = all.filter((p) => p.themes.includes(c) && p.rating >= lo && p.rating <= hi && (!quick || p.moves.length === 2) && !out.includes(p) && !not?.has(p.id));
     // One from each step between easy and hard, so a set never jumps.
     const sorted = pool.sort((a, b) => a.rating - b.rating), size = sorted.length / left;
     for (let k = 0; k < left && sorted.length; k++) { const part = sorted.slice(Math.floor(k * size), Math.max(Math.floor(k * size) + 1, Math.floor((k + 1) * size))); const best = part.map((p) => ({ p, k: hash(salt + tag + p.id) })).sort((a, b) => (a.k < b.k ? -1 : 1))[0]?.p; if (best && !out.includes(best)) { out.push(best); kind.set(best, i); } }
@@ -48,5 +49,16 @@ export function choose(all: Puzzle[], sets: Drill[], n: number, salt = ''): Puzz
   return out.sort((a, b) => a.rating - b.rating || kind.get(a)! - kind.get(b)!);
 }
 export const setFor = async (sets: Drill[], n: number, salt = '') => choose(await library(), sets, n, salt);
+type Practice = Drill & { n: number; text: string; mix?: Drill[] };
+/** The puzzles of one drill in a lesson: the same on each visit, and never one that an earlier lesson has used, as long as there are enough. */
+export function lessonSet(all: Puzzle[], drill: Practice): Puzzle[] {
+  const used = new Set<string>();
+  for (const l of LESSONS) for (const s of l.steps) if (s.t === 'drill') {
+    const sets = [s, ...(s.mix ?? [])], fresh = choose(all, sets, s.n, l.id + s.text, used), set = fresh.length === s.n ? fresh : choose(all, sets, s.n, l.id + s.text);
+    if (s === drill) return set; for (const p of set) used.add(p.id);
+  }
+  return choose(all, [drill, ...(drill.mix ?? [])], drill.n, drill.text);
+}
+export const lessonSetFor = async (drill: Practice) => lessonSet(await library(), drill);
 export function dailyFrom(all: Puzzle[], day: string, rating: number): Puzzle { const band = dailyBand(rating), near = all.filter((p) => Math.abs(p.rating - band) <= 100 && !p.themes.includes('z')), own = near.filter((p) => hostOf(day).themes.includes(kindOf(p) === 'mate' ? p.themes.match(mates)![0] : p.themes[0])), pool = own.length > 11 ? own : near; return pool[parseInt(hash('day' + day + band), 36) % pool.length]; }
 export const dailyPuzzle = async (day: string, rating: number) => dailyFrom(await library(), day, rating);

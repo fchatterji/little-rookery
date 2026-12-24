@@ -12,7 +12,7 @@ import { Chess, START, gameEnd, mTo, mPromo, sqOf, pieceFromChar, type Color } f
 import { tapAnswer, placeAnswer, placed, readGame } from '../core/steps';
 import { whyNot } from '../core/explain';
 import { think } from '../core/brain';
-import { setFor } from '../core/library';
+import { lessonSetFor } from '../core/library';
 import { demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK, readMs } from '../core/pace';
 import { sfx, sayList } from '../core/sound';
 import { me as player } from '../state/store';
@@ -115,7 +115,7 @@ function Find({ s, next, slip }: V<'move' | 'line' | 'mate'>) {
   return <div class="duo step"><Board fen={fen} flip={s.flip ?? me === 1} can={ph === 'think' ? me : null} onMove={move} last={last} marks={bad ? { [bad]: 'bad' } : ph === 'done' && last ? { [last.slice(2, 4)]: 'good' } : undefined} arrows={arrow} /><div class="side"><Talk s={s} text={msg || s.text} mood={ph === 'done' ? 'cheer' : bad ? 'oops' : 'think'} />{ph !== 'done' && msg && <p key="q" class="q">{rich(s.text)}</p>}<div class="row">{ph === 'done' ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" disabled={ph !== 'think'} onClick={hint}>Hint</Btn>}</div></div></div>;
 }
 function Drill({ s, next, slip }: V<'drill'>) {
-  const [ps, bad, again] = useLoad(() => setFor([s, ...(s.mix ?? [])], s.n), []); const [i, setI] = useState(-1), [ok, setOk] = useState(false);
+  const [ps, bad, again] = useLoad(() => lessonSetFor(s), []); const [i, setI] = useState(-1), [ok, setOk] = useState(false);
   if (bad) return <Trouble again={again} />; if (!ps) return <Loading />;
   if (i < 0) return <div class="duo step solo"><div class="side"><Talk s={s} text={s.text} mood="cheer" /><Btn big onClick={() => setI(0)}>Start ({ps.length} puzzles)</Btn></div></div>;
   return <Solver p={ps[i]} title={s.text} onDone={(r) => { if (r.mistakes + r.hints > 0) slip(); setOk(true); }} side={<><p class="found">Puzzle {i + 1} of {ps.length}</p>{ok && <Btn big onClick={() => { setOk(false); if (i + 1 < ps.length) setI(i + 1); else next(); }}>{i + 1 < ps.length ? 'Next puzzle' : 'Next'}</Btn>}</>} />;
