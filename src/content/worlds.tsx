@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { SCENES, hills, anyFar, anyNear } from './scenery';
+import { SCENES, hills, night, anyFar, anyNear } from './scenery';
 import { useSeen } from '../ui/motion';
 export interface World { id: string; name: string; theme: string; intro: string; done: string; guide: string; dark: boolean; sky: [string, string]; hills: [string, string, string]; /** Small things on the hills, for a world that has no painting in scenery.tsx. */ bits?: () => ComponentChildren; /** Things there is only one of, like the sun. */ one?: () => ComponentChildren; spots: { name: string; art: () => ComponentChildren }[] }
 const K = '#22304a', G = '#ffe27a';
@@ -100,10 +100,10 @@ export function Spot({ w, i, lit, size = 96 }: { w: number; i: number; lit: bool
 /** The tall painted background of a world. As a background of a page (`scene-bg`) it is alive: things move in it, and it gets lighter when lanterns are lit. */
 export function Backdrop({ w, class: cls = '', lit = 0, live = cls.includes('scene-bg') }: { w: number; class?: string; lit?: number; live?: boolean }) {
   const W = WORLDS[w], id = 'sky' + w, Sc = SCENES[W.id], ref = useSeen<HTMLDivElement>(), dim = (W.dark ? 0.28 : 0.4) * (1 - lit);
-  const sky = <><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={W.sky[0]} /><stop offset=".62" stop-color={W.sky[1]} /></linearGradient></defs><rect x="-440" width="1280" height="960" fill={`url(#${id})`} />{Sc ? Sc.sky?.() : W.one?.()}</>;
+  const sky = <><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={W.sky[0]} /><stop offset=".62" stop-color={W.sky[1]} /></linearGradient></defs><rect x="-440" width="1280" height="960" fill={`url(#${id})`} />{Sc ? Sc.sky?.() : <>{W.dark && night()}{W.one?.()}</>}</>;
   // A world without a painting is 400 wide; mirrored copies on both sides fill wide screens.
   const land = Sc ? Sc.land() : ['', 'scale(-1 1)', 'translate(800 0) scale(-1 1)'].map((t) => <g key={t} transform={t}>{hills(W.hills)}{W.bits?.()}</g>);
   if (!live) return <svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice" class={cls} aria-hidden="true">{sky}{land}{dim > 0.01 && <rect x="-440" width="1280" height="960" fill="#1d2b55" opacity={dim} />}</svg>;
   return <div ref={ref} class={`${cls} living ${W.dark ? 'night' : ''}`} aria-hidden="true"><div class="deep-sky"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{sky}</svg><div class="fit">{Sc?.far ? Sc.far() : anyFar(W.dark)}</div></div>
-    <div class="deep-land"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{land}</svg><div class="fit">{Sc?.near ? Sc.near() : anyNear(W.dark)}</div></div><i class="dusk" style={{ opacity: dim }} /></div>;
+    <div class="deep-land"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{land}</svg><div class="fit">{Sc?.near ? Sc.near() : anyNear(W.dark)}</div></div><i class="dusk" style={{ opacity: dim, visibility: dim > 0.01 ? 'visible' : 'hidden' }} /></div>;
 }
