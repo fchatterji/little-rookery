@@ -80,7 +80,7 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
 /** The book of the story. Every chapter the child has been to can be heard again. */
 export function Story() {
   const p = useMe();
-  return <main class="page"><Top title="The story so far" back="#/worlds" read /><ol class="chapters">{ORDER.map((w, i) => { const W = WORLDS[w], s = heard(p, w), ok = s.length > 0; return (
+  return <main class="page"><Top title="The story so far" back="#/worlds" read /><ol class="tale-book">{ORDER.map((w, i) => { const W = WORLDS[w], s = heard(p, w), ok = s.length > 0; return (
     <li key={w}><a class={`chapter-card ${W.dark ? 'dark' : ''} ${ok ? '' : 'locked'}`} href={ok ? `#/story/${w}` : undefined} aria-disabled={!ok} onClick={() => ok && sfx('tap')}><Backdrop w={w} class="hero-bg" lit={ok ? s.length / 4 : 0} />{ok ? <Friend id={W.guide} size={72} /> : <span class="who-knows"><Icon n="lock" size={26} /></span>}<div><small>Chapter {i + 1}</small><b>{ok ? W.name : 'What happens next?'}</b><span class="lights">{STORY[w].scenes.map((x) => <i key={x.at} class={s.includes(x) ? 'on' : ''} />)}</span></div></a></li>); })}</ol></main>;
 }
 export function Chapter({ w }: { w: number }) {

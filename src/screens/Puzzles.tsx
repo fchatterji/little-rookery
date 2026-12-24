@@ -6,7 +6,7 @@ import { TRICK, GROUPS } from '../content/tricks';
 import { BOTS, botById } from '../content/bots';
 import { Btn, Pip, Bar, Top, Stars, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Bird, Critter } from '../ui/critters';
+import { Bird, Critter, PIP } from '../ui/critters';
 import { Solver } from '../ui/Solver';
 import { RiddleView, Friend } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
@@ -101,12 +101,12 @@ export function RiddleRun({ kind }: { kind: string }) {
 /** The days of this week. A day without a puzzle is just a day. */
 function Week({ day }: { day: string }) {
   const p = useMe(), d = new Date(day + 'T12:00'), from = (d.getDay() + 6) % 7;
-  return <ol class="week" aria-label="This week">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => { const k = today(new Date(d.getFullYear(), d.getMonth(), d.getDate() - from + i, 12)); return <li key={i} class={`${p.daily[k] !== undefined ? 'on' : ''} ${k === day ? 'now' : ''}`}><Icon n={p.daily[k] !== undefined ? 'star' : 'cloud'} size={20} />{x}</li>; })}</ol>;
+  return <ol class="seven" aria-label="This week">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => { const k = today(new Date(d.getFullYear(), d.getMonth(), d.getDate() - from + i, 12)); return <li key={i} class={`${p.daily[k] !== undefined ? 'on' : ''} ${k === day ? 'now' : ''}`}><Icon n={p.daily[k] !== undefined ? 'star' : 'cloud'} size={20} />{x}</li>; })}</ol>;
 }
 export function Daily() {
   const p = useMe(), [day] = useState(today), h = hostOf(day); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false), [open, setOpen] = useState(false);
   if (bad) return <Trouble again={again} />; if (!z) return <Loading />; const r = RIDDLES.find((k) => KINDS[k].who === h.who)!;
-  if (!open) return <main class="page finish"><Friend id={h.who} size={140} /><h1>{h.name}</h1><Pip text={h.say} who={<Friend id={h.who} />} /><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></main>;
+  if (!open) return <main class="page finish"><h1>{h.name}</h1><Friend id={h.who} size={130} /><div class="tale"><Pip text={h.say} /></div><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></main>;
   return <main class="page game"><Top title={h.name} back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} onDone={(x) => { setOk(true); const clean = x.mistakes + x.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; note(q, z, clean); q.rating = newRating(q, z.rating, clean); reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}
     side={ok && <><Week day={day} /><div class="row"><Btn big href="#/puzzles">Done</Btn><Btn kind="soft" href={`#/riddle/${r}`}>Riddles with {botById(h.who).name}</Btn></div></>} /></main>;
 }
@@ -116,7 +116,7 @@ export function Missed() {
   const [ids] = useState(() => me().missed.slice(-10).reverse()); const [zs, bad, again] = useLoad(() => byId(ids), []); const [k, setK] = useState(-1), [ok, setOk] = useState<boolean | null>(null), [out, setOut] = useState(0);
   if (bad) return <Trouble again={again} />; if (!zs) return <Loading />; const left = me().missed.length;
   if (!zs.length) return <main class="page finish"><Bird outfit={me().outfit} round={false} size={150} mood="cheer" /><h1>Your box is empty!</h1><p>When a puzzle is tricky, it lands here, so you can beat it later.</p><Btn big href="#/puzzles">Back to puzzles</Btn></main>;
-  if (k < 0) return <main class="page finish"><Bird outfit={me().outfit} round={false} size={140} mood="think" /><h1>Try again box</h1><Pip text={`${left === 1 ? 'One tricky puzzle sits' : `${left} tricky puzzles sit`} in here. You know more now than the last time you met. Solve one without help, and it hops out.`} /><Btn big kind="gold" onClick={() => setK(0)}>{zs.length === 1 ? 'Open the box' : `Look at ${zs.length}`}</Btn></main>;
+  if (k < 0) return <main class="page finish"><h1>Try again box</h1><Bird outfit={PIP} round={false} size={130} mood="think" /><div class="tale"><Pip text={`${left === 1 ? 'One tricky puzzle sits' : `${left} tricky puzzles sit`} in here. You know more now than the last time you met. Solve one without help, and it hops out.`} /></div><Btn big kind="gold" onClick={() => setK(0)}>{zs.length === 1 ? 'Open the box' : `Look at ${zs.length}`}</Btn></main>;
   if (k >= zs.length) return <main class="page finish">{!left && <Confetti />}<Bird outfit={me().outfit} round={false} size={150} mood="cheer" /><h1>{!left ? 'Your box is empty!' : out ? `${out} hopped out!` : 'Good practice!'}</h1><p>{left ? `${left} can wait for another day.` : 'You beat them all.'}</p><Btn big href="#/puzzles">Back to puzzles</Btn></main>;
   const z = zs[k], end = (clean: boolean) => { if (clean) setOut(out + 1); update((q) => { log(q, 'puzzles'); if (clean) { q.missed = q.missed.filter((x) => x !== z.id); reward(q, 1, 2, 'Beaten!'); } else q.missed = [z.id, ...q.missed.filter((x) => x !== z.id)]; }); }, on = () => { setOk(null); setK(k + 1); };
   return <main class="page game"><Top title="Try again box" back="#/puzzles"><span class="count">{k + 1} / {zs.length}</span></Top>{isRiddle(z) ? <RiddleView key={z.id} r={z} next={(c) => { end(c); on(); }} /> : <Solver p={z} onDone={(r) => { const c = r.mistakes + r.hints === 0; setOk(c); end(c); }} side={ok !== null && <><p class="found">{ok ? 'It hops out of the box!' : 'It stays in the box for another day.'}</p><Btn big onClick={on}>Next</Btn></>} />}</main>;
