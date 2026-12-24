@@ -1,4 +1,5 @@
 // Every kind of lesson step, as the child sees it. The kinds are described in content/lesson-types.ts.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Slip, Step } from '../content/lesson-types';
 import { botById } from '../content/bots';
@@ -121,7 +122,7 @@ function Drill({ s, next, slip }: V<'drill'>) {
   return <Solver p={ps[i]} title={s.text} onDone={(r) => { if (r.mistakes + r.hints > 0) slip(); setOk(true); }} side={<><p class="found">Puzzle {i + 1} of {ps.length}</p>{ok && <Btn big onClick={() => { setOk(false); if (i + 1 < ps.length) setI(i + 1); else next(); }}>{i + 1 < ps.length ? 'Next puzzle' : 'Next'}</Btn>}</>} />;
 }
 /** Play a position out against the engine, with a goal. Shared with the endgame gym. */
-export function PlayOut({ s, next, slip, onWin }: Omit<V<'play'>, 'back'> & { onWin?: (moves: number) => void }) {
+export function PlayOut({ s, next, slip, onWin, note }: Omit<V<'play'>, 'back'> & { onWin?: (moves: number) => void; note?: ComponentChildren }) {
   const me = (s.fen.split(' ')[1] === 'b' ? 1 : 0) as Color; const g = useRef(new Chess(s.fen));
   const [fen, setFen] = useState(s.fen), [last, setLast] = useState<string | null>(null), [ph, setPh] = useState<'me' | 'them' | 'won' | 'lost'>('me'), [msg, setMsg] = useState(''), [arrow, setArrow] = useState<string[]>([]), [n, setN] = useState(0); const alive = useRef(true); const run = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -148,7 +149,7 @@ export function PlayOut({ s, next, slip, onWin }: Omit<V<'play'>, 'back'> & { on
   };
   const back = () => { run.current++; const c = g.current; c.undo(); if (c.turn !== me) c.undo(); setFen(c.fen()); setLast(null); setMsg(''); setArrow([]); setN(n - 1); setPh('me'); };
   const hint = async () => { const r = run.current, f = fen; const L = await think(fen, { ms: 600 }); if (alive.current && r === run.current && f === g.current.fen() && L[0]) { setArrow([L[0].move.slice(0, 4)]); setMsg(s.hint ?? 'Try this move.'); } };
-  return <div class="duo step"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow} /><div class="side"><Talk s={s} text={msg || s.text} mood={ph === 'won' ? 'cheer' : ph === 'lost' ? 'oops' : 'think'} />{msg && ph !== 'won' && <p key="q" class="q">{rich(s.text)}</p>}<p class="found">Moves: <b key={n} class="tick-up">{n}</b> <span class="muted">of {s.max}</span></p>
+  return <div class="duo step"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow} /><div class="side"><Talk s={s} text={msg || s.text} mood={ph === 'won' ? 'cheer' : ph === 'lost' ? 'oops' : 'think'} />{msg && ph !== 'won' && <p key="q" class="q">{rich(s.text)}</p>}<p class="found">Moves: <b key={n} class="tick-up">{n}</b> <span class="muted">of {s.max}</span></p>{note}
     <div class="row">{ph === 'won' ? <Btn big onClick={next}>Next</Btn> : <><Btn kind="soft" icon="hint" disabled={ph !== 'me'} onClick={hint}>Hint</Btn>{n > 0 && n < s.max && <Btn kind="soft" icon="undo" disabled={ph === 'them'} onClick={back}>Take back</Btn>}{n > 0 && <Btn kind={ph === 'lost' ? 'main' : 'soft'} icon="again" onClick={reset}>Start again</Btn>}</>}</div></div></div>;
 }
 

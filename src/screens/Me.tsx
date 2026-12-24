@@ -18,7 +18,7 @@ import { useInstall } from '../pwa';
 export function Me() {
   const p = useMe(), lv = level(p.stars);
   return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
-    <section class="nest big"><div class="nest-spot small"><Twigs /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
+    <section class="nest big"><div class={`nest-spot small ${lv.level > 15 ? 'starry' : ''}`}><Twigs /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
     <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
     <section class="panel"><h2>Settings</h2>
       <Toggle on={p.set.sound} set={(v) => update((q) => { q.set.sound = v; })}><b>Sounds</b></Toggle>

@@ -18,7 +18,7 @@ export function RiddleView({ r, next }: { r: Riddle; next: (clean: boolean) => v
   const q = useMemo(() => build(r), [r.id]), slips = useRef(0), [won, setWon] = useState(0); useEffect(() => { slips.current = 0; setWon(0); }, [r.id]);
   const slip = () => { slips.current++; }, on = () => next(!slips.current), best = r.kind === 'few' ? +r.data : 0;
   if (q.t === 'ask') return <AskView key={r.id} q={q} slip={slip} next={on} />;
-  if (q.t === 'play') return <><PlayOut key={r.id} s={{ ...q, who: KINDS[r.kind].who }} next={on} slip={slip} onWin={setWon} />{won > 0 && <p class="found best" aria-live="polite">{won <= best ? `Only ${won === 1 ? 'one move' : `${won} moves`}. Nobody can do it faster!` : `You needed ${won} moves. It can be done in ${best === 1 ? 'one' : best}.`}</p>}</>;
+  if (q.t === 'play') return <PlayOut key={r.id} s={{ ...q, who: KINDS[r.kind].who }} next={on} slip={slip} onWin={setWon} note={won > 0 && <p class="found best" aria-live="polite">{won <= best ? `Only ${won === 1 ? 'one move' : `${won} moves`}. Nobody can do it faster!` : `You needed ${won} moves. It can be done in ${best === 1 ? 'one' : best}.`}</p>} />;
   return <div class="riddle"><StepView key={r.id} s={q} next={on} slip={slip} /></div>;
 }
 
