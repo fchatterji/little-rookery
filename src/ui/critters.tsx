@@ -130,7 +130,7 @@ const A: Record<string, Animal> = {
 export function Critter({ kind, size = 72, round = true, class: cls, mood = 'happy', talk, bare }: { kind: string; size?: number | string; round?: boolean; class?: string; mood?: Mood; talk?: boolean; bare?: boolean }) {
   const a = A[kind] ?? A.ladybird, f = a.face, ref = useSeen<SVGSVGElement>();
   return (
-    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`who ${kind} m-${mood} ${bare ? 'bare' : ''} ${tiny(size)} ${cls ?? ''}`} data-cast="" data-habit={mood === 'happy' || mood === 'think' ? a.habit : undefined} data-poke={a.poke} data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ borderRadius: round && !bare ? '28%' : 0, flex: 'none', display: 'block', '--neck': a.neck ? `${a.neck[0]}px ${a.neck[1]}px` : undefined }}>
+    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`rig ${kind} m-${mood} ${bare ? 'bare' : ''} ${tiny(size)} ${cls ?? ''}`} data-cast="" data-habit={mood === 'happy' || mood === 'think' ? a.habit : undefined} data-poke={a.poke} data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ borderRadius: round && !bare ? '28%' : 0, flex: 'none', display: 'block', '--neck': a.neck ? `${a.neck[0]}px ${a.neck[1]}px` : undefined }}>
       {!bare && <><rect width="120" height="120" fill={a.bg} /><circle cx="60" cy="76" r="54" fill="#fff" opacity=".16" /></>}
       <g class="c-all"><g class="c-turn">{a.back?.()}<g class="c-body">{a.body()}</g>
         <g class="c-head"><g class="c-nod"><g class="c-bob">{a.head()}{f.blush && <Blush at={f.blush} />}<Eyes f={f} m={mood} /><Brows f={f} m={mood} /><Mouth f={f} m={mood} />{a.over?.(mood)}</g></g></g>
@@ -197,7 +197,7 @@ export function Bird({ outfit, size = 96, round = true, mood = 'happy', class: c
   const get = (l: Wear[], id: string) => (l.find((x) => x.id === id) ?? l[0]).draw();
   const bg = SCENES.find((x) => x.id === outfit.bg) ?? SCENES[0], pale = b.id === 'snow' ? '#a9bccc' : '';
   return (
-    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`who bird m-${mood} ${round ? '' : 'bare'} ${move ? 'v-' + move : ''} ${tiny(size)} ${cls ?? ''}`} data-cast="" data-habit={(mood === 'happy' || mood === 'think') && !move ? 1700 : undefined} data-sleep={mood === 'sleep' || move ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ borderRadius: round ? '28%' : 0, overflow: round ? 'hidden' : 'visible', flex: 'none', display: 'block', '--neck': '60px 88px' }}>
+    <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`rig bird m-${mood} ${round ? '' : 'bare'} ${move ? 'v-' + move : ''} ${tiny(size)} ${cls ?? ''}`} data-cast="" data-habit={(mood === 'happy' || mood === 'think') && !move ? 1700 : undefined} data-sleep={mood === 'sleep' || move ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ borderRadius: round ? '28%' : 0, overflow: round ? 'hidden' : 'visible', flex: 'none', display: 'block', '--neck': '60px 88px' }}>
       {round && bg.draw()}
       <g transform={round ? 'translate(0 6)' : 'translate(9.600 6) scale(.84)'}><g class="c-all"><g class="c-turn">
         {outfit.neck === 'cape' && <P c="c-cape" o={[60, 84]}><path d={round ? 'M30 84L8 116h104L90 84z' : 'M32 82Q22 108 6 122q18 6 30-2 24 10 48 0 12 8 30 2Q98 108 88 82z'} fill="#c23338" /></P>}
