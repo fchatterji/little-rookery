@@ -1,0 +1,4 @@
+/* Puzzles, riddles and the Lantern Journey. */
+.because { background: #fff; border-radius: 16px; padding: 10px 14px; }
+.steps { justify-content: flex-start; } .steps .found { min-width: 6.5em; text-align: center; }
+.solver .side > .row:empty { display: none; }

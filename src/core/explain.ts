@@ -261,3 +261,18 @@ export function clue(g0: Chess, moves: string[]): string | null {
     default: return hot ? 'Your king is in check. Which way out is best?' : at ?? null;
   }
 }
+
+/** One half move of an answer that is shown again: the position after it, and what to say about it. */
+export interface Scene { fen: string; last: string; say: string; arrows?: string[]; marks?: Record<string, Mark> }
+/** The whole answer, step by step. `moves` starts with the child's first move. */
+export function retell(g0: Chess, moves: string[]): Scene[] {
+  const g = new Chess(g0.fen()), me = g.turn, out: Scene[] = [];
+  for (const [i, u] of moves.entries()) {
+    const m = g.find(u); if (m === undefined) break;
+    const mine = g.turn === me, f = mFrom(m), t = mTo(m), it = name(g, f), cap = mFlags(m) & F_CAP ? NAMES[mFlags(m) & F_EP ? 1 : kind(g, t)] : '', only = g.legal().length === 1, was = g.stack[g.stack.length - 1], x = mine ? ideas(g, moves.slice(i)).find((y) => y.rank > 30) : undefined, back = cap && was && mTo(was.m) === t;
+    const what = mFlags(m) & F_CASTLE ? 'castles' : cap ? (back ? `takes back on ${sqName(t)}` : `takes the ${cap}`) : `goes to ${sqName(t)}`; g.make(m); const chk = g.inCheck();
+    const plain = `${mine ? `Your ${it}` : `${only ? `${cap1(who(other(me)))} has only one move. The` : 'The'} ${it}`} ${what}${mPromo(m) ? ` and becomes a ${NAMES[mPromo(m)]}` : ''}${chk ? (cap ? ', and that is check' : ' and gives check') : ''}.`;
+    out.push({ fen: g.fen(), last: u, say: x?.say ?? plain, arrows: x?.arrows, marks: x?.marks });
+  }
+  return out;
+}
