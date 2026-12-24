@@ -8,8 +8,8 @@ It covers the same *kinds* of features as ChessKid. Name, characters, art, world
 | ChessKid feature (public pages, Dec 2026) | Little Rookery |
 |---|---|
 | Lessons in levels Pawn to King: video, quiz, activities, test | 6 ranks from Egg to Sky Rook. Each lesson mixes narrated board demos, hands-on tasks, quizzes and practice. A rank test unlocks a printable certificate. |
-| Puzzle Worlds: solve puzzles to unlock landmarks in themed worlds | "Lantern Journey": 8 illustrated worlds, 6 landmarks each, 5 puzzles per landmark. Landmarks light up as you solve. |
-| Puzzle library, themes, rating | Adaptive rated puzzles, themes, retry of missed puzzles, daily puzzle |
+| Puzzle Worlds: solve puzzles to unlock landmarks in themed worlds | "Lantern Journey": 12 illustrated worlds with a story, 6 landmarks each, 5 puzzles per landmark, with a riddle in each and a challenge at the end. Landmarks light up as you solve. |
+| Puzzle library, themes, rating | Adaptive rated puzzles, themes, twelve kinds of riddles, retry of missed puzzles, daily puzzle. After each move the game says why it works or what goes wrong. |
 | Puzzle Duel (vs a random kid) | Puzzle race against a bot, plus a 3-strikes survival run |
 | Bots with personalities, colour choice, coach mode, win record | 14 characters from total beginner to strong club level, speech, coach mode, hints, take-backs, win record, resume |
 | Slow Chess variants | Pawn race, Chess960, King of the Hill, Three-check, Knights' battle against bots |

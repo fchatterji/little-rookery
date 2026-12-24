@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Chess as Other, type Square } from 'chess.js';
 import { Chess, gameEnd } from '../src/core/chess';
 import { parseItem, isRiddle } from '../src/core/library';
-import { build, KINDS, RIDDLES, armies, checksIn, type Riddle, type Ask } from '../src/core/riddles';
+import { build, KINDS, RIDDLES, armies, checksIn, mateIn, type Riddle, type Ask } from '../src/core/riddles';
 import { tapAnswer, placeAnswer, placed } from '../src/core/steps';
 import { TRICK, GROUPS } from '../src/content/tricks';
 import { STORY, recap } from '../src/content/story';
@@ -17,6 +17,9 @@ const words = (t: string) => t.split(/\s+/).filter(Boolean).length, clean = (t: 
 /** The same position with the other side to move. */
 const turned = (fen: string) => { const f = fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'; return new Other(f.join(' ')); };
 const loss = (c: Other, m: { from: string; to: string; piece: string; captured?: string; promotion?: string }) => { c.move(m); const back = c.moves({ verbose: true }).some((x) => x.to === m.to); c.undo(); return V[m.captured!] - (back ? V[m.piece] : 0); };
+/** Is there a mate in n or fewer? Our own search names the move, and the other library plays every answer to it. */
+const key = (fen: string, u: string, n: number) => { const g = new Chess(fen); g.play(u); const R = g.legal(); return R.length > 0 && R.every((r) => { g.make(r); const y = mateIn(g, n - 1); g.undo(); return y; }); };
+const forced = (c: Other, n: number): boolean => { const M = c.moves({ verbose: true }), m = M.find((x) => x.san.endsWith('#')) ?? (n > 1 ? M.find((x) => key(c.fen(), uci(x), n)) : undefined); if (!m) return false; c.move(m); const good = c.isCheckmate() || c.moves({ verbose: true }).every((x) => { c.move(x); const y = forced(c, n - 1); c.undo(); return y; }); c.undo(); return good; };
 
 ok(all.every(isRiddle), 'only riddles in riddles.txt'); ok(new Set(all.map((r) => r.id)).size === all.length, 'every riddle once');
 for (const r of all) {
@@ -34,7 +37,7 @@ for (const r of all) {
     case 'two': { const line = d[0].split(' '); ok(line[0] !== d[1] && L.some((m) => uci(m) === d[1]), at, 'same move'); const o = new Other(r.fen); for (const u of line) try { o.move(u); } catch { ok(false, at, 'cannot play', u); break; } break; }
     case 'want': { const o = turned(r.fen), M = o.moves({ verbose: true }); if (d[0] === 'mate') { const t = [...new Set(M.filter((m) => m.san.endsWith('#')).map((m) => m.to as string))]; ok(same(t, [d[1]]), at, t); } else { const t = [...new Set(M.filter((m) => m.captured && !m.flags.includes('e') && loss(o, m) > 0).map((m) => m.to as string))]; ok(same(t, [d[1]]), at, t, d[1]); ok(c.get(d[1] as Square)?.color === me, at, 'not a piece of the child'); } break; }
     case 'save': { const o = turned(r.fen), hit = o.moves({ verbose: true }).some((m) => m.to === d[0] && m.captured && loss(o, m) >= 2); ok(hit, at, 'nothing is in danger'); ok(d.slice(1).every((u) => L.some((m) => uci(m) === u)) && L.length - d.length + 1 >= 4, at, 'answers', d); break; }
-    case 'few': ok(+r.data >= 1 && +r.data <= 3 && q.t === 'play' && q.max > +r.data && !c.isGameOver(), at); break;
+    case 'few': ok(+r.data >= 1 && +r.data <= 3 && q.t === 'play' && q.max > +r.data && !c.isGameOver(), at); ok(+r.data === 1 || !L.some((m) => m.san.endsWith('#')), at, 'has a mate in one'); ok(forced(c, +r.data), at, 'no mate in', r.data); break;
   }
   if (q.t === 'ask') {
     clean(q.why, 34, at); ok(q.options.length > 1 && q.options.length < 5 && new Set(q.options).size === q.options.length, at, q.options); ok(q.no && q.no.length === q.options.length - 1, at, 'an answer without words'); if (q.order) ok(same(q.order.map(String), q.options.map((_, i) => String(i))), at, q.order);
