@@ -28,6 +28,8 @@ export interface BoardProps {
   hand?: { current: Place | null };
   /** Where collected stars fly to. */
   jar?: { current: Place | null };
+  /** Where a taken piece finds its place, so that it can fly there. */
+  tray?: (p: number) => Element | null;
   /** Shows why this position is mate, without a move. */
   show?: boolean;
 }
@@ -74,7 +76,7 @@ export function Board(q: BoardProps) {
   // The position is on the screen now. Whatever moves from here on is only for the eye.
   useLayoutEffect(() => { fx.current = new BoardFx(root.current!, low.current!, high.current!, before.current?.fx ?? null); return () => fx.current!.gone(); }, []);
   useLayoutEffect(() => {
-    fx.current!.commit({ list: promo ? list.map((o) => (o.s === pf ? { ...o, s: pt } : o)) : list, xy, flip, pos: real, fresh, last: q.last, marks: marks.current, stars: stars.current, quiet: !!q.quiet, live: can !== null || !!q.onTap, busy: sel !== null || !!drag.current, up: lifted.current, own: own.current, hand: q.hand, jar: q.jar });
+    fx.current!.commit({ list: promo ? list.map((o) => (o.s === pf ? { ...o, s: pt } : o)) : list, xy, flip, pos: real, fresh, last: q.last, marks: marks.current, stars: stars.current, quiet: !!q.quiet, live: can !== null || !!q.onTap, busy: sel !== null || !!drag.current, up: lifted.current, own: own.current, hand: q.hand, jar: q.jar, tray: q.tray });
     own.current = false; point(-1);
   }, [list, flip, promo, marks.current, stars.current]);
   // Before the next touch can come in. An effect after painting would take away what a fast child has just picked up.

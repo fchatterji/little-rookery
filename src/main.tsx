@@ -59,7 +59,7 @@ function Screen({ r }: { r: string[] }) {
     case 'replay': return <Review key={b} id={b} plain />;
     case 'again': return <OwnPuzzles />;
     case 'openings': return <Openings key={b} id={b} />;
-    case 'train': return <Train />;
+    case 'train': return <Train key={b} part={b} />;
     case 'gym': return <Gym key={b} id={b} />;
     case 'vision': return <Vision key={b} kind={b} />;
     case 'words': return <Words />;

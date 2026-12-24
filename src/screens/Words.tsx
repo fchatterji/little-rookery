@@ -10,7 +10,7 @@ import { useMe, update } from '../state/store';
 
 const colour = (t: Topic) => TOPICS.find((x) => x.id === t)!.c;
 export function Words() {
-  const p = useMe(), [q, setQ] = useState(''), [topic, setTopic] = useState<Topic | 'new' | null>(null), [at, setAt] = useState<string | null>(null);
+  const p = useMe(), [q, setQ] = useState(''), [topic, setTopic] = useState<Topic | 'new' | null>(() => (WORDS.some((x) => !!x.lesson && p.lessons[x.lesson] !== undefined && !p.words.includes(x.w)) ? 'new' : null)), [at, setAt] = useState<string | null>(null);
   // Words from finished lessons that were never opened: the child has met them already.
   const met = (x: Word) => !!x.lesson && p.lessons[x.lesson] !== undefined, fresh = WORDS.filter((x) => met(x) && !p.words.includes(x.w)), find = q.trim().toLowerCase();
   const L = WORDS.filter((x) => (find ? (x.w + ' ' + x.t).toLowerCase().includes(find) : topic === 'new' ? fresh.includes(x) || x.w === at : !topic || x.topic === topic)).sort((a, b) => (find ? +b.w.toLowerCase().startsWith(find) - +a.w.toLowerCase().startsWith(find) : 0));

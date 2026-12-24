@@ -33,7 +33,7 @@ export interface Deed {
   /** The stuck piece, and what stands behind it. */ pin: [number, number] | null; skewer: [number, number] | null;
   /** A piece behind that attacks something now: from, to. */ open: [number, number] | null;
   /** Where a piece stands now that could have been lost before. */ saved: number | null; ran: boolean;
-  /** A knight or bishop leaves home. */ wakes: boolean; back: boolean;
+  /** A knight or bishop leaves home for the first time. */ wakes: boolean; back: boolean;
 }
 /** Describes a legal move. `g` is the position before it and is left as it was. */
 export function deed(g: Chess, u: string): Deed {
@@ -50,7 +50,7 @@ export function deed(g: Chess, u: string): Deed {
   });
   const after = attacks(h, c), open = after.find(([a, s]) => a !== t && !before.some(([x, y]) => x === a && y === s) && (h.b[s] & 7) !== 1 && ((h.b[s] & 7) === 6 || WORTH[h.b[s] & 7] > WORTH[h.b[a] & 7] || !guarded(h, s, o))) ?? null;
   const safe = was.find((x) => !now.some((y) => y.gain > 1 && y.s === (x.s === f ? t : x.s)));
-  return { by: c, piece, from: f, to: t, took, gain: (took ? WORTH[took] : 0) + (mPromo(m) ? WORTH[mPromo(m)] - 1 : 0) - risk, free, castle: !!(fl & F_CASTLE), check, mate, promo: mPromo(m), fork: hits.length > 1 && !risk ? hits.sort((a, b) => WORTH[h.b[b] & 7] - WORTH[h.b[a] & 7]) : [], pin: risk ? null : pin, skewer: risk ? null : skewer, open, saved: safe && !mate ? (safe.s === f ? t : safe.s) : null, ran: !!safe && safe.s === f, wakes: (piece === 2 || piece === 3) && f >> 3 === c * 7 && t >> 3 !== c * 7, back };
+  return { by: c, piece, from: f, to: t, took, gain: (took ? WORTH[took] : 0) + (mPromo(m) ? WORTH[mPromo(m)] - 1 : 0) - risk, free, castle: !!(fl & F_CASTLE), check, mate, promo: mPromo(m), fork: hits.length > 1 && !risk ? hits.sort((a, b) => WORTH[h.b[b] & 7] - WORTH[h.b[a] & 7]) : [], pin: risk ? null : pin, skewer: risk ? null : skewer, open, saved: safe && !mate ? (safe.s === f ? t : safe.s) : null, ran: !!safe && safe.s === f, wakes: (piece === 2 || piece === 3) && f >> 3 === c * 7 && t >> 3 !== c * 7 && g.full < 16, back };
 }
 /** Could this side take back on the square, if one of its pieces were taken there? */
 function guarded(g: Chess, s: number, c: Color) { return g.attackers(s, c).some((q) => (g.b[q] & 7) !== 6 || !g.attacked(s, (1 - c) as Color) || g.attackers(s, (1 - c) as Color).length < 2); }
