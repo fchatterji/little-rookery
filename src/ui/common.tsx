@@ -46,7 +46,7 @@ export const ReadPage = () => (canSpeak && me()?.set.voice ? <Btn kind="plain" i
 export function Pip({ text, onSpeak, mood = 'happy', speak = true, read, children, who }: { text: string; /** What to say out loud when it is more than the text. */ read?: string; /** Reads more than one line, instead of `read`. */ onSpeak?: () => void; mood?: Mood; speak?: boolean; children?: ComponentChildren; who?: ComponentChildren }) {
   useEffect(() => { if (speak && !onSpeak) autoSay(read ?? text); }, [text]);
   const [again, setAgain] = useState(0), talk = useTalk(text + '\u200b'.repeat(again % 3));
-  const face = isValidElement(who) && (who.type === Critter || who.type === Bird) ? cloneElement(who as preact.VNode<any>, { talk, mood: (who.props as any).mood ?? mood }) : who;
+  const face = isValidElement(who) && typeof who.type === 'function' ? cloneElement(who as preact.VNode<any>, { talk, mood: (who.props as any).mood ?? mood }) : who;
   return (
     <div class="pip"><div class="pip-face">{face ?? <Bird outfit={PIP} round={false} size="100%" mood={mood} talk={talk} />}</div>
       <div class="bubble"><p aria-live="polite"><span key={text} class="line">{rich(text)}</span></p>{children}{canSpeak && <button type="button" class={`speak ${talk ? 'on' : ''}`} aria-label="Read aloud" onClick={() => { setAgain(again + 1); if (onSpeak) onSpeak(); else say(read ?? text); }}><Icon n="sound" size={20} /></button>}</div></div>
