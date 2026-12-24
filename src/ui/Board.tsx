@@ -162,7 +162,7 @@ export function Board(q: BoardProps) {
   // Tells a screen reader what was just played.
   const told = lt >= 0 && real.b[lt] ? `${pieceName(real.b[lt])} from ${sqName(lf)} to ${sqName(lt)}${chk >= 0 ? ', check' : ''}` : '';
   return (
-    <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge }}>
+    <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge, '--on-d': theme.id === 'night' ? '#fff' : undefined }}>
       <div ref={root} data-fen={q.fen} class={`board ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.id === e.pointerId) letGo(false); }} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
         {Array.from({ length: 64 }, (_, i) => {

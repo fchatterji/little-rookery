@@ -4,7 +4,7 @@
 const MIX = /color-mix\(in srgb, *((?:var\([^()]*(?:\([^()]*\))?[^()]*\)|#[0-9a-f]+)) *([\d.]+)%, *(#[0-9a-f]+|transparent)\)/gi, CQ = /(-?[\d.]+)(cq[wh])\b/g;
 const color = (v: string, prop: string) => {
   const m = [...v.matchAll(MIX)]; if (!m.length) return v; const [all, base, part, other] = m[0], white = /^#fff(fff)?$/i.test(other);
-  if (/^color$/.test(prop) && !white) return 'var(--ink)';
+  if (/^color$/.test(prop) && !white) return v.replace(MIX, 'var(--ink)');
   if (/^background(-color)?$/.test(prop) && white && v.trim() === all) { const film = `rgb(255 255 255 / ${(1 - +part / 100).toFixed(2)})`; return `linear-gradient(${film}, ${film}) ${base}`; }
   return v.replace(MIX, (_, b, p, o) => (/^(#0000|transparent)$/i.test(o) ? `rgb(255 236 170 / ${(+p / 200).toFixed(2)})` : b));
 };

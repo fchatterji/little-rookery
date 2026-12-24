@@ -16,7 +16,7 @@ import { part, loadParts } from './ui/parts';
 import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast } from './state/store';
 import { earnedNow } from './content/badges';
 import { startPwa, useInstall, applyUpdate, standalone } from './pwa';
-import { startMotion } from './ui/motion';
+import { startMotion, easeOff } from './ui/motion';
 import { Toasts } from './ui/notes';
 
 setBadgeCheck(earnedNow);
@@ -115,6 +115,6 @@ keepFocus();
 oneTap();
 startMotion();
 // The copy for offline use comes last, so that it does not hold up what the child is waiting for.
-void Promise.race([loadParts(), new Promise((f) => setTimeout(f, 8000))]).then(startPwa);
+void Promise.race([loadParts(), new Promise((f) => setTimeout(f, 8000))]).then(() => { startPwa(); easeOff(); });
 // Asks the browser not to clear the progress away. Firefox would show a question, so there only the installed app asks.
 if (getSave().profiles.length && (standalone() || !/firefox/i.test(navigator.userAgent))) void keepStorage();

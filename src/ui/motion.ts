@@ -53,6 +53,15 @@ export function startMotion() {
   // A hidden tab stands still.
   document.addEventListener('visibilitychange', () => { document.documentElement.toggleAttribute('data-hidden', document.hidden); wake(); });
 }
+/** A weak tablet cannot draw all the small movements in the pictures at once, and then everything stutters. So this looks how fast it draws. If that is slow, the movements in drawings that never end stand still. Whatever answers a tap still moves. */
+export function easeOff() {
+  const still = (a: Animation) => { const e = a.effect as KeyframeEffect | null; if (e?.target instanceof SVGElement && e.getComputedTiming().iterations === Infinity) a.pause(); };
+  let left = 8, poor = 0; const look = () => {
+    if (document.hidden || calm()) { setTimeout(look, 5000); return; } let n = -1, from = 0;
+    const f = (t: number) => { if (!++n) from = t; if (n < 40) { requestAnimationFrame(f); return; } poor = t - from > 40 * 36 ? poor + 1 : 0; if (poor > 1) { document.getAnimations().forEach(still); document.addEventListener('animationstart', (e) => (e.target as Element).getAnimations().forEach(still)); } else if (--left) setTimeout(look, 2500); };
+    requestAnimationFrame(f);
+  }; look();
+}
 function glance(a: SVGSVGElement, p: Pt) { const r = a.getBoundingClientRect(), dx = p.x - r.left - r.width / 2, dy = p.y - r.top - r.height * 0.45, d = Math.hypot(dx, dy) || 1, s = Math.min(1, d / 90); a.style.setProperty('--lx', ((dx / d) * s).toFixed(2)); a.style.setProperty('--ly', ((dy / d) * s).toFixed(2)); }
 
 // ---- small things that fly ----
