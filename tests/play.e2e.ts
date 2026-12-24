@@ -107,6 +107,12 @@ jobs.careless = async () => {
   if (!(await fenOf(p)).startsWith('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP')) throw Error('the drag with two fingers ended as ' + (await fenOf(p))); const lost = await p.evaluate(() => { const b = document.querySelector('.board')!.getBoundingClientRect(), w = b.width / 8; return [...document.querySelectorAll('.board .pc')].filter((e) => { const r = e.getBoundingClientRect(), x = (r.x - b.x) / w, y = (r.y - b.y) / w; return Math.abs(x - Math.round(x)) > 0.05 || Math.abs(y - Math.round(y)) > 0.05; }).length; }); if (lost) throw Error(lost + ' pieces are not on a square');
   await at(p, 'practice/%'); await p.locator('.board.live').waitFor(); if (broke.length) throw Error(broke[0]); await c.close();
 };
+/** Runs through the pages while their parts are still on the way. The last one must always come. */
+jobs.hurry = async () => {
+  for (const gap of [0, 15, 40, 90]) for (const [to, name] of [['train', 'Training'], ['me', 'My nest'], ['play', 'Play'], ['lesson/board', 'The board']]) {
+    const [p, c] = await open(); for (const h of ['learn', to, 'puzzles', to, '', to]) { await at(p, h); await p.waitForTimeout(gap); } await p.locator('h1', { hasText: name }).waitFor(); if (!(await p.title()).includes(name)) { await p.waitForTimeout(1500); if (!(await p.title()).includes(name)) throw Error('the title is ' + (await p.title())); } await c.close();
+  }
+};
 /** One damaged player comes back from the spare copy, and a tab that slept does not show or save what is old. */
 jobs.twotabs = async () => {
   const [p, c] = await open(), two = JSON.parse(save); two.profiles[0].stars = 7; two.profiles.push({ ...two.profiles[0], id: 'two', name: 'Kim', stars: 21 }); const all = JSON.stringify(two); two.profiles[1].stars = null; const damaged = JSON.stringify(two);

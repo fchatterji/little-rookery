@@ -9,8 +9,8 @@ export function part<M extends object>(get: () => Promise<M>) {
   let m: M | null = null, run: Promise<M> | null = null;
   const load = () => (run ??= get().then((x) => (m = x), (e) => { run = null; throw e; })); PARTS.push(load);
   return <K extends keyof M>(name: K) => ((q: object) => {
-    const [, here] = useState(false), [bad, setBad] = useState(false);
-    useEffect(() => { let on = true; if (!m) load().then(() => { if (on) { here(true); dispatchEvent(new Event('page-here')); } }, () => on && setBad(true)); return () => { on = false; }; }, []);
+    const [, here] = useState(false), [bad, setBad] = useState(false), had = !!m; // it can arrive between drawing and the effect
+    useEffect(() => { let on = true; if (!had) load().then(() => { if (on) { here(true); dispatchEvent(new Event('page-here')); } }, () => on && setBad(true)); return () => { on = false; }; }, []);
     const C = m?.[name] as ComponentType<any> | undefined; return C ? <C {...q} /> : bad ? <Lost /> : <Soon />;
   }) as unknown as M[K];
 }

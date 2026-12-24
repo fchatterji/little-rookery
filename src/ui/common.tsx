@@ -130,6 +130,7 @@ export function oneTap() {
     if (e.timeStamp - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30 && on && on !== last.on && thing(document.elementFromPoint(last.x, last.y)) !== last.on) { e.preventDefault(); e.stopPropagation(); return; }
     last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on };
   }, true);
+  for (const x of ['keydown', 'change']) document.addEventListener(x, () => { last.t = -1e4; }, true); // something else came in between, so this is no double tap
   document.addEventListener('touchstart', () => {}, { passive: true }); // an iPhone shows a button going down only when somebody listens
   document.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).matches('button, a')) e.preventDefault(); }, true);
 }
