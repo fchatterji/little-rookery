@@ -590,7 +590,6 @@
 !trap|616|r4rk1/1p1n2p1/p3pn1p/3N4/Pb1P4/1P5P/2RBBPP1/5RK1 b - -|y;f6d5
 !trap|619|r1b2r1k/3p2p1/6Pp/3P4/ppB1Pp2/4q3/2Q5/2RK3R w - -|n;c2a4
 !trap|620|2kr2r1/pppqnp1p/3b1Q2/1N1P4/8/3BP2P/PP3PP1/R1B2RK1 b - -|y;d7h3
-!trap|621|5rk1/pbq1r1p1/1p2p2p/4P1N1/3P4/3BQ3/PP4PP/5R1K w - -|n;g5e6
 !trap|624|rr4k1/pR4pp/2n5/2q1p2Q/4pP1b/7P/P1P3PK/7R w - -|n;b7g7
 !trap|632|1r6/1bQ2pk1/p3p1pp/1pP1n3/1Pq5/P2p2N1/5PPP/4R1K1 w - -|n;c7f7
 !trap|657|6k1/ppq3p1/4pr2/1b2NpQ1/1P1PpP2/P1r1P2R/6PP/4R1K1 b - -|n;c7e5
