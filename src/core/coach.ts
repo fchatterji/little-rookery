@@ -40,7 +40,8 @@ export function why(g: Chess, u: string, line?: Line | null, had?: Danger | null
   const w = line && pays(g, line) ? lineWins(g, line.pv) : null;
   if (w && w.won >= 2 && w.first && w.first.at > 0) return say('win', `It takes a few moves, but this wins a ${NAME[w.first.k]}.`);
   if (d.castle) return say('castle', 'The king is safe now, and the rook wakes up.', undefined, 'Castling');
-  if (d.took && d.gain < 0 && !d.back) return say('gift', `You give a ${p} for a ${NAME[d.took]}. That is brave, and here it is worth it!`);
+  // In a game that is lost or won anyway nearly every move does no harm. A gift is only good when it is the best move.
+  if (d.took && d.gain < 0 && !d.back) return !line ? null : say('gift', `You give a ${p} for a ${NAME[d.took]}. That is brave, and here it is worth it!`);
   if (d.took) return say('swap', d.back ? `You take back. Now it is fair again.` : `A ${NAME[d.took]} for a ${p}. That is a fair trade.`, undefined, 'Trade');
   if (d.wakes) return say('wake', `The ${p} comes out to play. The more friends, the better.`, undefined, 'Development');
   if (d.piece === 1 && [27, 28, 35, 36].includes(d.to) && g.full < 8) return say('centre', 'A pawn in the middle makes room for everybody.', undefined, 'Centre');
@@ -63,7 +64,7 @@ export function danger(g: Chess, line: Line, who: string): Danger | null {
   const u = line.move; if (g.find(u) === undefined) return null; const d = deed(g, u), p = NAME[d.piece], mv = u.slice(0, 4) + ':bad', k = g.king[1 - g.turn], me = (1 - g.turn) as Color, h = new Chess(g.fen()); h.play(u);
   const safe = [`Are all your pieces safe? Look at what ${who} can take.`, 'One of your pieces is in danger. Can you see which one?', `What would ${who} like to take now?`][g.full % 3], king: Marks = k >= 0 ? { [at(k)]: 'bad' } : {};
   if (d.mate) return { tag: 'mate', ask: 'Look at your king. Can somebody checkmate him now?', tell: `The ${p} can go to ${at(d.to)}. That would be checkmate!`, arrows: [mv], marks: king, word: 'Checkmate' };
-  if (line.mate && line.mate > 0) return { tag: 'net', ask: 'Look at your king. Is he safe there?', tell: `The ${p} goes to ${at(d.to)}, and ${who} can checkmate you in ${line.mate} moves.`, arrows: [mv], marks: king, word: 'Checkmate' };
+  if (line.mate && line.mate > 0) return { tag: 'net', ask: ['Look at your king. Is he safe there?', 'Look at the squares around your king. Who is coming closer?'][g.full % 2], tell: `The ${p} goes to ${at(d.to)}, and ${who} can checkmate you in ${line.mate} moves.`, arrows: [mv], marks: king, word: 'Checkmate' };
   if (d.took && d.gain >= 1) {
     const v = NAME[d.took], more = WORTH[d.took] - WORTH[d.piece];
     return { tag: d.free ? 'free' : 'take', ask: safe, tell: d.free ? `The ${p} on ${at(d.from)} can take your ${v}. Nobody guards it.` : more > 0 ? `The ${p} can take your ${v}. You can take back, but a ${v} is worth more than a ${p}.` : `Your ${v} on ${at(d.to)} has more attackers than guards.`, arrows: [mv], marks: { [at(d.to)]: 'bad' }, word: 'Hanging piece' };
