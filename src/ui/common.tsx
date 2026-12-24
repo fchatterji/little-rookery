@@ -51,7 +51,7 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
 const CONF = ['#ef6351', '#f5a524', '#ffe066', '#71a84d', '#3a86c8', '#7d4fb0'];
 export function Confetti() {
   const bits = useRef(Array.from({ length: 46 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * 0.6, t: 1.8 + Math.random() * 1.4, r: Math.random() * 720 - 360, c: CONF[i % 6], w: 7 + Math.random() * 7 })));
-  return <div class="confetti" aria-hidden="true">{bits.current.map((b, i) => <i key={i} style={{ left: b.x + '%', background: b.c, width: b.w, height: b.w * 0.6, animationDelay: b.d + 's', animationDuration: b.t + 's', '--r': b.r + 'deg' }} />)}</div>;
+  return <div class="confetti" aria-hidden="true">{bits.current.map((b, i) => <i key={i} style={{ left: b.x + '%', background: b.c, width: b.w + 'px', height: b.w * 0.6 + 'px', animationDelay: b.d + 's', animationDuration: b.t + 's', '--r': b.r + 'deg' }} />)}</div>;
 }
 export function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return <label class="toggle"><span>{children}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => { set((e.target as HTMLInputElement).checked); sfx('tap'); }} /><b /></label>;

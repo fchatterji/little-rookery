@@ -116,7 +116,7 @@ export function Board(q: BoardProps) {
   const say = cur !== null ? `${sqName(cur)}, ${real.b[cur] ? pieceName(real.b[cur]) : 'empty'}${targets.includes(cur) ? ', you can move here' : ''}` : '';
   return (
     <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge }}>
-      <div ref={root} class={`board ${drag?.on ? 'dragging' : ''} ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
+      <div ref={root} data-fen={q.fen} class={`board ${drag?.on ? 'dragging' : ''} ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onClick={click} onKeyDown={key} onBlur={() => setCur(null)}>
         {Array.from({ length: 64 }, (_, i) => {
           const s = flip ? (i >> 3) * 8 + (7 - (i & 7)) : (7 - (i >> 3)) * 8 + (i & 7); const nm = sqName(s), mk = q.marks?.[nm];

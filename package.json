@@ -7,7 +7,9 @@
     "test": "tsx tests/core.test.ts && tsx tests/content.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "sh scripts/deploy.sh",
+    "e2e": "tsx tests/lessons.e2e.ts && tsx tests/play.e2e.ts"
   },
   "keywords": [],
   "author": "",

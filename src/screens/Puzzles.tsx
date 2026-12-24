@@ -87,7 +87,8 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
     }} side={ok ? <Btn big onClick={() => { setOk(false); if (k < 4) setK(k + 1); else { sfx('lantern'); setFin(true); } }}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} /></main>;
 }
 
-export function Practice({ theme }: { theme?: string }) {
+export function Practice({ theme: asked }: { theme?: string }) {
+  const theme = asked && THEMES[asked] ? asked : undefined;
   const p = useMe(); const T = theme ? THEMES[theme] : null; const [n, setN] = useState(0), [ok, setOk] = useState<{ clean: boolean; d: number } | null>(null), [run, setRun] = useState(0);
   const [z, bad, again] = useLoad(() => pickPuzzle(me().rating - (T ? 40 : 20), me().seen, theme), [n, theme]);
   if (bad) return <Trouble again={again} />;

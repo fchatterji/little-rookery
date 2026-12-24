@@ -48,7 +48,7 @@ export function Badges() {
   const p = useMe();
   return <main class="page"><Top title="My badges" back="#/me"><span class="count">{Object.keys(p.badges).length} / {BADGES.length}</span></Top><ul class="badges">{BADGES.map((b) => { const got = p.badges[b.id], v = Math.min(b.have(p), b.need); return <li key={b.id} class={got ? 'got' : ''} style={{ '--c': b.color }}><BadgePic icon={b.icon} color={got ? b.color : '#b9c2d0'} /><b>{b.name}</b><small>{b.how}</small>{!got && b.need > 1 && <Bar v={v} max={b.need} color={b.color} label={b.name} />}</li>; })}</ul></main>;
 }
-export function BadgePic({ icon, color, size = 74 }: { icon: string; color: string; size?: number }) { return <span class="badge-pic" style={{ width: size, height: size, background: color }}><Icon n={icon} size={size * 0.5} /></span>; }
+export function BadgePic({ icon, color, size = 74 }: { icon: string; color: string; size?: number }) { return <span class="badge-pic" style={{ width: size + 'px', height: size + 'px', background: color }}><Icon n={icon} size={size * 0.5} /></span>; }
 
 // ---- grown-ups ----
 export function Grownups() {

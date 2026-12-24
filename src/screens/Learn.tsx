@@ -119,7 +119,7 @@ function Say({ s, next, back }: V<'say'>) {
   return <div class="duo">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} />}<div class="side"><Pip text={s.text} /><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></div></div>;
 }
 function Quiz({ s, next, slip }: V<'quiz'>) {
-  const order = useMemo(() => s.options.map((o, i) => ({ o, i })).sort((a, b) => ((a.o.length * 7 + a.i * 13 + s.text.length) % 5) - ((b.o.length * 7 + b.i * 13 + s.text.length) % 5)), []);
+  const order = useMemo(() => s.options.map((o, i) => ({ o, i, r: Math.random() })).sort((a, b) => a.r - b.r), []);
   const [no, setNo] = useState<number[]>([]), [ok, setOk] = useState(false);
   const pick = (i: number) => { if (ok) return; if (i === 0) { setOk(true); sfx('good'); } else if (!no.includes(i)) { slip(); setNo([...no, i]); sfx('oops'); } };
   return <div class={`duo ${s.fen ? '' : 'solo'}`}>{s.fen && <Board fen={s.fen} flip={s.flip} arrows={s.arrows} marks={s.marks} />}<div class="side"><Pip text={ok ? 'Yes! ' + (s.why ?? 'That is right.') : no.length ? 'Not that one. Try another!' : s.text} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} />

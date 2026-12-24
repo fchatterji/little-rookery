@@ -41,7 +41,7 @@ const P: Record<string, ComponentChildren> = {
   chart: <path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z" />, print: <path d="M7 8V3h10v5M5 8h14a2 2 0 0 1 2 2v6h-4v5H7v-5H3v-6a2 2 0 0 1 2-2z" />, plus: <path d="M12 5v14M5 12h14" fill="none" />, trash: <path d="M5 7h14l-1 14H6zM9 7V4h6v3M3.500 7h17" />, down: <path d="M12 4v11M7 10.500l5 5 5-5M4 20h16" fill="none" />,
 };
 export function Icon({ n, size = 24, class: cls }: { n: string; size?: number; class?: string }) {
-  if (/^p[1-6]$/.test(n)) return <span style={{ width: size * 1.25, height: size * 1.25, display: 'inline-block', flex: 'none' }}><Piece p={+n[1]} set="storybook" class={cls} /></span>;
+  if (/^p[1-6]$/.test(n)) return <span style={{ width: size * 1.25 + 'px', height: size * 1.25 + 'px', display: 'inline-block', flex: 'none' }}><Piece p={+n[1]} set="storybook" class={cls} /></span>;
   return <svg viewBox="0 0 24 24" width={size} height={size} class={`icon ${cls ?? ''}`} fill="currentColor" stroke="currentColor" stroke-width={/^(M|p)/.test(n) ? 1.6 : 1.9} stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">{fillFix(P[n] ?? P.star)}</svg>;
 }
 // Icons are filled softly, with a crisp outline, so they read as one family.
