@@ -211,7 +211,7 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
   // The last move of a line shows what comes next: somebody who cannot leave, somebody behind the king, somebody with nowhere to go.
   if (r === undefined && !(cap && V[cap] >= 3)) {
     const K = h.king[them], back = K >= 0 && chk && k > 2 && k < 6 ? behind(h, t, K) : null;
-    if (back !== null && V[kind(h, back)] > 1 && sure(h, t, back)) add(82, 'skewer', `Your ${mine} gives check. The king has to step aside, and then you take the ${pal(name(h, back), mine)} behind him.`, [arrow(t, back, ':good')], { [sqName(back)]: 'look' });
+    if (back !== null && V[kind(h, back)] > 1 && sure(h, t, back)) add(82, 'skewer', `Your ${mine} gives check. ${h.legal().every((m) => mFrom(m) === K) ? 'The king has to step aside, and then' : 'If the king steps aside,'} you take the ${pal(name(h, back), mine)} behind him.`, [arrow(t, back, ':good')], { [sqName(back)]: 'look' });
     else for (let q = 0; q < 64; q++) if (h.b[q] && side(h, q) === them && V[kind(h, q)] >= 3) {
       const x = kind(h, q), Q = pal(NAMES[x], mine);
       if (k > 2 && pinner(h, q) === t && left.every((y) => { h.make(y); const can = h.legal(t).some((z) => mTo(z) === q && mFlags(z) & F_CAP); h.undo(); return can; }) && sure(h, t, q)) add(82, 'pin', `The ${Q} is stuck. If ${he(x)} moves, your ${mine} takes the king behind ${him(x)}. So you can win ${him(x)}.`, [arrow(t, K, ':good')], { [sqName(q)]: 'look' });
