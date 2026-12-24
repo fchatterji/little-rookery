@@ -12,7 +12,7 @@ export interface View {
   list: { key: number; p: number; s: number }[]; xy: (s: number) => XY; flip: boolean; pos: Chess;
   /** A new position instead of a move. */ fresh: boolean;
   last?: string | null; marks: Record<string, string>; stars: string[]; quiet: boolean; live: boolean; busy: boolean; up: number | null; own: boolean;
-  /** Where a new piece comes from, and where the stars go. */ hand?: Ref<Place>; jar?: Ref<Place>;
+  /** Where a new piece comes from, and where the stars go. */ hand?: Ref<Place>; jar?: Ref<Place>; /** The place of a taken piece in the row beside the board. */ tray?: (p: number) => Element | null;
 }
 const soft = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
 /** The child or the device asked for less movement. */
@@ -151,7 +151,7 @@ export class BoardFx {
         run(this.body(el), dropped ? [pose(-6, 0, 1.25), { ...pose(0, 0, 1.12, 0.88), offset: 0.45 }, { ...pose(0, 0, 0.97, 1.04), offset: 0.72 }, pose()] : [{ ...up, easing: RISE }, { ...pose(-high, back ? 0 : jump ? -5 * Math.sign(from[0] - m.n.at[0] || 1) : 0, 1 + high / 330), offset: a * 0.52, easing: FALL }, { ...pose(), offset: a * 0.97 }, { ...pose(0, 0, hit || jump ? 1.15 : 1.05, hit || jump ? 0.82 : 0.95), offset: a + (1 - a) * 0.3 }, { ...pose(0, 0, 0.98, 1.03), offset: a + (1 - a) * 0.65 }, pose()], { duration: dropped ? 230 : all, delay: wait });
         if (jump || hit) run(el.children[0], [{ transform: 'none', opacity: 0.16 }, { transform: 'scale(.72)', opacity: 0.09, offset: 0.5 }, { transform: 'none', opacity: 0.16 }], { duration: time, delay: wait });
       }
-      if (prey) { if (real && !calm) this.fling(prey, [m.n.at[0] - m.w.at[0], m.n.at[1] - m.w.at[1]], t); else this.fade(prey, calm ? 40 : t * 0.7); }
+      if (prey) { const box = real && !calm ? v.tray?.(prey.p) : null; if (real && !calm) this.fling(prey, [m.n.at[0] - m.w.at[0], m.n.at[1] - m.w.at[1]], t, box); else this.fade(prey, calm ? 40 : t * 0.7); }
     }
     for (const g of grown) if (real && !calm) this.promote(g.w, g.n, land);
     const hand = v.hand?.current;
@@ -173,13 +173,23 @@ export class BoardFx {
   }
 
   /** The taken piece sees it coming, is squashed, and tumbles away the way it was hit. */
-  private fling(w: Seen, [dx, dy]: XY, t: number) {
+  private fling(w: Seen, [dx, dy]: XY, t: number, box?: Element | null) {
+    if (box?.getBoundingClientRect().width) { this.carry(w, dx, t, box); return; }
     const c = this.ghost(w), b = this.body(c), L = Math.hypot(dx, dy) || 1, x = dx / L, y = dy / L, side = x < -0.1 ? -1 : 1, all = t + 480, a = t / all, hit = a + (1 - a) * 0.14;
     // From the hit on it flies like a thrown ball: straight ahead, up and down again.
     const throwAt = (k: number) => ({ ...pose(y * 105 * k - 250 * k * (1 - k), side * 210 * k, 1 - 0.55 * k * k, 1 - 0.55 * k * k, (x * 125 + side * 12) * k), offset: hit + (1 - hit) * k });
     run(b, [pose(), { ...pose(0, side * 7, 1, 1, x * 7), offset: a * 0.72 }, { ...pose(0, side * 5, 1, 1, x * 9), offset: a * 0.96 }, { ...pose(0, 0, 1.28, 0.55), offset: a + (hit - a) * 0.6 }, ...[0, 0.15, 0.3, 0.45, 0.6, 0.8, 1].map(throwAt)], { duration: all, fill: 'forwards' });
     run(b, [{ opacity: 1 }, { opacity: 1, offset: hit + (1 - hit) * 0.55 }, { opacity: 0 }], { duration: all, fill: 'forwards' }, () => c.remove());
     run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 90, delay: t, fill: 'forwards' });
+    this.bits(w.at, 6, t, 'puff'); if ((w.p & 7) > 3) run(this.root, [{ transform: 'none' }, { transform: 'translateY(.55%)', offset: 0.3 }, { transform: 'translateY(-.2%)', offset: 0.7 }, { transform: 'none' }], { duration: 170, delay: t });
+  }
+  /** Beside a game there is a row for the taken pieces: it is squashed, jumps up and lands there. */
+  private carry(w: Seen, dx: number, t: number, box: Element) {
+    const h = box.getBoundingClientRect(), r = this.root.getBoundingClientRect(), q = r.width / 8, to: XY = [(h.left + h.width / 2 - r.left) / q - 0.5, (h.top + h.height / 2 - r.top) / q - 0.5], c = this.ghost(w, this.high), b = this.body(c), small = h.width / q, side = dx < 0 ? -1 : 1, all = t + 90 + Math.min(620, 380 + Math.hypot(to[0] - w.at[0], to[1] - w.at[1]) * 30), a = t / all, up = (t + 90) / all;
+    run(c, [{ transform: place(w.at) }, { transform: place(w.at), offset: up, easing: 'cubic-bezier(.5,.05,.5,1)' }, { transform: place(to) }], { duration: all, fill: 'forwards' }, () => c.remove());
+    run(b, [pose(), { ...pose(0, side * 7, 1, 1, side * 6), offset: a * 0.96 }, { ...pose(0, 0, 1.28, 0.55), offset: up, easing: RISE }, { ...pose(-70, side * 200, 1.15), offset: up + (1 - up) * 0.4, easing: 'ease-in-out' }, pose(-36 * (1 - small), side * 360, small)], { duration: all, fill: 'forwards' });
+    run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 90, delay: t, fill: 'forwards' });
+    halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: all }); run(box, [{ transform: 'scale(1.5)' }, { transform: 'scale(.85)', offset: 0.5 }, { transform: 'none' }], { duration: 260, delay: all, easing: 'ease-out' });
     this.bits(w.at, 6, t, 'puff'); if ((w.p & 7) > 3) run(this.root, [{ transform: 'none' }, { transform: 'translateY(.55%)', offset: 0.3 }, { transform: 'translateY(-.2%)', offset: 0.7 }, { transform: 'none' }], { duration: 170, delay: t });
   }
   /** Small things that burst out of a square: dust or sparks. */
