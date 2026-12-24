@@ -11,9 +11,18 @@ function ac() {
       soft.type = 'lowpass'; soft.frequency.value = 5200; soft.Q.value = 0.3; lim.threshold.value = -16; lim.ratio.value = 5; lim.attack.value = 0.002; lim.release.value = 0.12; wet.gain.value = 0.16; room.buffer = ir;
       soft.connect(lim); soft.connect(room).connect(wet).connect(lim); lim.connect(c.destination); out = soft; ctx = c;
     }
-    if (ctx.state === 'suspended') void ctx.resume(); return ctx;
+    // iPads also say 'interrupted', after a call or when the screen was locked.
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {}); return ctx;
   } catch { return null; }
 }
+/** Before the first touch a browser keeps still, and would play everything it was given later, all at once. So wait a moment for it to wake up, or let the sound go. */
+function awake(f: () => void) {
+  const c = ac(); if (!c) return; if (c.state === 'running') { f(); return; }
+  const from = performance.now(), on = () => { if (c.state !== 'running') return; c.removeEventListener('statechange', on); if (performance.now() - from < 300) f(); };
+  c.addEventListener('statechange', on); setTimeout(() => c.removeEventListener('statechange', on), 400);
+}
+// Nothing plays while the app is out of sight, which saves the battery.
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) void ctx.suspend().catch(() => {}); else void ctx.resume().catch(() => {}); });
 /** No two sounds are quite the same. */
 const vary = (x: number, by = 0.03) => x * (1 + (Math.random() * 2 - 1) * by), any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 function tone(f: number, at: number, len: number, vol: number, slide = 1, type: OscillatorType = 'sine', rise = 0.004) {
@@ -60,10 +69,10 @@ const S = {
   oops: (t: number) => { bar(any([247, 262]), t, 0.3, 0.13); bar(any([208, 220]), t + 0.12, 0.42, 0.12); },
   win: (t: number) => { any([[523, 659, 784, 1047], [523, 698, 880, 1047], [587, 740, 880, 1175]]).forEach((f, i, a) => { bar(f, t + i * 0.12, 0.6, 0.15); bar(f, t + 0.62, 1.1, 0.07); if (i === a.length - 1) bar(f / 4, t + 0.62, 0.9, 0.16); }); air(t + 0.6, 0.5, 1500, 3200, 0.03, 0.8, 0.2); },
   lose: (t: number) => [440, 392, 349, 392].forEach((f, i) => bar(f, t + i * 0.17, 0.6, 0.11)),
-  tap: (t: number) => { tone(vary(430), t, 0.06, 0.1, 0.8); air(t, 0.02, 1700, 1200, 0.08, 1, 0.05); },
+  tap: (t: number) => { tone(vary(430), t, 0.07, 0.22, 0.8); air(t, 0.025, 1700, 1200, 0.16, 1, 0.05); },
   /** A piece picked up, put back, or not willing. */
-  lift: (t: number) => { air(t, 0.05, 900, 1700, 0.09, 1.2, 0.2); tone(vary(300), t, 0.07, 0.09, 1.35); },
-  put: (t: number) => wood(t, 225, 0.45),
+  lift: (t: number) => { air(t, 0.05, 900, 1700, 0.18, 1.2, 0.2); tone(vary(300), t, 0.08, 0.2, 1.35); },
+  put: (t: number) => wood(t, 225, 0.6),
   nope: (t: number) => { tone(vary(190), t, 0.1, 0.13, 0.9); tone(vary(168), t + 0.1, 0.13, 0.12, 0.9); },
   /** The pieces come onto the board. */
   setup: (t: number) => { for (let i = 0; i < 6; i++) wood(t + 0.1 + i * 0.055 + Math.random() * 0.02, 210 + Math.random() * 80, 0.16); },
@@ -73,12 +82,18 @@ const S = {
 export type Sound = keyof typeof S;
 /** Plays a sound. What belongs to a move waits until the board has drawn itself, and then for the piece to land. */
 export function sfx(n: Sound) {
-  if (me()?.set.sound === false) return; ac(); // here, inside the tap, or iOS stays silent
-  if (BOARD.has(n)) setTimeout(() => S[n](0)); else if (AFTER.has(n)) setTimeout(() => { const now = performance.now(); S[n](land ? Math.min(500, Math.max(0, land.from + land.ms + 70 - now)) / 1000 : 0); }); else S[n](0);
+  if (me()?.set.sound === false || document.hidden) return; // awake() wakes the sound up here, inside the tap, or iOS stays silent
+  awake(() => { if (BOARD.has(n)) setTimeout(() => S[n](0)); else if (AFTER.has(n)) setTimeout(() => { const now = performance.now(); S[n](land ? Math.min(500, Math.max(0, land.from + land.ms + 70 - now)) / 1000 : 0); }); else S[n](0); });
 }
 
 // ---- read aloud ----
 export const canSpeak = typeof speechSynthesis !== 'undefined';
+if (canSpeak) speechSynthesis.getVoices(); // the list of voices comes a little later
+// Safari only talks after it was first asked to inside a tap, so the first tap asks for a silent word.
+if (canSpeak && /apple/i.test(navigator.vendor)) {
+  const first = () => { if (me()?.set.voice === false) return; document.removeEventListener('click', first, true); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); };
+  document.addEventListener('click', first, true);
+}
 function voice() {
   const v = speechSynthesis.getVoices().filter((x) => x.lang.toLowerCase().startsWith('en'));
   return v.find((x) => /natural|samantha|google (uk|us)|aria|jenny|karen/i.test(x.name)) ?? v.find((x) => x.localService) ?? v[0];
@@ -89,15 +104,19 @@ const utter = (text: string) => {
   const v = voice(); if (v) u.voice = v; u.lang = v?.lang ?? 'en-US'; u.rate = 0.95; u.pitch = 1.08; return u;
 };
 let turn = 0;
-export function say(text: string) { if (!canSpeak) return; turn++; speechSynthesis.cancel(); speechSynthesis.speak(utter(text)); }
+/** What is still to be read. Some browsers forget to say that a sentence is over when nobody holds on to it. */
+let held: SpeechSynthesisUtterance[] = [];
+const speak = (u: SpeechSynthesisUtterance) => { held = [...held.slice(-40), u]; speechSynthesis.speak(u); };
+const stop = () => { turn++; held = []; speechSynthesis.cancel(); };
+export function say(text: string) { if (!canSpeak) return; stop(); speak(utter(text)); }
 /** Reads a question and then each answer. `at` hears which answer is being read, so it can light up. */
 export function sayList(text: string, list: string[], at: (i: number) => void) {
-  if (!canSpeak) return; const me = ++turn; speechSynthesis.cancel(); speechSynthesis.speak(utter(text));
-  list.forEach((x, i) => { const u = utter(x); u.onstart = () => { if (me === turn) at(i); }; u.onend = u.onerror = () => { if (me === turn && i === list.length - 1) at(-1); }; speechSynthesis.speak(u); });
+  if (!canSpeak) return; stop(); const me = turn; speak(utter(text));
+  list.forEach((x, i) => { const u = utter(x); u.onstart = () => { if (me === turn) at(i); }; u.onend = u.onerror = () => { if (me === turn && i === list.length - 1) at(-1); }; speak(u); });
 }
 /** Says something after whatever is being read now, without cutting it off. */
-export function sayNext(text: string) { if (canSpeak && me()?.set.voice) speechSynthesis.speak(utter(text)); }
+export function sayNext(text: string) { if (canSpeak && me()?.set.voice) speak(utter(text)); }
 /** Waits until the reading is over, but never longer than `max`. */
 export function quiet(max = 3500): Promise<void> { if (!canSpeak || !me()?.set.voice) return Promise.resolve(); const end = Date.now() + max; return new Promise((done) => { const f = () => { if (!speechSynthesis.speaking || Date.now() > end) done(); else setTimeout(f, 120); }; f(); }); }
-export function hush() { turn++; if (canSpeak) speechSynthesis.cancel(); }
+export function hush() { if (canSpeak) stop(); }
 export function autoSay(text: string) { if (me()?.set.voice) say(text); }
