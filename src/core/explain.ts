@@ -164,15 +164,21 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
   const to2 = m2 !== undefined ? mTo(m2) : -1, from2 = m2 !== undefined ? mFrom(m2) : -1, add = (rank: number, code: string, say: string, arrows: string[] = [], marks: Record<string, Mark> = {}) => out.push({ rank, code, say, arrows, marks });
   const gain = profit(g0, moves), given = r !== undefined && rt === t && (mFlags(r) & F_CAP) !== 0 && V[k] > V[cap], one = left.length === 1, Them = cap1(who(them));
 
+  // What was won by the very last move is won by taking it, whatever else that move attacks.
+  const sum = r === undefined && V[cap] >= 3 ? 15 : 0;
   // A capture that costs nothing, or little.
   if (cap && !mPromo(m)) {
     const back = left.filter((x) => mTo(x) === t), looks = h.attackers(t, them);
     if (!back.length && V[cap] >= 1) {
       const king = looks.find((q) => kind(h, q) === 6), other_ = looks.find((q) => kind(h, q) !== 6), mateSoon = mate2;
-      if (!looks.length) add(cap === 1 ? 24 : mateSoon ? 40 : 70, 'free', guards0.length ? `Your ${mine} took the ${NAMES[cap]}, and nobody can take back.` : `Nobody was guarding the ${NAMES[cap]}, so your ${mine} could take ${him(cap)} for free.`, [arrow(f, t, ':good')]);
-      else if (other_ !== undefined && king === undefined) { const x = pinner(h, other_); if (x !== null) add(72, 'pinned', `The ${NAMES[cap]} looked safe, but it was not. The ${name(h, other_)} cannot take back, because then your ${name(h, x)} could take the king.`, [arrow(f, t, ':good'), arrow(x, h.king[them])], { [sqName(other_)]: 'look' }); else if (chk) add(50, 'free', `Your ${mine} took the ${NAMES[cap]} with check, and nobody can take back.`, [arrow(f, t, ':good')]); }
-      else if (king !== undefined && other_ === undefined) { const gd = through(h, t, king, me).filter((q) => q !== t)[0]; if (gd !== undefined) add(66, 'kingcannot', `Only the king was guarding the ${NAMES[cap]}. He cannot take back, because your ${pal(name(h, gd), mine)} is guarding your ${mine}.`, [arrow(f, t, ':good'), arrow(gd, t)]); }
-    } else if (back.length && V[cap] > V[k]) add(68, 'trade', `A ${NAMES[cap]} is worth more than a ${mine}. Even if ${who(them)} takes back, you win.`, [arrow(f, t, ':good')]);
+      if (!looks.length) add(cap === 1 ? 24 : mateSoon ? 40 : 70 + sum, 'free', guards0.length ? `Your ${mine} took the ${NAMES[cap]}, and nobody can take back.` : `Nobody was guarding the ${NAMES[cap]}, so your ${mine} could take ${him(cap)} for free.`, [arrow(f, t, ':good')]);
+      else if (other_ !== undefined && king === undefined) { const x = pinner(h, other_); if (x !== null) add(72 + sum, 'pinned', `The ${NAMES[cap]} looked safe, but it was not. The ${name(h, other_)} cannot take back, because then your ${name(h, x)} could take the king.`, [arrow(f, t, ':good'), arrow(x, h.king[them])], { [sqName(other_)]: 'look' }); else if (chk) add(50, 'free', `Your ${mine} took the ${NAMES[cap]} with check, and nobody can take back.`, [arrow(f, t, ':good')]); }
+      else if (king !== undefined && other_ === undefined) { const gd = through(h, t, king, me).filter((q) => q !== t)[0]; if (gd !== undefined) add(66 + sum, 'kingcannot', `Only the king was guarding the ${NAMES[cap]}. He cannot take back, because your ${pal(name(h, gd), mine)} is guarding your ${mine}.`, [arrow(f, t, ':good'), arrow(gd, t)]); }
+    }
+    // Who takes back walks into a checkmate.
+    const ends = back.map((x) => { h.make(x); const z = h.legal().find((y) => mates(h, y)); const e = z === undefined ? null : ([mFrom(z), mTo(z), pal(name(h, mFrom(z)), mine)] as const); h.undo(); return e; }), e0 = ends[0];
+    if (e0 && ends.every((e) => e && e[2] === e0[2] && e[1] === e0[1]) && rt !== t) add(76, 'bait', `You took the ${NAMES[cap]}. If ${who(them)} takes back, your ${e0[2]} gives checkmate on ${sqName(e0[1])}.`, [arrow(f, t, ':good'), arrow(e0[0], e0[1])]);
+    else if (back.length && V[cap] > V[k]) add(68, 'trade', `A ${NAMES[cap]} is worth more than a ${mine}. Even if ${who(them)} takes back, you win.`, [arrow(f, t, ':good')]);
     else if (back.length && !swaps(h, t)) {
       const again = back.map((x) => { h.make(x); const z = retakes(h, t).map((q) => name(h, mFrom(q))); h.undo(); return z; }).reduce((a, z) => a.filter((q) => z.includes(q)))[0];
       if (again) add(67, 'count', `You took the ${NAMES[cap]}. If ${who(them)} takes back, your ${pal(again, mine)} takes again.`, [arrow(f, t, ':good')]);
@@ -184,23 +190,33 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
   const good_ = r === undefined || gain >= 1, H = hits(h, t).filter((q) => !(mPromo(m) && kind(h, q) === 1)), won = r !== undefined && prize && from2 === t && H.includes(to2) && rt !== to2;
   if (H.length > 1 && good_ && (won || r === undefined)) {
     const a = won && kind(h, H[0]) !== 6 && H[0] !== to2 ? to2 : H[0], b = won && a !== to2 ? to2 : H.find((q) => q !== a)!, [A, B] = [NAMES[kind(h, a)], NAMES[kind(h, b)]];
-    add(80, 'fork', A === B ? `Your ${mine} attacks two ${A}s at the same time. Only one can be saved.` : `Your ${mine} attacks the ${A} and the ${B} at the same time. ${A === 'king' && (won || sure(h, t, b)) ? `The king must be saved first, so you win the ${B}.` : 'Only one can be saved.'}`, [arrow(t, a, ':good'), arrow(t, b, ':good')], { [sqName(a)]: 'look', [sqName(b)]: 'look' });
+    add(80, 'fork', A === B ? `Your ${mine} attacks two ${A}s at the same time. Only one can be saved.` : `Your ${mine} attacks the ${pal(A, mine)} and the ${pal(B, mine)} at the same time. ${A === 'king' && (won || sure(h, t, b)) ? `The king must be saved first, so you win the ${pal(B, mine)}.` : 'Only one can be saved.'}`, [arrow(t, a, ':good'), arrow(t, b, ':good')], { [sqName(a)]: 'look', [sqName(b)]: 'look' });
   }
   // A line that opens.
   for (let s = 0; s < 64; s++) if (s !== t && h.b[s] && side(h, s) === me && kind(h, s) > 2 && kind(h, s) < 6 && !(mFlags(m) & F_CASTLE)) {
     const S = name(h, s), new_ = [...Array(64).keys()].filter((q) => h.b[q] && side(h, q) === them && h.attackers(q, me).includes(s) && between(s, q).includes(f) && !was.attackers(q, me).includes(s)); if (!new_.length) continue;
     const K = new_.find((q) => kind(h, q) === 6), T = new_.find((q) => q === to2 && from2 === s && prize && rt !== q);
     if (K !== undefined) { const two = h.attackers(K, me).length > 1; add(two ? 90 : 82, two ? 'double' : 'disco', two ? `Your ${mine} and your ${pal(S, mine)} both give check. The king cannot stop two checks at once, so he has to move.` : `Your ${mine} stepped aside, and the ${S} behind ${him(k)} gives check.${prize && from2 === t ? ` That gave your ${mine} time to take the ${NAMES[prize]}.` : ''}`, [arrow(s, K, ':good'), ...(two ? [arrow(t, K, ':good')] : prize && from2 === t && rt !== to2 ? [arrow(t, to2)] : [])]); }
-    else if (T !== undefined && kind(h, T) !== 1) add(81, 'disco', `Your ${mine} moved out of the way${chk ? ' with check' : ''}, and suddenly your ${S} attacks the ${name(h, T)}.`, [arrow(s, T, ':good')], { [sqName(T)]: 'look' });
+    else if (T !== undefined && kind(h, T) !== 1) add(81, 'disco', `Your ${mine} moved out of the way${chk ? ' with check' : ''}, and suddenly your ${S} attacks the ${pal(name(h, T), S)}.`, [arrow(s, T, ':good')], { [sqName(T)]: 'look' });
   }
   // Two pieces on one line.
   if (k > 2 && k < 6 && r !== undefined) {
     const a = rf, b = h.b[a] && h.attackers(a, me).includes(t) ? behind(h, t, a) : null;
-    if (b !== null && from2 === t && to2 === b && prize > 1 && rt !== b && !between(t, b).includes(rt)) { const A = name(h, a), B = name(h, b); add(84, 'skewer', `Your ${mine} attacks the ${A}, and the ${B} is standing behind ${A === B ? 'it' : him(kind(h, a))}. When the ${A} ${A === B ? 'in front ' : ''}moves away, you take the ${A === B ? 'other one' : B}.`, [arrow(t, b, ':good')], { [sqName(a)]: 'look', [sqName(b)]: 'look' }); }
+    if (b !== null && from2 === t && to2 === b && prize > 1 && rt !== b && !between(t, b).includes(rt)) { const A = name(h, a), B = name(h, b), C = A === B ? B : pal(B, mine); add(84, 'skewer', `Your ${mine} attacks the ${pal(A, mine)}, and the ${C} is standing behind ${A === B ? 'it' : him(kind(h, a))}. When the ${A} ${A === B ? 'in front ' : ''}moves away, you take the ${A === B ? 'one behind' : C}.`, [arrow(t, b, ':good')], { [sqName(a)]: 'look', [sqName(b)]: 'look' }); }
   }
   if (prize > 1 && m2 !== undefined && h.b[to2] && rf !== to2 && rt !== to2) {
     const x = pinner(h, to2); if (x !== null && h.attackers(to2, me).length) add(83, 'pin', `The ${NAMES[prize]} is stuck. If ${he(prize)} moves, your ${name(h, x)} takes the king behind ${him(prize)}. So you can win ${him(prize)}.`, [arrow(x, h.king[them], ':good')], { [sqName(to2)]: 'look' });
     else if (k > 2 && k < 6 && from2 === t) { const q = behind(h, t, to2); if (q !== null && V[kind(h, q)] > prize && h.attackers(to2, me).includes(t)) add(78, 'pin', `The ${NAMES[prize]} cannot run away. If ${he(prize)} moves, your ${mine} takes the ${name(h, q)} behind ${him(prize)}.`, [arrow(t, q, ':good')], { [sqName(to2)]: 'look' }); }
+  }
+  // The last move of a line shows what comes next: somebody who cannot leave, somebody behind the king, somebody with nowhere to go.
+  if (r === undefined && !(cap && V[cap] >= 3)) {
+    const K = h.king[them], back = K >= 0 && chk && k > 2 && k < 6 ? behind(h, t, K) : null;
+    if (back !== null && V[kind(h, back)] > 1 && sure(h, t, back)) add(82, 'skewer', `Your ${mine} gives check. The king has to step aside, and then you take the ${pal(name(h, back), mine)} behind him.`, [arrow(t, back, ':good')], { [sqName(back)]: 'look' });
+    else for (let q = 0; q < 64; q++) if (h.b[q] && side(h, q) === them && V[kind(h, q)] >= 3) {
+      const x = kind(h, q), Q = pal(NAMES[x], mine);
+      if (k > 2 && pinner(h, q) === t && left.every((y) => { h.make(y); const can = h.legal(t).some((z) => mTo(z) === q && mFlags(z) & F_CAP); h.undo(); return can; }) && sure(h, t, q)) add(82, 'pin', `The ${Q} is stuck. If ${he(x)} moves, your ${mine} takes the king behind ${him(x)}. So you can win ${him(x)}.`, [arrow(t, K, ':good')], { [sqName(q)]: 'look' });
+      else if (!chk && h.attackers(q, me).includes(t) && !was.attackers(q, me).length && caught(h, q) && sure(h, t, q)) add(76, 'trapped', `The ${NAMES[x]} is attacked, and ${he(x)} has no safe square to run to.`, [arrow(t, q, ':good')], { [sqName(q)]: 'look' });
+    }
   }
   // The guard goes first.
   if (m2 !== undefined && prize && h.b[to2] && b0[to2] === h.b[to2] && rt !== to2) {
@@ -209,7 +225,7 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
     if (r !== undefined && rf !== to2 && guards(h, rf, to2) && !g2!.attackers(to2, them).includes(rt) && kind(h, rf) !== 6 && (given || chk)) add(77, 'lure', `The ${name(h, rf)} had to guard the ${X}. Your ${mine} pulled ${him(kind(h, rf))} away, and then you took the ${X}.`, [arrow(from2, to2, ':good')], { [sqName(to2)]: 'look' });
   }
   if (given && g2 && m2 !== undefined) {
-    const R = NAMES[kind(h, rf)], must = one ? 'had to take' : 'took', end = mate2 ? `your ${name(g2, from2)} gave checkmate` : prize ? `your ${name(g2, from2)} took the ${prize === kind(h, rf) && to2 === rt ? `${R}` : NAMES[prize]}` : mPromo(m2) ? `your pawn became a ${NAMES[mPromo(m2)]}` : '';
+    const R = NAMES[kind(h, rf)], must = one ? 'had to take' : 'took', end = mate2 ? `your ${name(g2, from2)} gave checkmate` : prize ? `your ${name(g2, from2)} took the ${prize === kind(h, rf) && to2 === rt ? `${R}` : NAMES[prize]}${mPromo(m2) ? ` and became a ${NAMES[mPromo(m2)]}` : ''}` : mPromo(m2) ? `your pawn became a ${NAMES[mPromo(m2)]}` : '';
     if (cap && !mate2 && to2 === t && prize === k && gain >= V[cap] && moves[3]?.slice(2, 4) !== sqName(t)) add(73, 'swap', `You took the ${NAMES[cap]}. Then the ${mine}s were swapped, so the ${NAMES[cap]} was free.`, [arrow(f, t, ':good')]);
     else if (end && (mate2 || V[prize] + (mPromo(m2) ? 8 : 0) >= 3)) add(mate2 ? 88 : 73, 'gift', `${cap ? `You took the ${NAMES[cap]} and gave up your ${mine} for it.` : `You gave up your ${mine} on purpose.`} The ${R} ${must} ${him(k)}, and then ${end}.`, [arrow(from2, to2, ':good')]);
   }
@@ -239,6 +255,22 @@ function harvest(g0: Chess, moves: string[]): Idea | null {
   if (sum(got) - sum(lost) >= 1 && got.length && got.length < 3) return { rank: 20, code: 'sum', say: lost.length ? (lost.length < 3 ? `In the end you win ${big(got)} and give only ${big(lost)}.` : '') : got.length === 1 && got[0] === 1 ? 'In the end you win a pawn.' : `In the end you win ${big(got)}.` };
   return null;
 }
+/** Only kings and pawns are left. */
+const bare = (g: Chess) => g.b.every((x) => !x || (x & 7) === 1 || (x & 7) === 6);
+const steps = (a: number, b: number) => Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
+/** With kings and pawns alone, the king himself has to do the work. Where does he go, and why there? */
+function kingWalk(g0: Chess, moves: string[]): Idea | null {
+  const g = new Chess(g0.fen()), me = g.turn, them = other(me), K0 = g.king[me], prey = (q: number) => g.b[q] === 1 + them * 8, near = (a: number) => Math.min(9, ...[...Array(64).keys()].filter(prey).map((q) => steps(a, q)));
+  if (!bare(g) || mFrom(g.find(moves[0]) ?? 0) !== K0) return null; const far = near(K0); let ate = -1;
+  for (const [i, u] of moves.entries()) { const m = g.find(u); if (m === undefined || (i % 2 === 0 && mFrom(m) !== g.king[me])) return null; if (i % 2 === 0) ate = mFlags(m) & F_CAP ? mTo(m) : -1; g.make(m); }
+  if (g.turn !== them) return null; const K = g.king[me], E = g.king[them], idea = (rank: number, say: string, q = -1): Idea => ({ rank, code: 'walk', say, arrows: q >= 0 ? [arrow(K, q, ':good')] : [], marks: { [sqName(q >= 0 ? q : K)]: 'look' } });
+  if (ate >= 0) return moves.length > 2 ? idea(32, `Your king walked to the pawn on ${sqName(ate)} and took it. The other king could not guard it.`) : null;
+  const alone = [...Array(64).keys()].find((q) => prey(q) && steps(K, q) === 1 && !g.attackers(q, them).length && sure(g, K, q));
+  if (alone !== undefined) return idea(32, `Your king walks to the pawn on ${sqName(alone)}. The other king is too far away to guard it.`, alone);
+  const face = ((K & 7) === (E & 7) || K >> 3 === E >> 3) && steps(K, E) === 2;
+  if (face && g.legal().every((m) => mFrom(m) === E)) return idea(31, `The kings stand face to face, and it is ${who(them)}'s turn. So the other king has to step aside.`);
+  return near(K) < far || near(K) === 1 ? idea(18, 'With only kings and pawns left, a king is a strong helper. Your king walks up to the pawns.') : null;
+}
 /**
  * Why the right moves work: the best reason in the whole answer, and the half move (0, 2, 4 ...) it belongs to.
  * `moves` starts with the child's first move. Null when there is nothing clear to say.
@@ -249,7 +281,7 @@ export function whyRight(g0: Chess, moves: string[]): (Why & { at: number; code:
     const x = ideas(g, moves.slice(i))[0]; if (x && (!best || x.rank > best.rank + (best.code === 'gift' || best.rank > 60 ? 15 : 0))) best = { ...x, at: i };
     if (!g.play(moves[i]) || (moves[i + 1] && !g.play(moves[i + 1]))) break;
   }
-  if (!best || best.rank < 30) { const h = harvest(g0, moves); if (h?.say && (!best || h.rank > best.rank - 5)) best = { ...h, at: moves.length - 1 }; }
+  if (!best || best.rank < 30) { const w = kingWalk(g0, moves), h = harvest(g0, moves), x = w && w.rank > 30 ? w : h?.say ? h : w; if (x && (!best || x.rank > best.rank - 5)) best = { ...x, at: moves.length - 1 }; }
   return best && best.say ? { say: best.say, arrows: best.arrows, marks: best.marks, at: best.at, code: best.code } : null;
 }
 /** The first hint: what to look for in this position, without naming the piece. `moves` is what is left of the answer. */
@@ -258,8 +290,11 @@ export function clue(g0: Chess, moves: string[]): string | null {
   const x = ideas(g, moves)[0], them = other(g.turn), cap = mFlags(m) & F_CAP ? (mFlags(m) & F_EP ? 1 : kind(g, mTo(m))) : 0, hot = g.inCheck(); g.make(m); const chk = g.inCheck(), k = kind(g, mTo(m)); g.undo();
   const at = chk && cap ? 'Look at the moves that take something and give check.' : chk ? 'Look at every check.' : cap ? 'Look at everything you can take.' : null, They = cap1(who(them));
   switch (x?.code) {
-    case 'mate': { const only = g.legal().filter((y) => { g.make(y); const c = g.inCheck(); g.undo(); return c; }).length; return only === 1 ? 'There is only one check. Can you see it?' : `You can give check in ${only} ways. Only one is checkmate. Where can the king run?`; }
-    case 'free': case 'pinned': case 'kingcannot': return cap > 1 ? `One of ${who(them)}'s pieces is not safe. Which one can you take?` : at;
+    case 'mate': {
+      const checks = g.legal().filter((y) => { g.make(y); const c = g.inCheck(); g.undo(); return c; }), n = checks.length, only = checks.filter((y) => mates(g, y)).length === 1;
+      return n === 1 ? 'There is only one check. Can you see it?' : !only ? 'Look at every check. After which one can the king not run any more?' : n < 6 ? `You can give check in ${['two', 'three', 'four', 'five'][n - 2]} ways. Only one is checkmate. Where can the king run?` : 'You can give check in many ways, but only one is checkmate. Where can the king run?';
+    }
+    case 'free': case 'pinned': case 'kingcannot': case 'bait': return cap > 1 ? `One of ${who(them)}'s pieces is not safe. Which one can you take?` : at;
     case 'trade': return 'Can a small piece of yours take a bigger one?';
     case 'fork': return k === 6 ? 'Your king can attack two things at once.' : 'Can one piece attack two things at the same time?';
     case 'skewer': return 'Two pieces stand on one line. Can you attack the one in front?';
@@ -272,7 +307,11 @@ export function clue(g0: Chess, moves: string[]): string | null {
     case 'trapped': return `One of ${who(them)}'s pieces has nowhere to run. Can you attack it?`;
     case 'net': case 'chase': return at ?? 'No check this time. Which quiet move shuts the king in?';
     case 'stop': return hot ? 'Your king is in check. Find the safest way out.' : `Careful! ${They} wants to give checkmate. How can you stop it?`;
-    default: return hot ? 'Your king is in check. Which way out is best?' : at ?? null;
+    default: {
+      if (hot) return 'Your king is in check. Which way out is best?'; if (at) return at;
+      const u = moves[0], runs = k === 1 && moves.some((v, i) => i > 1 && i % 2 === 0 && v[4]);
+      return runs ? 'One of your pawns wants to run. Which one can nobody stop?' : k === 6 && bare(g) ? (kingWalk(g, [u])?.rank === 31 ? 'Can your king stand face to face with the other king?' : 'Only kings and pawns are left. Where does your king want to go?') : null;
+    }
   }
 }
 
