@@ -1,7 +1,8 @@
 // Talks to the engine worker, and turns engine lines into bot moves of different strengths.
 import type { Line, SearchOpts } from './engine';
-import { Chess, mFrom, mTo, mFlags, mPromo, F_CAP, type Variant } from './chess';
+import { Chess, START, mFrom, mTo, mFlags, mPromo, F_CAP, type Variant } from './chess';
 import type { Bot } from '../content/bots';
+import { toUci } from '../content/openings';
 
 let w: Worker | null = null, n = 0, fails = 0, guard = 0, heard = false;
 interface Job { fen: string; opts: SearchOpts; done: (l: Line[]) => void }
@@ -31,9 +32,19 @@ export function think(fen: string, opts: SearchOpts = {}): Promise<Line[]> { ret
 
 const V = [0, 100, 300, 320, 500, 900, 0];
 
-/** Pick a move for a bot from scored candidate moves. Exported for the strength test. */
-export function pickMove(g: Chess, lines: Line[], bot: Bot, rnd = Math.random): string {
+const known = new Map<string, string[][]>();
+const read = (l: string) => { let x = known.get(l); if (!x) { x = [toUci(l)]; known.set(l, x); } return x[0]; };
+/** The way this character likes to start: a line it knows, or one of its habits while that is not much worse than the best move. */
+export function openingMove(g: Chess, lines: Line[], bot: Bot, rnd = Math.random): string {
+  if (g.full > 6) return ''; const past = g.stack.map((x) => g.uci(x.m)), mine = (g.turn ? bot.opens.b : bot.opens.w).map(read).filter((l) => l.length > past.length && past.every((u, i) => l[i] === u));
+  if (mine.length) return mine[Math.floor(rnd() * mine.length)][past.length];
+  const slack = 45 + bot.noise * 0.22; return lines.length < 2 ? '' : (g.turn ? bot.opens.hb : bot.opens.hw).split(' ').find((u) => lines.some((l) => l.move === u && lines[0].score - l.score <= slack)) ?? '';
+}
+/** Pick a move for a bot from scored candidate moves. Exported for the strength test. `opening` is false when a game does not start from the usual position. */
+export function pickMove(g: Chess, lines: Line[], bot: Bot, rnd = Math.random, opening = true): string {
   if (!lines.length) return '';
+  // The first moves show who is playing. Beginners forget their plan now and then.
+  if (opening && rnd() > 0.1 + bot.oops * 0.55) { const u = openingMove(g, lines, bot, rnd); if (u) return u; }
   if (lines.length === 1) return lines[0].move;
   const best = lines[0].score;
   const scored = lines.map((l) => {
@@ -65,7 +76,7 @@ export function pickMove(g: Chess, lines: Line[], bot: Bot, rnd = Math.random): 
 
 export async function botMove(start: string, moves: string[], bot: Bot, variant: Variant, checks: [number, number]): Promise<string> {
   const g = new Chess(start); moves.forEach((u) => g.play(u));
-  const wide = bot.noise > 0;
+  const usual = start === START && variant === 'chess', wide = bot.noise > 0;
   const lines = await think(start, { history: moves, depth: bot.depth, ms: bot.ms, multipv: wide ? 60 : 1, variant, checks });
-  return pickMove(g, lines, bot);
+  return pickMove(g, lines, bot, Math.random, usual);
 }

@@ -1,17 +1,25 @@
 import { START, type Variant } from '../core/chess';
-export interface Mode { id: string; name: string; rule: string; icon: string; color: string; engine: Variant; start: () => string }
+import type { Mark } from './lesson-types';
+/** `win` shows how to win on a small board. `fun` games bring stars, but no crown: the friend plays with fewer pieces. */
+export interface Mode { id: string; name: string; rule: string; icon: string; color: string; engine: Variant; fun?: boolean; tip: string; win: { fen: string; arrows?: string[]; marks?: Record<string, Mark> }; start: (me?: 0 | 1) => string }
 function shuffled(): string {
   const r = Array<string>(8).fill(''); const free = (f: (i: number) => boolean = () => true) => { const a = r.map((x, i) => (x === '' && f(i) ? i : -1)).filter((i) => i >= 0); return a[Math.floor(Math.random() * a.length)]; };
   r[free((i) => i % 2 === 0)] = 'b'; r[free((i) => i % 2 === 1)] = 'b'; r[free()] = 'q'; r[free()] = 'n'; r[free()] = 'n';
   const rest = r.map((x, i) => (x === '' ? i : -1)).filter((i) => i >= 0); r[rest[0]] = 'r'; r[rest[1]] = 'k'; r[rest[2]] = 'r';
   const b = r.join(''); return `${b}/pppppppp/8/8/8/8/PPPPPPPP/${b.toUpperCase()} w - - 0 1`;
 }
+/** The usual start, but the friend is missing some pieces. */
+const without = (gone: string) => (me: 0 | 1 = 0) => { const row = 'rnbqkbnr'.split('').map((c, i) => (gone.includes(c) && !(gone === 'n' && i > 4) ? '1' : c)).join('').replace(/1+/g, (x) => String(x.length)), full = 'rnbqkbnr'; return me ? `${full}/pppppppp/8/8/8/8/PPPPPPPP/${row.toUpperCase()} w ${gone === 'r' ? 'kq' : 'KQkq'} - 0 1` : `${row}/pppppppp/8/8/8/8/PPPPPPPP/${full.toUpperCase()} w ${gone === 'r' ? 'KQ' : 'KQkq'} - 0 1`; };
 export const MODES: Mode[] = [
-  { id: 'chess', name: 'Chess', rule: 'The real game. Checkmate the king!', icon: 'p6', color: '#2f9488', engine: 'chess', start: () => START },
-  { id: 'pawnrace', name: 'Pawn race', rule: 'Only pawns! The first pawn to reach the other side wins.', icon: 'p1', color: '#71a84d', engine: 'pawnrace', start: () => '8/pppppppp/8/8/8/8/PPPPPPPP/8 w - - 0 1' },
-  { id: 'knights', name: 'Knight party', rule: 'Kings, pawns and four knights each. Checkmate wins.', icon: 'p2', color: '#ef6351', engine: 'chess', start: () => 'nn2k1nn/pppppppp/8/8/8/8/PPPPPPPP/NN2K1NN w - - 0 1' },
-  { id: 'hill', name: 'King of the hill', rule: 'Checkmate, or walk your king to one of the four middle squares.', icon: 'map', color: '#f5a524', engine: 'hill', start: () => START },
-  { id: 'threecheck', name: 'Three checks', rule: 'Give check three times and you win. Checkmate works too.', icon: 'bell', color: '#7d4fb0', engine: 'threecheck', start: () => START },
-  { id: 'mixed', name: 'Mixed-up chess', rule: 'The back row is shuffled. No castling in this one.', icon: 'again', color: '#3a86c8', engine: 'chess', start: shuffled },
+  { id: 'chess', name: 'Chess', rule: 'The real game. Checkmate the king!', icon: 'p6', color: '#2f9488', engine: 'chess', tip: 'Bring out your pieces, castle, then look for tricks.', win: { fen: '7k/6Q1/5K2/8/8/8/8/8 b - - 0 1', arrows: ['g7h8'] }, start: () => START },
+  { id: 'pawnrace', name: 'Pawn race', rule: 'Only pawns! The first pawn to reach the other side wins.', icon: 'p1', color: '#71a84d', engine: 'pawnrace', tip: 'Look for a pawn that nobody can stop any more.', win: { fen: '8/3P4/8/6p1/8/8/8/8 w - - 0 1', arrows: ['d7d8:good'], marks: { d8: 'good' } }, start: () => '8/pppppppp/8/8/8/8/PPPPPPPP/8 w - - 0 1' },
+  { id: 'kings', name: 'Kings and pawns', rule: 'Every king has eight pawns. Make a queen, then checkmate!', icon: 'p6', color: '#d6478a', engine: 'chess', tip: 'Walk with your king too. He is your strongest piece here.', win: { fen: '4k3/2P5/3K4/8/8/8/8/8 w - - 0 1', arrows: ['c7c8:good'], marks: { c8: 'good' } }, start: () => '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1' },
+  { id: 'knights', name: 'Knight party', rule: 'Kings, pawns and four knights each. Checkmate wins.', icon: 'p2', color: '#ef6351', engine: 'chess', tip: 'Watch where each knight can land. Forks are everywhere!', win: { fen: 'r3k3/2N5/8/8/8/8/8/6K1 b - - 0 1', arrows: ['c7a8:good', 'c7e8:good'] }, start: () => 'nn2k1nn/pppppppp/8/8/8/8/PPPPPPPP/NN2K1NN w - - 0 1' },
+  { id: 'hill', name: 'King of the hill', rule: 'Checkmate, or walk your king to one of the four middle squares.', icon: 'map', color: '#f5a524', engine: 'hill', tip: 'Your king wants to climb. But not while the queens are around!', win: { fen: '8/8/8/8/8/3K4/8/8 w - - 0 1', arrows: ['d3d4:good'], marks: { d4: 'good', e4: 'good', d5: 'good', e5: 'good' } }, start: () => START },
+  { id: 'threecheck', name: 'Three checks', rule: 'Give check three times and you win. Checkmate works too.', icon: 'bell', color: '#7d4fb0', engine: 'threecheck', tip: 'Every check counts, even a small one. Keep your own king well hidden.', win: { fen: '4k3/8/8/8/8/8/8/4R1K1 b - - 0 1', arrows: ['e1e8:good'] }, start: () => START },
+  { id: 'mixed', name: 'Mixed-up chess', rule: 'The back row is shuffled. No castling in this one.', icon: 'again', color: '#3a86c8', engine: 'chess', tip: 'Look at your back row first. Who can come out quickly?', win: { fen: 'bnrqkrnb/pppppppp/8/8/8/8/PPPPPPPP/BNRQKRNB w - - 0 1' }, start: shuffled },
+  { id: 'noknight', name: 'Head start: knight', rule: 'Your friend plays without one knight.', icon: 'gift', color: '#71a84d', engine: 'chess', fun: true, tip: 'You are a piece ahead. Trade pieces, then bring a pawn home.', win: { fen: 'r1bqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', marks: { b8: 'look' } }, start: without('n') },
+  { id: 'norooks', name: 'Head start: rooks', rule: 'Your friend plays without both rooks.', icon: 'gift', color: '#2f9488', engine: 'chess', fun: true, tip: 'Open a road for your rooks. Your friend has none!', win: { fen: '1nbqkbn1/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1', marks: { a8: 'look', h8: 'look' } }, start: without('r') },
+  { id: 'noqueen', name: 'Head start: queen', rule: 'Your friend plays without a queen. Dare to try a strong one!', icon: 'gift', color: '#ef6351', engine: 'chess', fun: true, tip: 'Keep your queen safe. She is the strongest piece on the board.', win: { fen: 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', marks: { d8: 'look' } }, start: without('q') },
 ];
 export const modeById = (id: string) => MODES.find((m) => m.id === id) ?? MODES[0];

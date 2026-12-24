@@ -8,8 +8,10 @@ import { sayNext } from '../core/sound';
 export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string }
 export interface SavedGame {
   id: string; date: number; bot: string; variant: string; start: string; moves: string[]; me: 0 | 1;
-  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number;
+  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number; opening?: string;
 }
+/** A moment from the child's own game, to try again as a puzzle. `ok` are the good moves, the best one first. */
+export interface Own { id: string; fen: string; ok: string[]; ask: string; tell: string; bot: string; date: number; done?: number }
 export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
 /** `v` is the shape the lessons had, see SHAPE. It is missing in the oldest saves. */
 export interface Place { id: string; i: number; slips: number; v?: number }
@@ -33,6 +35,7 @@ export interface Profile {
   egg: string; // last day an egg was hatched
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
+  opens: Record<string, number>; mine: Own[]; // openings met and how often they were played, own missed chances
   place: Place | null; // where a lesson was left
   warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
@@ -52,7 +55,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: [0, 0, 0, 0, 0, 0, 0, 0],
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0, place: null, warm: {}, warmDay: '',
+    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '',
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
@@ -78,7 +81,7 @@ function repair(raw: any): Save {
     q.place = q.place && movePlace(q.place); q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
     for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
-    q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
+    q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); q.mine = q.mine.filter((x: any) => x && opens(x.fen) && Array.isArray(x.ok) && x.ok.length); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
     q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));
     return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
