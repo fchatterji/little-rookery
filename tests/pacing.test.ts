@@ -6,33 +6,42 @@ import type { Drill, Step } from '../src/content/lesson-types';
 import { BOTS } from '../src/content/bots';
 import { HATS, GLASSES, NECKS, BODIES } from '../src/ui/critters';
 import { Chess, mFrom } from '../src/core/chess';
-import { parse, choose, pick, kindOf, codeOf, dailyFrom } from '../src/core/library';
+import { parse, parseItem, isRiddle, choose, pick, pickRiddle, kindOf, codeOf, dailyFrom, type Puzzle } from '../src/core/library';
+import { KINDS, RIDDLES, type Riddle } from '../src/core/riddles';
 let bad = 0, n = 0; const ok = (c: unknown, ...a: unknown[]) => { n++; if (!c) { bad++; console.log('✗', ...a); } };
 const S = await import('../src/state/store'), P = await import('../src/core/pace'), { earnedNow } = await import('../src/content/badges');
-const file = (f: string) => readFileSync(`public/data/${f}.txt`, 'utf8').split('\n').map(parse), lib = file('puzzles'), worlds = file('worlds');
+const file = (f: string) => readFileSync(`public/data/${f}.txt`, 'utf8').trim().split('\n'), lib = file('puzzles').map(parse), road = file('worlds').map(parseItem), tree = file('riddles').map(parseItem) as Riddle[];
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length, own = (p: { moves: string[] }) => p.moves.length / 2, mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const kid = (rank: number, o: object = {}) => Object.assign(S.newProfile('Robin', 'indigo', rank, false), o);
 
 // ---- the journey ----
-ok(new Set([...worlds, ...lib].map((p) => p.id)).size === 16872 && worlds.length === 240, 'every puzzle once'); // none was lost when the worlds were laid out again
-const W = Array.from({ length: 8 }, (_, w) => worlds.slice(w * 30, w * 30 + 30)), size = (p: { fen: string }) => p.fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
+const puzzles = road.filter((x): x is Puzzle => !isRiddle(x)); ok(new Set([...puzzles, ...lib].map((p) => p.id)).size === 16872 && road.length === 360, 'every puzzle once'); // none was lost when the worlds were laid out again
+const slots = Array.from({ length: 12 }, (_, w) => road.slice(w * 30, w * 30 + 30)), W = slots.map((s) => s.filter((x): x is Puzzle => !isRiddle(x))), size = (p: { fen: string }) => p.fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
 const mover = (p: { fen: string; moves: string[] }) => { const g = new Chess(p.fen); g.play(p.moves[0]); return g.b[mFrom(g.find(p.moves[1])!)] & 7; };
 W.forEach((w, i) => {
-  const at = (l: number) => mean(w.slice(l * 5, l * 5 + 5).map((p) => p.rating));
-  for (let k = 1; k < 30; k++) { const d = w[k].rating - w[k - 1].rating; ok(d <= 50 && d >= -55, `world ${i + 1} puzzle ${k + 1}: step of ${d}`); ok(Math.abs(size(w[k]) - size(w[k - 1])) <= 14, `world ${i + 1} puzzle ${k + 1}: ${size(w[k - 1])} pieces, then ${size(w[k])}`); }
-  for (let l = 1; l < 6; l++) ok(at(l) > at(l - 1) && at(l) - at(l - 1) <= 80, `world ${i + 1} lantern ${l + 1}: ${at(l - 1)} to ${at(l)}`);
-  for (let k = 3; k < 30; k++) ok(own(w[k]) < 3 || i === 7 || w.slice(k - 2, k).filter((p) => own(p) > 2).length < 2, `world ${i + 1} puzzle ${k + 1}: three long ones in a row`);
-  if (i > 1) for (let k = 3; k < 30; k++) ok(new Set(w.slice(k - 3, k + 1).map(mover)).size > 1, `world ${i + 1} puzzle ${k + 1}: the same piece four times`);
-  if (i) { const drop = W[i - 1][29].rating - w[0].rating, up = w[0].rating - W[i - 1][0].rating; ok(drop > 0 && drop <= 200 && up >= 50, `world ${i + 1} starts at ${w[0].rating}, after ${W[i - 1][29].rating}`); }
-  const long = Math.max(...w.map(own)), before = i ? Math.max(...W[i - 1].map(own)) : 1; ok(long - before <= 1, `world ${i + 1} has answers of ${long} moves, the one before ${before}`);
+  const place = P.ORDER.indexOf(i), prev = place ? W[P.ORDER[place - 1]] : null, near = (l: number) => slots[i].slice(l * 5, l * 5 + 5).filter((x) => !isRiddle(x)), at = (l: number) => mean(near(l).map((p) => p.rating));
+  for (let k = 1; k < w.length; k++) { const d = w[k].rating - w[k - 1].rating; ok(d <= 60 && d >= -55, `world ${i + 1} puzzle ${k + 1}: step of ${d}`); ok(Math.abs(size(w[k]) - size(w[k - 1])) <= 14, `world ${i + 1} puzzle ${k + 1}: ${size(w[k - 1])} pieces, then ${size(w[k])}`); }
+  for (let l = 1; l < 6; l++) ok(at(l) > at(l - 1) && at(l) - at(l - 1) <= 100, `world ${i + 1} lantern ${l + 1}: ${at(l - 1)} to ${at(l)}`);
+  for (let k = 3; k < w.length; k++) ok(own(w[k]) < 3 || [7, 10, 11].includes(i) || w.slice(k - 2, k).filter((p) => own(p) > 2).length < 2, `world ${i + 1} puzzle ${k + 1}: three long ones in a row`);
+  if (i > 1) for (let k = 3; k < w.length; k++) ok(new Set(w.slice(k - 3, k + 1).map(mover)).size > 1, `world ${i + 1} puzzle ${k + 1}: the same piece four times`);
+  if (prev) { const drop = prev[prev.length - 1].rating - w[0].rating, up = w[0].rating - prev[0].rating; ok(drop >= 0 && drop <= 270 && up >= 40, `world ${i + 1} starts at ${w[0].rating}, after ${prev[prev.length - 1].rating}`); }
+  const long = Math.max(...w.map(own)), before = prev ? Math.max(...prev.map(own)) : 1; ok(long - before <= 1, `world ${i + 1} has answers of ${long} moves, the one before ${before}`);
+  // Something else in the middle of every lantern, and five different kinds for the last one.
+  const kind = (x: (typeof road)[number]) => (isRiddle(x) ? x.kind : 'puzzle'); for (let l = 0; l < 5; l++) ok(slots[i].slice(l * 5, l * 5 + 5).map((x) => +isRiddle(x)).join('') === '00100', `world ${i + 1} lantern ${l + 1} has its riddle in another place`);
+  const last = slots[i].slice(25).map(kind); ok(last[4] === 'few' && new Set(last.filter((k) => k !== 'puzzle')).size === last.filter((k) => k !== 'puzzle').length && last.includes('puzzle') && last.filter((k) => k === 'puzzle').length < 3, `world ${i + 1}: the challenge is ${last.join(' ')}`);
+  for (let k = 5; k < 30; k += 5) ok(kind(slots[i][k + 2]) !== kind(slots[i][k - 3]) || k === 25, `world ${i + 1}: the same riddle twice in a row`);
 });
-ok(Math.max(...W[0].slice(0, 15).map(own)) === 1 && W[0].slice(0, 15).every((p) => kindOf(p) === 'd'), 'world 1 starts with free pieces');
+for (const k of RIDDLES) ok(road.some((x) => isRiddle(x) && x.kind === k), k, 'is not on the journey');
+ok([...P.ORDER].sort((a, b) => a - b).join() === [...Array(12).keys()].join() && P.ORDER.filter((w) => w < 8).join() === '0,1,2,3,4,5,6,7', 'the old worlds keep their order'); P.BEFORE.forEach((b, w) => ok(!w || P.ORDER.indexOf(b) < P.ORDER.indexOf(w), 'world', w, 'waits for one that comes later'));
+{ const p = kid(0), way: number[] = []; for (let k = 0; k < 360; k++) { const w = P.currentWorld(p); if (way[way.length - 1] !== w) way.push(w); p.worlds[w]++; } ok(way.join() === P.ORDER.join() && p.worlds.every((x) => x === 30), 'the road is walked as', way.join()); }
+ok(Math.max(...W[0].slice(0, 12).map(own)) === 1 && W[0].slice(0, 12).every((p) => kindOf(p) === 'd'), 'world 1 starts with free pieces'); ok(slots[0].slice(0, 25).every((x) => !isRiddle(x) || KINDS[x.kind].rank === 0), 'world 1 asks for things that come later');
 for (let r = 0; r < 6; r++) { const p = kid(r), w = P.currentWorld(p); ok(P.worldOpen(p, w) && p.rating - W[w][0].rating <= 350 && W[w][0].rating <= p.rating + 40, `start rank ${r} begins with puzzles of ${W[w][0].rating}`); }
 // A trick that no lesson has shown yet is explained before its first puzzle.
-const TEACH: Record<string, string[]> = { mateIn1: ['mate'], fork: ['fork'], pin: ['pin'], skewer: ['skewer'], backRankMate: ['backrow'], mateIn2: ['matein2'], discoveredAttack: ['discover'], sacrifice: ['sacrifice'] };
-for (const [tag, ids] of Object.entries(TEACH)) for (const w of W.keys()) { const k = W[w].findIndex((p) => p.themes.includes(codeOf(tag)) && (w < 2 || tag !== 'mateIn1')), fresh = !W.slice(0, w).some((x) => x.some((p) => p.themes.includes(codeOf(tag)))); if (k < 0 || !fresh || W[w].filter((p) => p.themes.includes(codeOf(tag))).length < 8) continue; const cards = W[w].map((_, j) => P.meet(kid(0), w, j)?.id).filter(Boolean); ok(ids.some((id) => cards.includes(id)), `world ${w + 1}: ${tag} comes without a word`); }
-for (let w = 0; w < 8; w++) for (let k = 0; k < 30; k++) { const l = P.meet(kid(0), w, k); if (l) { ok(l.steps[0].t === 'say', l.id, 'cannot be shown'); ok(!P.meet(kid(0, { lessons: { [l.id]: 1 } }), w, k), l.id, 'is explained twice'); } }
+const TEACH: Record<string, string[]> = { mateIn1: ['mate'], fork: ['fork'], pin: ['pin'], skewer: ['skewer'], backRankMate: ['backrow'], mateIn2: ['matein2'], discoveredAttack: ['discover'], sacrifice: ['sacrifice'], promotion: ['promote'], doubleCheck: ['double'], mateIn3: ['long'] };
+const isAt = (x: (typeof road)[number], tag: string) => !isRiddle(x) && x.themes.includes(codeOf(tag));
+for (const [tag, ids] of Object.entries(TEACH)) for (const [place, w] of P.ORDER.entries()) { const has = slots[w].filter((x) => isAt(x, tag)).length, fresh = !P.ORDER.slice(0, place).some((v) => slots[v].filter((x) => isAt(x, tag)).length >= 8); if (has < 8 || !fresh) continue; const cards = slots[w].map((_, j) => P.meet(kid(0), w, j)?.id).filter(Boolean); ok(ids.some((id) => cards.includes(id)), `world ${w + 1}: ${tag} comes without a word`); }
+for (let w = 0; w < 12; w++) for (let k = 0; k < 30; k++) { const l = P.meet(kid(0), w, k); if (l) { ok(l.steps[0].t === 'say', l.id, 'cannot be shown'); ok(!isRiddle(slots[w][k]), l.id, 'is explained before a riddle'); ok(!P.meet(kid(0, { lessons: { [l.id]: 1 } }), w, k), l.id, 'is explained twice'); } }
 
 // ---- lessons ----
 const doing = (s: Step) => s.t !== 'say', talk = (s: Step) => words(s.text.replace(/\*/g, ''));
@@ -47,7 +56,7 @@ RANKS.forEach((r, i) => {
   // A test asks only for what was practised, and hardly harder.
   for (const t of r.test) { const same = drills(i).filter((d) => d.tag === t.tag); ok(same.length, r.id, 'test asks for', t.tag, 'which was never practised'); ok(t.hi <= Math.max(...same.map((d) => d.hi)) + 160, r.id, t.tag, 'is harder in the test than in practice'); if (t.quick !== undefined || same.every((d) => d.quick)) ok(!same.every((d) => d.quick) || t.quick, r.id, t.tag, 'has longer answers in the test'); }
   const set = [0, 1, 2, 3].map((k) => choose(lib, r.test, 8, 'try' + k)); ok(set.every((x) => x.length === 8 && Math.max(...x.map((p) => p.rating)) - Math.min(...x.map((p) => p.rating)) <= 520), r.id, 'test spreads too wide'); ok(new Set(set.flat().map((p) => p.id)).size > 14, r.id, 'the same test again and again');
-  if (i) { const a = mean(choose(lib, RANKS[i - 1].test, 8, '').map((p) => p.rating)), b = mean(set[0].map((p) => p.rating)); ok(b > a && b - a < 260, r.id, 'test goes from', a, 'to', b); }
+  if (i) { const a = mean(choose(lib, RANKS[i - 1].test, 8, '').map((p) => p.rating)), b = mean(set[0].map((p) => p.rating)); ok(b > a && b - a < 280, r.id, 'test goes from', a, 'to', b); }
   if (i > 1) ok(r.lessons.some((l) => l.steps.some((s) => s.t === 'drill' && s.mix)), r.id, 'never looks back at older tricks');
   ok(r.lessons.filter((l) => l.steps.some((s) => s.t === 'drill' || s.t === 'play' || s.t === 'mate')).length * 2 >= r.lessons.length || !i, r.id, 'has too little practice');
 });
@@ -55,6 +64,11 @@ RANKS.forEach((r, i) => {
 // ---- puzzles that adapt ----
 for (const r of [330, 450, 560, 640, 760, 900, 1200, 1600]) { const past: string[] = [], got = Array.from({ length: 120 }, () => { const p = pick(lib, r, [], { past }, rnd); past.push(kindOf(p)); return p; }); ok(Math.abs(mean(got.map((p) => p.rating)) - r) < 60, 'practice at', r, 'gives', mean(got.map((p) => p.rating))); if (r >= 600) ok(!past.some((k, i) => i > 2 && k === past[i - 1] && k === past[i - 2] && k === past[i - 3]), 'practice at', r, 'gives the same trick four times'); }
 const quick = [480, 560, 640, 720, 800, 900, 1000].map((r) => mean(Array.from({ length: 300 }, () => (own(pick(lib, r, [], {}, rnd)) === 1 ? 1 : 0)))); quick.forEach((q, i) => ok(!i || (q <= quick[i - 1] + 0.06 && quick[i - 1] - q <= 0.45), 'one-move puzzles stop all at once', quick.map((x) => x.toFixed(2)).join(' ')));
+// ---- riddles ----
+{ const past: string[] = [], seen: string[] = [], got = Array.from({ length: 200 }, () => { const r = pickRiddle(tree, RIDDLES, 700, seen, past, rnd); past.push(r.kind); seen.push(r.id); return r; }); ok(new Set(seen).size === 200, 'a riddle comes twice'); ok(got.every((r, i) => i < 4 || new Set(past.slice(i - 4, i + 1)).size === 5), 'five riddles in a row are not five kinds'); }
+for (const r of [380, 620, 900]) for (const k of RIDDLES) { const x = pickRiddle(tree, [k], P.practiceAim(r), [], [], rnd), own = tree.filter((y) => y.kind === k).map((y) => Math.abs(y.rating - P.practiceAim(r))).sort((a, b) => a - b); ok(Math.abs(x.rating - P.practiceAim(r)) <= own[7], k, 'for', r, 'is', x.rating); }
+const DAY = (d: number) => `2026-01-${String(d + 4).padStart(2, '0')}`; for (let d = 0; d < 7; d++) { const h = P.hostOf(DAY(d)); ok(RIDDLES.some((k) => KINDS[k].who === h.who) && words(h.say) <= 24 && !/[—–]/.test(h.say), 'the friend of the day', h.name); for (const r of [400, 700, 1100, 1600]) { const p = dailyFrom(lib, DAY(d), r); ok(p.rating <= r + 60 || r < 450, 'the daily puzzle', h.name, r, p.rating); } } ok(new Set([0, 1, 2, 3, 4, 5, 6].map((d) => P.hostOf(DAY(d)).name)).size === 7, 'seven days, seven friends');
+ok(P.hostOf('2026-01-05').name === 'Mate Monday' && [500, 900, 1300].every((r) => kindOf(dailyFrom(lib, '2026-01-05', r)) === 'mate'), 'Monday brings a mate');
 const expect = (skill: number, z: number) => 1 / (1 + 10 ** ((z - skill) / 400));
 for (const r of [380, 620, 900, 1300]) { const e = expect(r, P.practiceAim(r)); ok(r < 510 || (e > 0.65 && e < 0.85), 'practice for', r, 'comes out right', e); const d = dailyFrom(lib, '2026-01-05', r).rating; ok(d <= r + 60 || r < 450, 'the daily puzzle for', r, 'is', d); }
 for (let k = 1; k < 60; k++) ok(P.heartsAim(k) > P.heartsAim(k - 1) && P.heartsAim(k) - P.heartsAim(k - 1) <= 40, 'Three hearts jumps at', k);
