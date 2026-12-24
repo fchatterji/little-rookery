@@ -5,6 +5,7 @@ import { BOTS, botById } from '../content/bots';
 import { Btn, Pip, Bar, Top, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
+import { Journey, LanternLit } from '../ui/journey';
 import { Solver } from '../ui/Solver';
 import { worldPuzzles, pickPuzzle, dailyPuzzle, byId, kindOf, type Puzzle } from '../core/library';
 import { worldOpen, currentWorld, nextUp, eggReady, meet, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE } from '../core/pace';
@@ -58,14 +59,13 @@ export function World({ w }: { w: number }) {
   const mq = useRef(matchMedia('(min-width: 760px)')); const [wide, setWide] = useState(mq.current.matches); useEffect(() => { const f = () => setWide(mq.current.matches); mq.current.addEventListener('change', f); return () => mq.current.removeEventListener('change', f); }, []);
   if (!W || !worldOpen(p, w)) return <main class="page"><Top title="Lantern Journey" back="#/worlds" /><p>This world is still asleep.</p></main>;
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
-  const path = P.map(([x, y], i) => { if (!i) return `M${x} ${y}`; const [a, b] = P[i - 1]; return `C${(a + x) / 2} ${b} ${(a + x) / 2} ${y} ${x} ${y}`; }).join('');
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><span class="count">{Math.min(6, cur)} / 6</span></Top>
       <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} />
-        <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+        <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const lit = i < cur, now = i === cur, k = now ? n % 5 : lit ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${lit ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!lit && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${lit ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>
-            <Spot w={w} i={i} lit={lit} size="100%" /><span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span>{now && <span class="here"><Bird outfit={p.outfit} round={false} size={52} /></span>}</button>); })}
+            <Spot w={w} i={i} lit={lit} size="100%" /><span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span></button>); })}
       </div>
       {intro && <div class="scene-talk"><Pip text={n >= 30 ? W.done : W.intro} who={<Critter kind={botById(W.guide).animal} size="100%" />}><Btn onClick={() => setIntro(false)}>{n >= 30 ? 'Hooray!' : "Let's go"}</Btn></Pip></div>}
     </main>
@@ -77,14 +77,14 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
   if (!W || !W.spots[i] || !worldOpen(p, w) || i > Math.floor(p.worlds[w] / 5)) return <main class="page"><Top title="Lantern Journey" back="#/worlds" /><p>This lantern is not ready yet.</p></main>;
   if (bad) return <Trouble again={again} />; if (!all) return <Loading />;
   const z = all[w * 30 + i * 5 + k], up = hard.current > 3 && !eggReady(p) ? { text: 'Some easier puzzles', to: '/practice' } : nextUp(p), trick = replay.current || met === k || ok ? null : meet(p, w, i * 5 + k), first = trick?.steps[0];
-  if (fin) return <main class={`page finish lantern ${W.dark ? 'dark' : ''}`}><Backdrop w={w} class="scene-bg" lit={1} /><Say text={`${W.spots[i].name} is glowing! ${i === 5 && !replay.current ? W.done : ''}`} />{!replay.current && <Confetti />}<div class="big-spot"><Spot w={w} i={i} lit size={230} /></div><h1>{W.spots[i].name} is glowing!</h1><p>{i === 5 && !replay.current ? W.done : 'One more lantern shines in the dark.'}</p><div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}<Btn big kind={up ? 'soft' : 'gold'} href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></div></main>;
+  if (fin) return <LanternLit w={w} i={i} first={!replay.current} bird={p.outfit}>{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}<Btn big kind={up ? 'soft' : 'gold'} href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></LanternLit>;
   if (trick && first?.t === 'say') return <main class="page game"><Top title={`New trick: ${trick.name}`} back={`#/world/${w}`} /><Show s={first} next={() => setMet(k)} /></main>;
   return <main class="page game"><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="lights big">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k + (ok ? 1 : 0) ? 'on' : ''} />)}</div>
     <Solver p={z} onDone={(r) => {
       const clean = r.mistakes + r.hints === 0; setOk(true); if (!clean) hard.current++;
       update((q) => { log(q, 'puzzles'); q.tried++; if (clean) q.solved++; for (const c of z.themes) if (c !== 'z') { const t = (q.themes[c] ??= [0, 0]); t[1]++; if (clean) t[0]++; } if (!clean) q.missed = [z.id, ...q.missed.filter((x) => x !== z.id)].slice(0, 60);
         if (!replay.current) { q.rating = newRating(q, z.rating, clean); q.worlds[w] = Math.max(q.worlds[w], i * 5 + k + 1); reward(q, clean ? 2 : 1, 1); if (k === 4) reward(q, 3, i === 5 ? 20 : 8, 'Lantern lit!'); } });
-    }} side={ok ? <Btn big onClick={() => { setOk(false); if (k < 4) setK(k + 1); else { sfx('lantern'); setFin(true); } }}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} /></main>;
+    }} side={ok ? <Btn big onClick={() => { setOk(false); if (k < 4) setK(k + 1); else setFin(true); }}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} /></main>;
 }
 
 export function Practice({ theme: asked }: { theme?: string }) {
