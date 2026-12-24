@@ -104,7 +104,7 @@ export function Backdrop({ w, class: cls, lit = 0 }: { w: number; class?: string
       {W.one?.()}
       {/* The scene is 400 wide; mirrored copies on both sides fill wide screens without a visible seam. */}
       {['', 'scale(-1 1)', 'translate(800 0) scale(-1 1)'].map((t) => <g key={t} transform={t}>
-      <path d="M0 420q90-60 190-20t210-30v530H0z" fill={W.hills[0]} /><path d="M0 560q110-50 220 0t180-20v360H0z" fill={W.hills[1]} /><path d="M0 730q130-50 240-6t160-14v190H0z" fill={W.hills[2]} />
+      <g stroke-width="1.500"><path d="M0 420q90-60 190-20t210-30v530H0z" fill={W.hills[0]} stroke={W.hills[0]} /><path d="M0 560q110-50 220 0t180-20v360H0z" fill={W.hills[1]} stroke={W.hills[1]} /><path d="M0 730q130-50 240-6t160-14v190H0z" fill={W.hills[2]} stroke={W.hills[2]} /></g>
       {W.bits()}</g>)}
       {!W.dark && lit < 1 && <rect x="-400" width="1200" height="900" fill="#2b3a66" opacity={0.34 * (1 - lit)} />}
     </svg>

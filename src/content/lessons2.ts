@@ -20,7 +20,7 @@ export const GLIDER: Rank = {
       { t: 'drill', text: 'Pins from real games.', tag: 'pin', lo: 600, hi: 950, n: 4 },
     ] },
     { id: 'skewer', name: 'Skewers', icon: 'skewer', about: 'A pin back to front', steps: [
-      { t: 'say', text: 'A *skewer* attacks the big piece first. When it moves away, you take what was behind.', fen: '8/8/8/4k3/8/8/8/q5KR w - - 0 1', arrows: [], marks: { a1: 'bad' } },
+      { t: 'say', text: 'A *skewer* attacks the big piece first. When it moves away, you take what was behind.', fen: '8/8/8/4k3/8/8/8/q5KR w - - 0 1', arrows: ['a1g1'], marks: { h1: 'look' } },
       { t: 'line', text: 'Skewer the king and queen!', fen: '3q4/8/8/3k4/8/8/8/R5K1 w - - 0 1', moves: ['a1d1', 'd5e4', 'd1d8'], hint: 'Put your rook on the same file as both of them.' },
       { t: 'line', text: 'A bishop can do it on a slant.', fen: '7r/8/8/4k3/8/8/6PP/2B3K1 w - - 0 1', moves: ['c1b2', 'e5e4', 'b2h8'], hint: 'Line up on the long diagonal from a1 to h8.' },
       { t: 'quiz', text: 'What is the difference between a pin and a skewer?', options: ['In a skewer the big piece is in front', 'Skewers only work with rooks', 'There is no difference'] },
@@ -57,7 +57,7 @@ export const GLIDER: Rank = {
       { t: 'say', text: 'When the two kings stand face to face, give check from the side. The king must step back.', fen: '8/8/3k4/8/3K4/8/8/7R w - - 0 1', demo: ['h1h6', 'd6d7'] },
       { t: 'mate', text: 'Kings are face to face at the edge. Finish it!', fen: '3k4/8/3K4/8/8/8/8/7R w - - 0 1' },
       { t: 'move', text: 'If the kings are not face to face yet, make a waiting move with the rook along row 7.', fen: '4k3/7R/3K4/8/8/8/8/8 w - - 0 1', ok: ['h7a7', 'h7b7', 'h7c7', 'h7g7'], free: true, no: 'Keep the rook on row 7, and do not let the king take it.', hint: 'Keep the fence on row 7 and let him walk.', praise: 'Patience wins.' },
-      { t: 'play', text: 'Checkmate with king and rook.', fen: '8/8/8/3k4/8/8/8/3KR3 w - - 0 1', goal: 'mate', max: 35, hint: 'Fence, king up, check when face to face.' },
+      { t: 'play', text: 'Checkmate with king and rook.', fen: '8/8/8/3k4/8/8/8/3KR3 w - - 0 1', goal: 'mate', max: 50, hint: 'Fence, king up, check when face to face.' },
     ] },
   ],
 };
@@ -84,7 +84,7 @@ export const SOARER: Rank = {
       { t: 'drill', text: 'Drag the defenders away.', tag: 'deflection', lo: 700, hi: 1000, n: 5 },
     ] },
     { id: 'lure', name: 'Lure it in', icon: 'gift', about: 'Come here, little king', steps: [
-      { t: 'say', text: 'Sometimes you want a piece to come to a bad square. Offer it something tasty!', fen: '6k1/8/8/8/8/8/8/6K1 w - - 0 1' },
+      { t: 'say', text: 'Sometimes you want a piece to come to a bad square. Offer it something tasty! Here the king takes a rook, and a knight fork wins the queen.', fen: '3q2k1/6p1/8/4N3/8/8/6P1/5K1R w - - 0 1', demo: ['h1h8', 'g8h8', 'e5f7'] },
       { t: 'line', text: 'You are black. Swap rooks to lure the king onto e1. Then your bishop attacks the king and the knight at once!', flip: true, fen: '8/6p1/5bk1/N6p/8/1P6/6PP/3rRK2 b - - 0 1', moves: ['d1e1', 'f1e1', 'f6c3', 'e1d1', 'c3a5'], hint: 'Take the rook first. Then find a check that also looks at a5.', praise: 'You lured the king onto the perfect square.' },
       { t: 'drill', text: 'Set the bait.', tag: 'attraction', lo: 800, hi: 1100, n: 5 },
     ] },
@@ -127,7 +127,7 @@ export const SKY: Rank = {
       { t: 'say', text: 'An *isolated* pawn has no friends on the files beside it. *Doubled* pawns stand on the same file. Both are easier to attack.', fen: '6k1/2p2ppp/2p5/8/3P4/8/5PPP/6K1 w - - 0 1', marks: { d4: 'bad', c6: 'bad', c7: 'bad' } },
       { t: 'tap', text: 'Tap the black isolated pawn.', fen: '6k1/1p3ppp/p7/3p4/8/2P5/PP3PPP/6K1 w - - 0 1', ask: { squares: ['d5'] }, hint: 'Which one has no black pawns on the files next to it?' },
       { t: 'quiz', text: 'Where should you attack a pawn chain?', options: ['At its base, the last pawn', 'At the tip', 'Anywhere'], fen: '6k1/5ppp/4p3/3pP3/3P4/2P5/1P3PPP/6K1 b - - 0 1', marks: { b2: 'look' }, why: 'The base is the only one no pawn guards.' },
-      { t: 'move', text: 'Keep your pawns healthy. Take back with the pawn so they stay together towards the middle.', fen: '6k1/pp3ppp/8/8/8/P1n5/1PP2PPP/6K1 w - - 0 1', ok: ['b2c3'], hint: 'Only one pawn can take the knight.' },
+      { t: 'move', text: 'Two of your pawns can take the knight. Pick the one that keeps your pawns together.', fen: '6k1/pp3ppp/8/8/3n4/2P1P3/PP4PP/6K1 w - - 0 1', ok: ['e3d4'], free: true, no: 'That splits your pawns into three small groups. Try the other pawn!', hint: 'Think of each take. Which one leaves fewer groups of pawns?', praise: 'Four pawns in one strong group: a2, b2, c3 and d4!' },
     ] },
     { id: 'outpost', name: 'Outposts', icon: 'p2', about: 'A home for your knight', steps: [
       { t: 'say', text: 'An *outpost* is a square deep in enemy land that no enemy pawn can attack. Knights love to live there.', fen: 'r4rk1/pp3ppp/3p4/3N4/4P3/8/PP3PPP/R4RK1 w - - 0 1', marks: { d5: 'good' }, arrows: ['e4d5'] },

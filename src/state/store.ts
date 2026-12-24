@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Chess } from '../core/chess';
 
 export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string }
 export interface SavedGame {
@@ -50,15 +51,21 @@ export function newProfile(name: string, body: string, startRank: number, voice:
 }
 
 function isProfile(p: any): p is Profile { return p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.stars === 'number' && p.outfit && p.set; }
+const opens = (fen: unknown) => { try { return typeof fen === 'string' && !!new Chess(fen); } catch { return false; } };
+const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Array.isArray(g.moves) && g.moves.every((m: unknown) => typeof m === 'string') && (g.me === 0 || g.me === 1);
 /** Fill in anything missing, so old saves and hand-edited backups still open. */
 function repair(raw: any): Save {
-  const s: Save = { ...blank, ...(raw ?? {}) };
+  const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); if (!s.extra || typeof s.extra !== 'object') s.extra = {};
   s.profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter(isProfile).map((p) => {
     const d = newProfile(p.name, p.outfit.body, 0, false);
     // A field of the wrong kind gets its starting value; the rest of the profile is kept.
     const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
     for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
-    q.games = q.games.filter((g: any) => g && typeof g.start === 'string' && Array.isArray(g.moves)); if (q.current && !(typeof q.current.start === 'string' && Array.isArray(q.current.moves))) q.current = null;
+    q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
+    for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
+    for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
+    q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
+    q.startRank = Math.max(0, Math.min(5, Math.floor(q.startRank) || 0));
     return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;
@@ -82,10 +89,12 @@ function flush() {
   if (was !== storageOk) subs.forEach((f) => f());
 }
 function changed() { subs.forEach((f) => f()); if (!timer) timer = window.setTimeout(flush, 250); }
-window.addEventListener('pagehide', flush);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-// Another tab saved: take its version so two tabs don't overwrite each other.
-window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { try { save = repair(JSON.parse(e.newValue)); subs.forEach((f) => f()); } catch { /* ignore */ } } });
+// Only write when something changed here, so a sleeping tab cannot put back an old save.
+const flushIfNew = () => { if (timer) flush(); };
+window.addEventListener('pagehide', flushIfNew);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushIfNew(); });
+// Another tab saved: take its version so two tabs don't overwrite each other. Each tab keeps its own player.
+window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { try { const mine = save.active; save = repair(JSON.parse(e.newValue)); if (mine && save.profiles.some((p) => p.id === mine)) save.active = mine; subs.forEach((f) => f()); } catch { /* ignore */ } } });
 
 export const getSave = () => save;
 export function updateSave(f: (s: Save) => void) { f(save); changed(); }

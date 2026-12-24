@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { GYM, WORDS } from '../content/training';
 import { lessonById } from '../content/lessons';
 import { Board } from '../ui/Board';
-import { Btn, Pip, Top, Confetti, Sheet } from '../ui/common';
+import { Btn, Pip, Top, Confetti, Say, Sheet } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird } from '../ui/critters';
 import { Piece } from '../ui/pieces';
@@ -12,12 +12,12 @@ import { moveSound } from '../ui/Solver';
 import { Chess, START, KN, sqName, sqOf, isLight, positionProblem, fromPgn, gameEnd, type Color } from '../core/chess';
 import { think } from '../core/brain';
 import type { Line } from '../core/engine';
-import { sfx, say } from '../core/sound';
+import { sfx, say, autoSay } from '../core/sound';
 import { useMe, update, reward, log } from '../state/store';
 
 export function Train() {
   const p = useMe(), g = Object.keys(p.gym).length;
-  return <main class="page"><Top title="Training" />
+  return <main class="page"><Top title="Training" read />
     <h2 class="sub">Quick games</h2>
     <div class="cards">
       <Card to="#/vision/find" icon="eye" c="#2f9488" t="Find the square" d={best(p.vision.find, 'squares')} />
@@ -26,11 +26,12 @@ export function Train() {
       <Card to="#/vision/danger" icon="shield" c="#d6478a" t="Who needs help?" d={best(p.vision.danger, 'found')} />
     </div>
     <h2 class="sub">Endgame gym <small>{g} of {GYM.length} done</small></h2>
-    <div class="cards">{GYM.map((e) => <Card key={e.id} to={`#/gym/${e.id}`} icon="gym" c={['#71a84d', '#f5a524', '#ef6351'][e.level - 1]} t={e.name} d={p.gym[e.id] ? `Best: ${p.gym[e.id]} moves` : ['Easy', 'Medium', 'Hard'][e.level - 1]} done={!!p.gym[e.id]} />)}</div>
+    <div class="cards">{GYM.map((e) => <Card key={e.id} to={`#/gym/${e.id}`} icon={GYM_ICON[e.id] ?? 'gym'} c={['#71a84d', '#f5a524', '#ef6351'][e.level - 1]} t={e.name} d={p.gym[e.id] ? `Best: ${p.gym[e.id]} moves` : ['Easy', 'Medium', 'Hard'][e.level - 1]} done={!!p.gym[e.id]} />)}</div>
     <h2 class="sub">Explore</h2>
     <div class="cards"><Card to="#/words" icon="pencil" c="#3a86c8" t="Chess word book" d={`${p.words.length} of ${WORDS.length} words read`} /><Card to="#/board" icon="board" c="#2f9488" t="Free board" d="Set up any position and explore" /></div>
   </main>;
 }
+const GYM_ICON: Record<string, string> = { qq: 'p5', rr: 'p4', qr: 'ladder', q: 'crown', race: 'flag', r: 'p4', kp: 'p6', opp: 'shield', pp: 'p1', qp: 'p5', bb: 'p3', rp: 'p4' };
 const best = (n: number | undefined, u: string) => (n ? `Best: ${n} ${u}` : 'One minute. Ready?');
 export function Gym({ id }: { id: string }) {
   const e = GYM.find((x) => x.id === id), [n, setN] = useState(0), [won, setWon] = useState(0); const p = useMe(); if (!e) return <main class="page"><Top title="Gym" back="#/train" /></main>;
@@ -62,7 +63,7 @@ export function Vision({ kind }: { kind: string }) {
   const start = () => { extra.current = 0; saved.current = false; setN(0); setMiss(0); setLeft(60); t0.current = Date.now(); setOn(true); setFlash({}); if (kind === 'danger') setPos(dangerPos()); else if (kind === 'hops') newHop(); else newSq(); };
   const good = (s: string) => { setN((x) => x + 1); sfx('star'); setFlash({ [s]: 'good' }); setTimeout(() => setFlash({}), 260); }, bad = (s: string) => { setMiss((x) => x + 1); extra.current -= 2; sfx('oops'); setFlash({ [s]: 'bad' }); setTimeout(() => setFlash({}), 350); };
   if (!on) return <main class="page"><Top title={G.name} back="#/train" /><Pip text={G.text} />{kind === 'find' && <div class="sides two"><button type="button" class={!flip ? 'on' : ''} aria-pressed={!flip} onClick={() => setFlip(false)}><Piece p={6} set={p.pieces} />White side</button><button type="button" class={flip ? 'on' : ''} aria-pressed={flip} onClick={() => setFlip(true)}><Piece p={14} set={p.pieces} />Black side</button></div>}<p class="found">{p.vision[kind] ? `Your best: ${p.vision[kind]}` : ''}</p><Btn big kind="gold" icon="clock" onClick={start}>Start</Btn></main>;
-  if (over) return <main class="page finish">{n > prev.current && <Confetti />}<Bird outfit={p.outfit} round={false} size={150} mood="cheer" /><h1>{n} {n === 1 ? 'point' : 'points'}!</h1><p>{n > prev.current ? 'That is a new record!' : `Your best is ${p.vision[kind]}.`}{miss ? ` ${miss} slip${miss > 1 ? 's' : ''}.` : ' No slips at all!'}</p><div class="row center"><Btn big kind="gold" onClick={start}>Again</Btn><Btn big kind="soft" href="#/train">Done</Btn></div></main>;
+  if (over) return <main class="page finish"><Say text={`${n} ${n === 1 ? 'point' : 'points'}! ${n > prev.current ? 'A new record!' : ''}`} />{n > prev.current && <Confetti />}<Bird outfit={p.outfit} round={false} size={150} mood="cheer" /><h1>{n} {n === 1 ? 'point' : 'points'}!</h1><p>{n > prev.current ? 'That is a new record!' : `Your best is ${p.vision[kind]}.`}{miss ? ` ${miss} slip${miss > 1 ? 's' : ''}.` : ' No slips at all!'}</p><div class="row center"><Btn big kind="gold" onClick={start}>Again</Btn><Btn big kind="soft" href="#/train">Done</Btn></div></main>;
   const empty = '8/8/8/8/8/8/8/8 w - - 0 1';
   return <main class="page game"><Top title={G.name} onBack={() => setOn(false)}><span class={`count ${left < 10 ? 'hurry' : ''}`} role="timer"><Icon n="clock" size={18} /> {Math.ceil(left)}</span><span class="count">{n}</span></Top>
     {kind === 'colour' ? <div class="quizbig"><div class={`bigsq ${Object.values(flash)[0] ?? ''}`} aria-live="assertive">{sqName(sq)}</div><div class="row center">{[true, false].map((l) => <button type="button" key={String(l)} class={`lightdark ${l ? 'l' : 'd'}`} onClick={() => { (isLight(sq) === l ? good : bad)(sqName(sq)); newSq(); }}>{l ? 'Light' : 'Dark'}</button>)}</div></div>
@@ -75,7 +76,7 @@ export function Vision({ kind }: { kind: string }) {
 
 export function Words() {
   const p = useMe(); const [q, setQ] = useState(''), [at, setAt] = useState<number | null>(null); const L = WORDS.filter((w) => (w.w + w.t).toLowerCase().includes(q.trim().toLowerCase())); const w = at !== null ? WORDS[at] : null; const les = w?.lesson ? lessonById(w.lesson) : null;
-  const open = (i: number) => { setAt(i); sfx('tap'); const x = WORDS[i]; if (!p.words.includes(x.w)) update((s) => { s.words.push(x.w); }); };
+  const open = (i: number) => { setAt(i); sfx('tap'); const x = WORDS[i]; autoSay(`${x.w}. ${x.t}`); if (!p.words.includes(x.w)) update((s) => { s.words.push(x.w); }); };
   return <main class="page"><Top title="Chess word book" back="#/train" /><label class="searchbox"><Icon n="search" /><input type="search" placeholder="Look for a word" aria-label="Look for a word" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} /></label>
     <div class="words">{L.map((x) => { const i = WORDS.indexOf(x); return <button type="button" key={x.w} onClick={() => open(i)} class={p.words.includes(x.w) ? 'seen' : ''}>{x.w}{p.words.includes(x.w) && <Icon n="check" size={16} />}</button>; })}{!L.length && <p>No words like that. Try fewer letters.</p>}</div>
     {w && <Sheet label={w.w} wide={!!w.fen} onClose={() => setAt(null)}><h2>{w.w}</h2><div class={w.fen ? 'word-body' : ''}>{w.fen && <Board fen={w.fen} arrows={w.arrows} marks={w.marks} quiet />}<div><p>{w.t}</p><div class="row center"><Btn kind="soft" icon="sound" onClick={() => say(`${w.w}. ${w.t}`)}>Listen</Btn>{les && rankOpen(p, les.rank) && <Btn href={`#/lesson/${w.lesson}`}>Go to the lesson</Btn>}</div></div></div><div class="row center"><Btn kind="plain" icon="back" label="Word before" disabled={!at} onClick={() => open(at! - 1)} /><Btn kind="plain" icon="next" label="Next word" disabled={at === WORDS.length - 1} onClick={() => open(at! + 1)} /></div></Sheet>}</main>;

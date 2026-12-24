@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Btn, Bar, Sheet, Confetti, Pip } from '../ui/common';
+import { Btn, Bar, Sheet, Confetti, Pip, Say, ReadPage } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter, BODIES } from '../ui/critters';
 import { WORLDS, Backdrop, Spot } from '../content/worlds';
@@ -9,21 +9,23 @@ import { Card, currentWorld } from './Puzzles';
 import { suggested } from './Play';
 import { useMe, useStore, update, updateSave, getSave, newProfile, keepStorage, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
 import { botById as BOT } from '../content/bots';
-import { sfx, canSpeak, say } from '../core/sound';
+import { sfx, canSpeak, say, sayList } from '../core/sound';
 import { canInstall, install, useInstall, isIos, standalone } from '../pwa';
 
 export function Purse({ p }: { p: Profile }) { return <span class="purse"><span title="Stars" aria-label={`${p.stars} stars`}><Icon n="star" size={20} class="gold" />{p.stars}</span><a href="#/shop" aria-label={`${p.gems} gems. Open the shop`}><Icon n="gem" size={20} class="blue" />{p.gems}</a></span>; }
 
+const greeted = new Set<string>();
 export function Home() {
   const p = useMe(), s = useStore(), l = nextLesson(p), w = currentWorld(p), b = suggested(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = dn >= 2 && p.egg !== today(); const [egg, setEgg] = useState(0); useInstall(); const [ios, setIos] = useState(false);
   const h = new Date().getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening';
   const hatch = () => { const g = 8 + Math.floor(Math.random() * 13); sfx('crack'); update((q) => { if (q.egg === today()) return; q.egg = today(); q.gems += g; }); setEgg(g); };
   const visit = Object.keys(p.lessons).length + p.solved + p.games.length;
+  const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${l ? (visit ? `Your next lesson is: ${l.name}. It is the red one.` : 'Tap the big red card to start your first lesson.') : 'What shall we play today?'}`; });
   return (
-    <main class="page home">
+    <main class="page home">{hi && <Say text={hi} />}
       <section class="nest">
         <a class="nest-bird" href="#/me" aria-label="My bird"><Bird outfit={p.outfit} size="100%" mood={dn === 3 ? 'cheer' : 'happy'} /></a>
-        <div class="nest-info"><h1>{hello}, {p.name}!</h1><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={p} /></div></div>
+        <div class="nest-info"><h1>{hello}, {p.name}!</h1><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={p} /><ReadPage /></div></div>
       </section>
       <div class="home-grid">
         {l ? <a class="go learn" href={`#/lesson/${l.id}`} onClick={() => sfx('tap')}><NestEgg i={l.rank} size={74} /><span><small>{visit ? 'Next lesson' : 'Start here'}</small><b>{l.name}</b><i>{l.about}</i></span></a>
@@ -36,7 +38,7 @@ export function Home() {
       <div class="cards"><Card to="#/daily" icon="star" c="#f5a524" t="Puzzle of the day" d={p.daily[today()] === undefined ? 'A fresh one every day' : 'Done for today'} done={p.daily[today()] !== undefined} /><Card to="#/race" icon="bolt" c="#ef6351" t="Puzzle race" d="Two minutes. Go!" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="My badges" d={`${Object.keys(p.badges).length} earned`} /></div>
       {!standalone() && !s.installHint && (canInstall() || isIos()) && visit > 2 && <div class="install"><p><b>Keep Little Rookery on this device.</b> It opens like an app and works without internet.</p><div class="row">{canInstall() ? <Btn kind="soft" icon="down" onClick={() => { void install(); }}>Install</Btn> : <Btn kind="soft" onClick={() => setIos(true)}>Show me how</Btn>}<Btn kind="plain" onClick={() => updateSave((q) => { q.installHint = true; })}>Not now</Btn></div></div>}
       {ios && <Sheet label="Add to Home Screen" onClose={() => setIos(false)}><h2>Add to your Home Screen</h2><ol class="how"><li>Tap the Share button in Safari.</li><li>Choose "Add to Home Screen".</li><li>Tap Add. Done!</li></ol></Sheet>}
-      {egg > 0 && <Sheet label="Your egg hatched" onClose={() => setEgg(0)}><Confetti /><Egg open /><h2>{egg} gems!</h2><p>Spend them on hats, boards and pieces.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={() => setEgg(0)}>Save them</Btn></div></Sheet>}
+      {egg > 0 && <Sheet label="Your egg hatched" onClose={() => setEgg(0)}><Confetti /><Say text={`Crack! ${egg} gems!`} /><Egg open /><h2>{egg} gems!</h2><p>Spend them on hats, boards and pieces.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={() => setEgg(0)}>Save them</Btn></div></Sheet>}
     </main>
   );
 }
@@ -45,16 +47,17 @@ const Egg = ({ open }: { open?: boolean }) => <svg viewBox="0 0 100 100" width={
 const LEVELS = [['I am new to chess', 0], ['I know how the pieces move', 1], ['I can checkmate', 2], ['I know forks and pins', 3]] as const;
 /** With a daily limit on, new players are added in the grown-ups' corner, or the limit would be easy to dodge. */
 export function NewPlayer({ first, onDone }: { first?: boolean; onDone: () => void }) {
-  const [step, setStep] = useState(first ? 0 : 1), [name, setName] = useState(''), [body, setBody] = useState('indigo'), [rank, setRank] = useState(0);
+  const [step, setStep] = useState(first ? 0 : 1), [name, setName] = useState(''), [body, setBody] = useState('indigo'), [voice, setVoice] = useState(false), [lit, setLit] = useState(-1);
+  const know = `Nice to meet you, ${name.trim()}! How much chess do you know?`, ask = () => sayList(know, LEVELS.map(([t]) => t), setLit);
   const bird = { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' };
-  const make = (voice: boolean) => { const p = newProfile(name.trim(), body, rank, voice); updateSave((s) => { s.profiles.push(p); s.active = p.id; }); void keepStorage(); sfx('win'); location.hash = '/'; onDone(); };
+  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice); updateSave((s) => { s.profiles.push(p); s.active = p.id; }); void keepStorage(); sfx('win'); location.hash = '/'; onDone(); };
   return (
     <main class="welcome"><Backdrop w={0} class="scene-bg" lit={1} />
       <div class="welcome-card">
         {step === 0 && <><Logo /><Bird outfit={bird} round={false} size={170} mood="cheer" /><h1>Little Rookery</h1><p>Learn chess with a nest full of friends.</p><Btn big kind="gold" onClick={() => setStep(1)}>Let's play</Btn></>}
-        {step === 1 && <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { sfx('tap'); setStep(2); } }}><Bird outfit={bird} size={140} /><h2>What is your name?</h2><input class="name" value={name} maxLength={14} autocomplete="off" autocapitalize="words" aria-label="Your name" placeholder="A nickname is fine" ref={(el) => { if (el && !name) el.focus(); }} onInput={(e) => setName((e.target as HTMLInputElement).value)} /><h3>Pick your colour</h3><div class="swatches">{BODIES.filter((b) => !b.cost).map((b) => <button type="button" key={b.id} aria-label={b.name} aria-pressed={body === b.id} class={body === b.id ? 'on' : ''} style={{ background: b.f }} onClick={() => { setBody(b.id); sfx('tap'); }} />)}</div><button class={`btn gold big ${name.trim() ? '' : 'off'}`} disabled={!name.trim()}><span>Next</span></button>{!first && <Btn kind="plain" onClick={onDone}>Cancel</Btn>}</form>}
-        {step === 2 && <><Pip text={`Nice to meet you, ${name.trim()}! How much chess do you know?`} speak={false} /><div class="options">{LEVELS.map(([t, r]) => <button type="button" key={r} class="option" onClick={() => { setRank(r); setStep(3); sfx('tap'); }}>{t}</button>)}</div></>}
-        {step === 3 && <><Pip text="Shall I read things out loud for you?" speak={false} />{canSpeak ? <div class="options"><button type="button" class="option" onClick={() => make(true)}>Yes, read to me</button><button type="button" class="option" onClick={() => make(false)}>No, I can read</button></div> : <Btn big kind="gold" onClick={() => make(false)}>Start</Btn>}{canSpeak && <Btn kind="plain" icon="sound" onClick={() => say('Hello! I am Pip. Let us play chess!')}>Hear Pip's voice</Btn>}</>}
+        {step === 1 && <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { sfx('tap'); setStep(canSpeak ? 2 : 3); } }}><Bird outfit={bird} size={140} /><h2>What is your name?</h2><input class="name" value={name} maxLength={14} autocomplete="off" autocapitalize="words" aria-label="Your name" placeholder="A nickname is fine" ref={(el) => { if (el && !name) el.focus(); }} onInput={(e) => setName((e.target as HTMLInputElement).value)} /><h3>Pick your colour</h3><div class="swatches">{BODIES.filter((b) => !b.cost).map((b) => <button type="button" key={b.id} aria-label={b.name} aria-pressed={body === b.id} class={body === b.id ? 'on' : ''} style={{ background: b.f }} onClick={() => { setBody(b.id); sfx('tap'); }} />)}</div><button class={`btn gold big ${name.trim() ? '' : 'off'}`} disabled={!name.trim()}><span>Next</span></button>{!first && <Btn kind="plain" onClick={onDone}>Cancel</Btn>}</form>}
+        {step === 3 && <><Pip text={know} speak={false} onSpeak={ask} /><div class="options">{LEVELS.map(([t, r], k) => <button type="button" key={r} class={`option pic ${lit === k ? 'hear' : ''}`} onClick={() => make(r)}><NestEgg i={r} size={44} />{t}</button>)}</div></>}
+        {step === 2 && <><Pip text="Shall I read things out loud for you?" speak={false} />{canSpeak ? <div class="options"><button type="button" class="option pic" onClick={() => { setVoice(true); setStep(3); ask(); }}><Icon n="sound" size={34} />Yes, read to me</button><button type="button" class="option pic" onClick={() => { setStep(3); sfx('tap'); }}><Icon n="learn" size={34} />No, I can read</button></div> : null}{canSpeak && <Btn kind="plain" icon="sound" onClick={() => say('Hello! I am Pip. Let us play chess!')}>Hear Pip's voice</Btn>}</>}
       </div>
     </main>
   );

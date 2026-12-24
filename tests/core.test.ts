@@ -34,4 +34,7 @@ for (const [f, m] of [['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'd1d8'], ['7k/8/
 let t = Date.now(); let l = e.think(START, { ms: 2000 }); console.log('nps', Math.round(e.nodes / (Date.now() - t)) + 'k', l[0]);
 assert.equal(e.think('8/P7/8/8/8/8/7p/8 w - - 0 1', { ms: 200, variant: 'pawnrace' })[0].mate, 1);
 assert.equal(e.think('7k/8/8/8/8/3K4/8/8 w - - 0 1', { ms: 200, variant: 'hill' })[0].mate, 1);
+{ // What was learned in one kind of game must not leak into another.
+  const f = '8/8/8/8/8/3K4/8/k6r w - - 0 1', x = new Engine(); x.think(f, { depth: 6, ms: 3000, variant: 'hill' }); const a = x.think(f, { depth: 6, ms: 3000 })[0], b = new Engine().think(f, { depth: 6, ms: 3000 })[0]; assert.equal(a.score, b.score);
+}
 console.log('engine ok');

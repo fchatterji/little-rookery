@@ -57,6 +57,40 @@ jobs.safety = async () => {
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('little-rookery')!), d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; s.limit = 15; s.profiles[0].days = { [k]: { sec: 901, puzzles: 0, lessons: 0, games: 0, training: 0 } }; dispatchEvent(new StorageEvent('storage', { key: 'little-rookery', newValue: JSON.stringify(s) })); });
   await p.locator('.sheet', { hasText: 'Time for a break' }).waitFor(); await p.getByRole('button', { name: 'Bye for now' }).click(); await p.locator('.who').waitFor(); if (await p.getByText('New player').count()) throw Error('the limit can be dodged'); await c.close();
 };
+const seed = (o: object, active: string | null = 'test') => { const s = JSON.parse(save); Object.assign(s.profiles[0], o); s.active = active; return JSON.stringify(s); };
+const start = async (p: Page, s: string, h: string) => { await p.evaluate(([x, y]) => { dispatchEvent(new StorageEvent('storage', { key: 'little-rookery', newValue: x })); location.hash = '#/' + y; }, [s, h]); await p.waitForTimeout(150); };
+const active = (p: Page) => p.evaluate(() => { const a = document.activeElement as HTMLElement; return `${a.tagName} ${a.className} ${a.getAttribute('aria-label') ?? a.innerText}`.replace(/\s+/g, ' '); });
+const game = (fen: string, coach = false) => ({ id: 'g', date: 1, bot: 'dot', variant: 'chess', start: fen, moves: [], me: 0, result: null, coach });
+jobs.keyboard = async () => {
+  const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(450); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
+  await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.tile', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');
+  // From e1 to c7, choose the pawn, push it, and close and open the piece chooser.
+  await press('ArrowLeft', 'ArrowLeft', ...Array(6).fill('ArrowUp'), 'Enter', 'ArrowUp', 'Enter'); await want(/queen/, 'piece chooser'); await press('Escape'); await want(/board live/, 'chooser closed'); await press('ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await want(/Next/, 'solved');
+  await start(p, seed({ current: game('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1') }), 'game'); await p.locator('.btn', { hasText: 'Stop' }).focus(); await press('Enter'); await want(/Keep playing/, 'dialog'); for (let i = 0; i < 7; i++) { await press('Tab'); if (!(await p.evaluate(() => !!document.activeElement!.closest('.sheet')))) throw Error('focus left the dialog'); } await press('Escape'); await want(/Stop/, 'dialog closed'); await c.close();
+};
+jobs.engine = async () => { for (const kind of ['silent', 'throws']) {
+  const [p, c] = await open(); await p.evaluate((k) => { (window as any).Worker = k === 'silent' ? function (this: any) { this.postMessage = () => {}; this.terminate = () => {}; } : function () { throw Error('no'); }; }, kind);
+  await start(p, seed({ current: game('4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1') }), 'game'); await drive(p, 'e2e4'); await p.waitForTimeout(500); await p.locator('.board.live').waitFor({ timeout: 15000 }); if ((await p.locator('.moves > span').count()) !== 2) throw Error(kind + ': no answer'); await c.close();
+} };
+jobs.coach = async () => {
+  const [p, c] = await open(); await start(p, seed({ current: game('7k/8/6K1/8/8/8/5Q2/8 w - - 0 1', true) }), 'game'); await drive(p, 'f2f7'); await p.getByText('That is stalemate').first().waitFor(); await p.getByRole('button', { name: 'Take it back' }).click(); await drive(p, 'f2f8'); await p.getByText('You won!').waitFor();
+  // Missing a mate in one is pointed out even when the game is easily won.
+  await start(p, seed({ games: [{ ...game('6k1/5ppp/8/8/8/8/5PPP/Q2R2K1 w - - 0 1'), moves: ['g1f1', 'h7h6'], result: 'win' }] }), 'review/g'); await p.locator('.score').waitFor({ timeout: 20000 }); await p.getByLabel('Next move').click(); await p.getByText('You missed checkmate').first().waitFor();
+  // The gym has a take-back too.
+  await at(p, 'gym/q'); await p.locator('.board.live').waitFor(); const f = short(await fenOf(p)); await drive(p, 'd1d3'); await p.waitForTimeout(300); await p.locator('.board.live').waitFor(); await p.getByRole('button', { name: 'Take back' }).click(); await p.waitForTimeout(100); if (short(await fenOf(p)) !== f) throw Error('take back went wrong'); await c.close();
+};
+jobs.days = async () => {
+  const c = await b.newContext({ serviceWorkers: 'block' }); const p = await c.newPage(); p.setDefaultTimeout(9000); await p.clock.install({ time: new Date(2026, 2, 28, 23, 50) }); const day = { sec: 9, puzzles: 5, lessons: 1, games: 0, training: 0 };
+  await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ days: { '2026-03-27': day, '2026-03-28': day } })); await p.goto(URL_);
+  await p.locator('.facts', { hasText: '2 days' }).waitFor(); await p.getByRole('button', { name: 'Hatch it' }).click(); await p.getByRole('button', { name: 'Save them' }).click(); await p.getByText('Hatched!').waitFor();
+  await p.clock.runFor(15 * 60000); await p.getByText('Do 2 more').waitFor(); await p.locator('.facts', { hasText: '2 days' }).waitFor(); await p.clock.runFor(24 * 3600000); if (await p.locator('.facts', { hasText: 'day' }).count()) throw Error('streak should have ended'); await c.close();
+};
+jobs.backup = async () => {
+  const [p, c] = await open(); await at(p, 'grownups'); const [, x, y] = /(\d+) × (\d+)/.exec(await p.locator('.gate').innerText())!; await p.fill('.gate input', String(+x * +y)); await p.locator('.gate .btn').click();
+  const evil = { v: 1, limit: 'x', extra: null, profiles: [{ id: 'q', name: 'Wren', stars: 12, outfit: { body: 5 }, set: {}, bots: { dot: 7 }, themes: { e: 1 }, days: { x: 1 }, startRank: 99, current: { id: 'c', start: 'zz', moves: [] }, positions: [{ name: 'p', fen: 'bad' }], games: [{ id: 'a', start: 'junk', moves: [], me: 0 }] }] };
+  for (const [t, ok] of [['hello', 0], ['null', 0], ['{"v":1,"profiles":[{}]}', 0], [JSON.stringify(evil), 1]] as const) { await p.setInputFiles('input[type=file]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await p.waitForTimeout(150); const r = p.locator('.sheet .danger'); if (await r.count()) await r.click(); await p.locator('.note', { hasText: ok ? 'Backup opened' : /not a Little Rookery|could not be opened/ }).waitFor(); }
+  await at(p, ''); await p.locator('.who button').first().click(); for (const r of ['', 'learn', 'play', 'games', 'game', 'train', 'board', 'me', 'themes']) { await at(p, r); await p.waitForTimeout(120); if (await p.getByText('fell over').count()) throw Error('broken screen: ' + r); } await c.close();
+};
 const list = Object.entries(jobs).filter(([n]) => !only.length || only.some((o) => n.startsWith(o)));
 await Promise.all(Array.from({ length: 6 }, async () => { for (let j = list.shift(); j; j = list.shift()) try { await j[1](); good.push(j[0]); } catch (x) { bad.push(`${j[0]}: ${String((x as Error).message).split('\n')[0]}`); } }));
 await b.close(); console.log(`${good.length} passed`); console.log(bad.join('\n') || 'PASS'); process.exit(bad.length ? 1 : 0);

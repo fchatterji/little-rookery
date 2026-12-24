@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { WORLDS, Spot, Backdrop } from '../content/worlds';
 import { THEMES } from '../content/themes';
 import { BOTS, botById } from '../content/bots';
-import { Btn, Pip, Bar, Top, Confetti, Loading, Trouble, useLoad, go } from '../ui/common';
+import { Btn, Pip, Bar, Top, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
 import { Solver } from '../ui/Solver';
@@ -30,7 +30,7 @@ function score(z: Puzzle, clean: boolean, rated: boolean): number {
 export function Puzzles() {
   const p = useMe(), w = currentWorld(p), day = today();
   return (
-    <main class="page"><Top title="Puzzles" />
+    <main class="page"><Top title="Puzzles" read />
       <a class="hero world" href="#/worlds"><Backdrop w={w} class="hero-bg" lit={p.worlds[w] / 30} /><div><small>Lantern Journey</small><h2>{WORLDS[w].name}</h2><p>{p.worlds[w] % 5 || !p.worlds[w] ? 'Solve puzzles to light the lanterns.' : 'A new lantern is waiting.'}</p><span class="btn gold"><span>{p.worlds.some((x) => x) ? 'Keep going' : 'Start the journey'}</span></span></div><Spot w={w} i={Math.min(5, Math.floor(p.worlds[w] / 5))} lit size={150} /></a>
       <div class="cards">
         <Card to="#/daily" icon="star" c="#f5a524" t="Puzzle of the day" d={p.daily[day] === undefined ? 'A fresh one every day' : p.daily[day] ? 'Solved! Come back tomorrow' : 'Done for today'} done={p.daily[day] !== undefined} />
@@ -49,7 +49,7 @@ export function Card({ to, icon, c, t, d, done, art }: { to: string; icon?: stri
 
 export function Worlds() {
   const p = useMe();
-  return <main class="page"><Top title="Lantern Journey" back="#/puzzles" />
+  return <main class="page"><Top title="Lantern Journey" back="#/puzzles" read />
     <div class="worlds">{WORLDS.map((w, i) => { const ok = worldOpen(p, i), n = Math.floor(p.worlds[i] / 5); return (
       <a key={w.id} class={`world-card ${ok ? '' : 'locked'} ${w.dark ? 'dark' : ''}`} href={ok ? `#/world/${i}` : undefined} aria-disabled={!ok}><Backdrop w={i} class="hero-bg" lit={ok ? p.worlds[i] / 30 : 0} /><Spot w={i} i={5} lit={n >= 6} size={104} /><div><b>{w.name}</b><small>{ok ? w.theme : `Light 4 lanterns in ${WORLDS[i - 1].name} first`}</small><span class="lights">{w.spots.map((_, k) => <i key={k} class={k < n ? 'on' : ''} />)}{!ok && <Icon n="lock" size={20} />}</span></div></a>); })}</div></main>;
 }
@@ -78,7 +78,7 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
   if (!W || !W.spots[i] || !worldOpen(p, w) || i > Math.floor(p.worlds[w] / 5)) return <main class="page"><Top title="Lantern Journey" back="#/worlds" /><p>This lantern is not ready yet.</p></main>;
   if (bad) return <Trouble again={again} />; if (!all) return <Loading />;
   const z = all[w * 30 + i * 5 + k];
-  if (fin) return <main class={`page finish lantern ${W.dark ? 'dark' : ''}`}><Backdrop w={w} class="scene-bg" lit={1} />{!replay.current && <Confetti />}<div class="big-spot"><Spot w={w} i={i} lit size={230} /></div><h1>{W.spots[i].name} is glowing!</h1><p>{i === 5 && !replay.current ? W.done : 'One more lantern shines in the dark.'}</p><div class="row center"><Btn big kind="gold" href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></div></main>;
+  if (fin) return <main class={`page finish lantern ${W.dark ? 'dark' : ''}`}><Backdrop w={w} class="scene-bg" lit={1} /><Say text={`${W.spots[i].name} is glowing! ${i === 5 && !replay.current ? W.done : ''}`} />{!replay.current && <Confetti />}<div class="big-spot"><Spot w={w} i={i} lit size={230} /></div><h1>{W.spots[i].name} is glowing!</h1><p>{i === 5 && !replay.current ? W.done : 'One more lantern shines in the dark.'}</p><div class="row center"><Btn big kind="gold" href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></div></main>;
   return <main class="page game"><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="lights big">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k + (ok ? 1 : 0) ? 'on' : ''} />)}</div>
     <Solver p={z} onDone={(r) => {
       const clean = r.mistakes + r.hints === 0; setOk(true);
@@ -98,10 +98,10 @@ export function Practice({ theme: asked }: { theme?: string }) {
 }
 export function Themes() {
   const p = useMe();
-  return <main class="page"><Top title="Pick a trick" back="#/puzzles" /><div class="cards small">{Object.entries(THEMES).filter(([, t]) => !t.hidden).map(([c, t]) => { const [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': ['#ef6351', '#f5a524', '#71a84d', '#2f9488', '#3a86c8', '#7d4fb0'][c.charCodeAt(0) % 6] }}><span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></main>;
+  return <main class="page"><Top title="Pick a trick" back="#/puzzles" read /><div class="cards small">{Object.entries(THEMES).filter(([, t]) => !t.hidden).map(([c, t]) => { const [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': ['#ef6351', '#f5a524', '#71a84d', '#2f9488', '#3a86c8', '#7d4fb0'][c.charCodeAt(0) % 6] }}><span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></main>;
 }
 export function Daily() {
-  const p = useMe(), day = today(); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false);
+  const p = useMe(), [day] = useState(today); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false);
   if (bad) return <Trouble again={again} />; if (!z) return <Loading />;
   return <main class="page game"><Top title="Puzzle of the day" back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} onDone={(r) => { setOk(true); const clean = r.mistakes + r.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; log(q, 'puzzles'); q.tried++; if (clean) q.solved++; reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}
     side={<>{was.current !== undefined && !ok && <p class="note">You already played today. Play it again for fun!</p>}{ok && <Btn big href="#/puzzles">Done</Btn>}</>} /></main>;
@@ -128,7 +128,7 @@ function RaceRun({ b, quit, again }: { b: number; quit: () => void; again: () =>
   useEffect(() => { if (cd > 0 || over) return; const t = setInterval(() => { const s = (Date.now() - t0.current) / 1000; setLeft(Math.max(0, RACE - s)); let a = 0, k = 0; while (a + pace.current[k] <= Math.min(s, RACE)) { a += pace.current[k++]; } setTheirs(k); }, 200); return () => clearInterval(t); }, [cd, over]);
   useEffect(() => { if (!over || saved.current) return; saved.current = true; const won = mine > theirs; sfx(won ? 'win' : 'lose'); update((q) => { q.bestRace = Math.max(q.bestRace, mine); if (won) q.raceWins++; log(q, 'training'); reward(q, Math.min(5, Math.ceil(mine / 3)) + (won ? 2 : 0), won ? 4 : 1, won ? 'You won the race!' : ''); }); }, [over]);
   if (bad) return <Trouble again={quit} />;
-  if (over) return <main class="page finish">{mine > theirs && <Confetti />}<div class="versus"><Bird outfit={p.outfit} size={120} mood={mine >= theirs ? 'cheer' : 'happy'} /><b>{mine} : {theirs}</b><Critter kind={bot.animal} size={120} /></div><h1>{mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time`}</h1><p>{mine > theirs ? `"${bot.say.lose}"` : `"${bot.say.win}"`}</p><div class="row center"><Btn big kind="gold" onClick={again}>Race again</Btn><Btn big kind="soft" onClick={quit}>Change rival</Btn></div></main>;
+  if (over) return <main class="page finish"><Say text={mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time. Try again!`} />{mine > theirs && <Confetti />}<div class="versus"><Bird outfit={p.outfit} size={120} mood={mine >= theirs ? 'cheer' : 'happy'} /><b>{mine} : {theirs}</b><Critter kind={bot.animal} size={120} /></div><h1>{mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time`}</h1><p>{mine > theirs ? `"${bot.say.lose}"` : `"${bot.say.win}"`}</p><div class="row center"><Btn big kind="gold" onClick={again}>Race again</Btn><Btn big kind="soft" onClick={quit}>Change rival</Btn></div></main>;
   return <main class="page game"><Top title="Puzzle race" onBack={quit}><span class={`count ${left < 15 ? 'hurry' : ''}`} role="timer"><Icon n="clock" size={18} /> {Math.floor(left / 60)}:{String(Math.floor(left % 60)).padStart(2, '0')}</span></Top>
     <div class="race"><span><Bird outfit={p.outfit} size={40} /><Bar v={mine} max={Math.max(16, mine, theirs)} color="#2f9488" label="Your score" /><b>{mine}</b></span><span><Critter kind={bot.animal} size={40} /><Bar v={theirs} max={Math.max(16, mine, theirs)} color="#ef6351" label="Rival score" /><b>{theirs}</b></span></div>
     {cd > 0 ? <div class="countdown" aria-live="assertive">{cd}</div> : z ? <Solver key={z.id} p={z} fast onDone={(r) => { const good = r.mistakes === 0; if (good) setMine((m) => m + 1); void load(mine + (good ? 1 : 0)); }} /> : <Loading />}</main>;
@@ -139,7 +139,7 @@ export function Survival() {
   const reset = () => { used.current = []; saved.current = false; best.current = me().bestSurvival; setN(0); setHearts(3); setZ(null); void load(0); };
   if (bad) return <Trouble again={() => { setBad(false); void load(n); }} />;
   if (!start) return <main class="page"><Top title="Three hearts" back="#/puzzles" /><Pip text="Every puzzle is a little harder than the last. A wrong move costs a heart. How far can you go?" /><p class="found">Best so far: {p.bestSurvival}</p><Btn big kind="gold" icon="heart" onClick={() => { setStart(true); void load(0); }}>Start</Btn></main>;
-  if (!hearts) return <main class="page finish">{n > best.current && <Confetti />}<Bird outfit={p.outfit} round={false} size={150} mood="cheer" /><h1>{n > best.current ? 'A new record!' : 'Good run!'}</h1><p>You solved {n} puzzle{n === 1 ? '' : 's'}. {n <= best.current && `Your best is ${best.current}.`}</p><div class="row center"><Btn big kind="gold" onClick={reset}>Go again</Btn><Btn big kind="soft" href="#/puzzles">Finish</Btn></div></main>;
+  if (!hearts) return <main class="page finish"><Say text={`${n > best.current ? 'A new record!' : 'Good run!'} You solved ${n}.`} />{n > best.current && <Confetti />}<Bird outfit={p.outfit} round={false} size={150} mood="cheer" /><h1>{n > best.current ? 'A new record!' : 'Good run!'}</h1><p>You solved {n} puzzle{n === 1 ? '' : 's'}. {n <= best.current && `Your best is ${best.current}.`}</p><div class="row center"><Btn big kind="gold" onClick={reset}>Go again</Btn><Btn big kind="soft" href="#/puzzles">Finish</Btn></div></main>;
   return <main class="page game"><Top title="Three hearts" back="#/puzzles"><span class="hearts" role="img" aria-label={`${hearts} hearts left`}>{[1, 2, 3].map((h) => <Icon key={h} n="heart" size={26} class={h <= hearts ? 'full' : 'empty'} />)}</span><span class="count">{n}</span></Top>
     {z ? <Solver key={z.id} p={z} fast onDone={(r) => {
       if (r.mistakes) { const h = hearts - 1; setHearts(h); if (h) void load(n); else if (!saved.current) { saved.current = true; sfx('lose'); update((q) => { q.bestSurvival = Math.max(q.bestSurvival, n); log(q, 'training'); reward(q, Math.min(8, Math.ceil(n / 4)), Math.min(8, Math.ceil(n / 5)), n > best.current ? 'New record!' : ''); }); } }

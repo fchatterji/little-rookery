@@ -300,6 +300,8 @@ export class Engine {
     const g = this.g;
     g.load(fen);
     if (o.history) for (const u of o.history) if (!g.play(u)) break;
+    // Scores remembered from one kind of game are wrong for another.
+    if (this.variant !== (o.variant ?? 'chess')) this.clear();
     this.variant = o.variant ?? 'chess';
     this.checks = [...(o.checks ?? [0, 0])];
     this.nodes = 0;

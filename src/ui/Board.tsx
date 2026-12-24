@@ -47,7 +47,7 @@ export function Board(q: BoardProps) {
   const flip = !!q.flip, can = q.can ?? null;
   const root = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<number | null>(null);
-  const [cur, setCur] = useState<number | null>(null);
+  const [cur, setCur] = useState<number | null>(null); const was = useRef<number | null>(null); // where the keyboard was last
   const [promo, setPromo] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ s: number; x: number; y: number; on: boolean } | null>(null);
   const sprites = useRef<Sprite[]>([]);
@@ -71,6 +71,8 @@ export function Board(q: BoardProps) {
     if (mPromo(ms[0])) { setPromo(sqName(f) + sqName(t)); setSel(null); return true; }
     setSel(null); q.onMove?.(sqName(f) + sqName(t)); return true;
   };
+  /** Closing the piece chooser gives the keyboard back to the board. */
+  const shut = () => { setPromo(null); if (root.current?.contains(document.activeElement)) root.current.focus({ preventScroll: true }); };
   const press = (s: number) => {
     if (q.onTap) { q.onTap(sqName(s)); return; }
     if (can === null) return;
@@ -102,10 +104,10 @@ export function Board(q: BoardProps) {
     downSel.current = null; press(s);
   };
   const key = (e: KeyboardEvent) => {
-    const k = e.key, c = cur ?? (flip ? 60 : 4), v = flip ? -1 : 1; let n = c;
-    if (promo) { if (k === 'Escape') setPromo(null); return; }
+    const k = e.key, c = cur ?? was.current ?? (flip ? 60 : 4), v = flip ? -1 : 1; let n = c;
+    if (promo) { if (k === 'Escape') { e.stopPropagation(); shut(); } return; }
     if (k === 'ArrowUp') n = c + 8 * v; else if (k === 'ArrowDown') n = c - 8 * v; else if (k === 'ArrowLeft') n = c - v; else if (k === 'ArrowRight') n = c + v;
-    else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (cur !== null) press(cur); return; } else if (k === 'Escape') { setSel(null); return; } else return;
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (cur !== null) press(cur); else setCur(c); return; } else if (k === 'Escape') { setSel(null); return; } else return;
     e.preventDefault(); if (cur === null) { setCur(c); return; }
     if (n < 0 || n > 63 || (Math.abs(n - c) === 1 && n >> 3 !== c >> 3)) return; setCur(n);
   };
@@ -113,11 +115,13 @@ export function Board(q: BoardProps) {
   const chk = real.king[real.turn] >= 0 && real.inCheck() ? real.king[real.turn] : -1;
   const lf = q.last ? sqOf(q.last) : -1, lt = q.last ? sqOf(q.last.slice(2)) : -1;
   const size = root.current?.getBoundingClientRect();
-  const say = cur !== null ? `${sqName(cur)}, ${real.b[cur] ? pieceName(real.b[cur]) : 'empty'}${targets.includes(cur) ? ', you can move here' : ''}` : '';
+  const say = cur !== null ? `${sqName(cur)}, ${real.b[cur] ? pieceName(real.b[cur]) : 'empty'}${cur === sel ? ', picked up' : targets.includes(cur) ? ', you can move here' : ''}` : '';
+  // Tells a screen reader what was just played.
+  const told = lt >= 0 && real.b[lt] ? `${pieceName(real.b[lt])} from ${sqName(lf)} to ${sqName(lt)}${chk >= 0 ? ', check' : ''}` : '';
   return (
     <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge }}>
       <div ref={root} data-fen={q.fen} class={`board ${drag?.on ? 'dragging' : ''} ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onClick={click} onKeyDown={key} onBlur={() => setCur(null)}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
         {Array.from({ length: 64 }, (_, i) => {
           const s = flip ? (i >> 3) * 8 + (7 - (i & 7)) : (7 - (i >> 3)) * 8 + (i & 7); const nm = sqName(s), mk = q.marks?.[nm];
           return (
@@ -145,12 +149,12 @@ export function Board(q: BoardProps) {
           </svg>
         )}
         {promo && (
-          <div class="promo" onClick={(e) => { e.stopPropagation(); setPromo(null); }} onPointerDown={(e) => e.stopPropagation()}>
-            <div class="promo-box" role="dialog" aria-label="Choose a new piece"><p>Choose your new piece</p><div>{[5, 2, 4, 3].map((k, i) => <button key={k} ref={i ? undefined : (el) => el?.focus()} aria-label={NAMES[k]} onClick={(e) => { e.stopPropagation(); const u = promo + 'pnbrqk'[k - 1]; setPromo(null); q.onMove?.(u); }}><Piece p={k + (g.turn ? 8 : 0)} set={set} /></button>)}</div></div>
+          <div class="promo" onClick={(e) => { e.stopPropagation(); shut(); }} onPointerDown={(e) => e.stopPropagation()}>
+            <div class="promo-box" role="dialog" aria-label="Choose a new piece"><p>Choose your new piece</p><div>{[5, 2, 4, 3].map((k, i) => <button key={k} ref={i ? undefined : (el) => el?.focus()} aria-label={NAMES[k]} onClick={(e) => { e.stopPropagation(); const u = promo + 'pnbrqk'[k - 1]; shut(); q.onMove?.(u); }}><Piece p={k + (g.turn ? 8 : 0)} set={set} /></button>)}</div></div>
           </div>
         )}
       </div>
-      <span class="sr" aria-live="polite">{say}</span>
+      <span class="sr" aria-live="polite">{say}</span><span class="sr" aria-live="polite">{told}</span>
     </div>
   );
 }

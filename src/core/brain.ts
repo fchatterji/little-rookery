@@ -3,19 +3,31 @@ import type { Line, SearchOpts } from './engine';
 import { Chess, mFrom, mTo, mFlags, mPromo, F_CAP, type Variant } from './chess';
 import type { Bot } from '../content/bots';
 
-let w: Worker | null = null, n = 0;
-const wait = new Map<number, (l: Line[]) => void>();
-function worker() {
-  if (!w) {
-    w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { wait.get(e.data.id)?.(e.data.lines); wait.delete(e.data.id); };
-    w.onerror = () => { wait.forEach((f) => f([])); wait.clear(); w = null; };
-  }
-  return w;
+let w: Worker | null = null, n = 0, fails = 0, guard = 0, heard = false;
+interface Job { fen: string; opts: SearchOpts; done: (l: Line[]) => void }
+const wait = new Map<number, Job>();
+/** The worker answers well within its time limit. If it stays silent this long, it has died. */
+const PATIENCE = 7000;
+const watch = () => { clearTimeout(guard); if (wait.size) guard = window.setTimeout(lost, PATIENCE); };
+/** Try one fresh worker. If that is no help, or none ever answered, think here: a little jerky, but the game goes on. */
+function lost() {
+  w?.terminate(); w = null; fails = heard ? fails + 1 : 2; const jobs = [...wait]; wait.clear();
+  for (const [id, j] of jobs) send(id, j);
 }
-export function think(fen: string, opts: SearchOpts = {}): Promise<Line[]> {
-  return new Promise((res) => { const id = ++n; wait.set(id, res); worker().postMessage({ id, fen, opts }); });
+let local: Promise<(fen: string, o: SearchOpts) => Line[]> | null = null;
+function send(id: number, j: Job) {
+  if (fails < 2) try {
+    if (!w) {
+      const me = (w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+      me.onmessage = (e) => { fails = 0; heard = true; wait.get(e.data.id)?.done(e.data.lines); wait.delete(e.data.id); watch(); };
+      me.onerror = () => { if (w === me) lost(); };
+    }
+    wait.set(id, j); w.postMessage({ id, fen: j.fen, opts: j.opts }); if (wait.size === 1) watch(); return;
+  } catch { w = null; wait.delete(id); fails = 2; }
+  local ??= import('./engine').then(({ Engine }) => { const e = new Engine(); return (f, o) => e.think(f, o); });
+  local.then((f) => j.done(f(j.fen, { ...j.opts, ms: Math.min(250, j.opts.ms ?? 250) }))).catch(() => { local = null; j.done([]); });
 }
+export function think(fen: string, opts: SearchOpts = {}): Promise<Line[]> { return new Promise((done) => send(++n, { fen, opts, done })); }
 
 const V = [0, 100, 300, 320, 500, 900, 0];
 

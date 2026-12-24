@@ -19,9 +19,10 @@ export function explain(before: Chess, u: string, best: Line, after: Line | null
   if (after && after.pv[0]) { const r = g.find(after.pv[0]); if (r !== undefined && mFlags(r) & F_CAP) { const v = NAMES[g.b[mTo(r)] & 7]; if (v && v !== 'pawn') threat = v; } }
   if (grade === 'wow') return `Wow! You offered your ${mover}, and it works.`;
   if (grade === 'forced') return 'This was the only move you could make.';
+  if (best.mate === 1) return `You missed checkmate! ${bestSan} ends the game.`;
   if (same || grade === 'best') return took ? `Best move! You took the ${took}.` : check ? 'Best move! A strong check.' : 'Best move! Nothing was stronger.';
   if (grade === 'good') return took ? `Good. You took the ${took}.` : `A good move. ${bestSan} was a tiny bit better.`;
-  if (best.mate && best.mate > 0) return best.mate === 1 ? `You missed checkmate! ${bestSan} ends the game.` : `There was a way to checkmate, starting with ${bestSan}.`;
+  if (best.mate && best.mate > 0) return `There was a way to checkmate, starting with ${bestSan}.`;
   if (after?.mate && after.mate > 0 && grade !== 'ok') return `This lets the other side checkmate you. ${bestSan} was safer.`;
   if (threat && grade !== 'ok') return `Careful! Now your ${threat} can be taken. ${bestSan} was better.`;
   if (bestTake) return `You could take a ${bestTake} with ${bestSan}.`;
@@ -33,7 +34,7 @@ export async function review(start: string, moves: string[], variant: Variant, o
     const e = gameEnd(g, variant, checks); let line: Line | null = null;
     if (!e) line = (await think(g.fen(), { ms, variant, checks: [...checks] }))[0] ?? null;
     else line = { move: '', pv: [], score: e.winner === null ? 0 : e.winner === g.turn ? 30000 : -30000, mate: undefined };
-    if (!alive()) return null; pos.push({ fen: g.fen(), line, checks: [...checks] }); onStep(i);
+    if (!alive()) return null; if (!line) throw new Error('no answer from the engine'); pos.push({ fen: g.fen(), line, checks: [...checks] }); onStep(i);
     if (i < moves.length) { if (!g.play(moves[i])) break; if (g.inCheck()) checks[1 - g.turn]++; }
   }
   const out: Ply[] = [];
@@ -42,6 +43,8 @@ export async function review(start: string, moves: string[], variant: Variant, o
     const mine = A.score, got = -B.score; const same = A.move === moves[i]; const loss = same ? 0 : Math.max(0, winPct(mine) - winPct(got));
     const only = c.legal().length === 1; let grade: Grade = only ? 'forced' : same || loss < 1 ? 'best' : loss < 5 ? 'good' : loss < 11 ? 'ok' : loss < 22 ? 'oops' : 'uhoh';
     if (grade === 'best' && !(mFlags(m) & F_CAP)) { const p = c.b[mFrom(m)] & 7, t = mTo(m); if (V[p] >= 3 && got > -60 && mine < 900) { c.make(m); const at = c.attackers(t, c.turn).map((s) => V[c.b[s] & 7] || 99); if (at.some((v) => v < V[p] - 1) && c.legal().some((x) => mTo(x) === t) && got > 80) grade = 'wow'; c.undo(); } }
+    // A missed mate in one is worth showing, even when the game is still easily won.
+    if (A.mate === 1 && !same && !(B.score <= -30000) && ['best', 'good', 'wow'].includes(grade)) grade = 'ok';
     out.push({ uci: moves[i], san, fen: pos[i + 1].fen, by, cp: by ? -got : got, mate: undefined, best: A.move, bestSan: bm !== undefined ? c.san(bm) : '', loss, grade, note: explain(c, moves[i], A, B.move ? B : null, grade) });
   }
   return out;

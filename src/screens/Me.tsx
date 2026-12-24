@@ -15,7 +15,7 @@ import { useInstall } from '../pwa';
 
 export function Me() {
   const p = useMe(), lv = level(p.stars);
-  return <main class="page"><Top title="My nest"><Purse p={p} /></Top>
+  return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
     <section class="nest big"><Bird outfit={p.outfit} size={170} /><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
     <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
     <section class="panel"><h2>Settings</h2>
@@ -37,10 +37,10 @@ export function Shop() {
   const choose = (x: { id: string; cost: number; name: string }) => { sfx('tap'); if (own(x)) { wear(x.id); setTry(null); } else setTry(x); };
   const buy = () => { if (!trying || p.gems < trying.cost) return; const id = trying.id; update((q) => { q.gems -= trying.cost; q.owned.push(key(id)); }); wear(id); setTry(null); sfx('win'); };
   const show: Outfit = trying && !['board', 'pieces'].includes(tab) ? { ...p.outfit, [tab]: trying.id } : p.outfit; const bd = BOARDS.find((b) => b.id === (tab === 'board' && trying ? trying.id : p.board))!, ps = tab === 'pieces' && trying ? trying.id : p.pieces;
-  return <main class="page shop"><Top title="Dress up" back="#/me"><Purse p={p} /></Top>
+  return <main class="page shop"><Top title="Dress up" back="#/me" read><Purse p={p} /></Top>
     <div class="shop-top">{tab === 'board' || tab === 'pieces' ? <div class="mini-board" style={{ '--sq-l': bd.l, '--sq-d': bd.d, '--edge': bd.edge }}>{[12, 11, 10, 14, 6, 5, 2, 4].map((k, i) => <span key={i} class={(i + (i >> 2)) % 2 ? 'd' : 'l'}><Piece p={k} set={ps} /></span>)}</div> : <Bird outfit={show} size={190} mood={trying ? 'cheer' : 'happy'} />}
       {trying && <div class="buy"><b>{trying.name}</b>{p.gems >= trying.cost ? <Btn kind="gold" icon="gem" onClick={buy}>Buy for {trying.cost}</Btn> : <p>You need {trying.cost - p.gems} more gems. Solve puzzles to earn some!</p>}<Btn kind="plain" onClick={() => setTry(null)}>Not now</Btn></div>}</div>
-    <div class="chips" role="tablist">{TABS.map(([t, n]) => <button type="button" role="tab" aria-selected={tab === t} key={t} class={tab === t ? 'on' : ''} onClick={() => { setTab(t); setTry(null); sfx('tap'); }}>{n}</button>)}</div>
+    <div class="chips">{TABS.map(([t, n]) => <button type="button" aria-pressed={tab === t} key={t} class={tab === t ? 'on' : ''} onClick={() => { setTab(t); setTry(null); sfx('tap'); }}>{n}</button>)}</div>
     <div class="items">{items.map((x) => <button type="button" key={x.id} class={`${wearing === x.id ? 'on' : ''} ${trying?.id === x.id ? 'try' : ''}`} aria-pressed={wearing === x.id} onClick={() => choose(x)}>
       {tab === 'board' ? <span class="sw" style={{ background: `conic-gradient(${(x as (typeof BOARDS)[0]).d} 25%, ${(x as (typeof BOARDS)[0]).l} 0 50%, ${(x as (typeof BOARDS)[0]).d} 0 75%, ${(x as (typeof BOARDS)[0]).l} 0)` }} /> : tab === 'pieces' ? <span class="sw2"><Piece p={6} set={x.id} /><Piece p={10} set={x.id} /></span> : <Bird outfit={{ ...p.outfit, [tab]: x.id }} size={84} />}
       <b>{x.name}</b><small>{wearing === x.id ? 'On' : own(x) ? 'Yours' : <><Icon n="gem" size={15} class="blue" /> {x.cost}</>}</small></button>)}</div></main>;

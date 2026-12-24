@@ -160,7 +160,7 @@ export const FLEDGLING: Rank = {
       { t: 'say', text: 'A piece that nobody guards is *hanging*. Hanging pieces get eaten! Here the knight is hanging.', fen: '6k1/5ppp/8/3n4/8/1B6/5PPP/6K1 w - - 0 1', arrows: ['b3d5'] },
       { t: 'tap', text: 'Tap every black piece that white attacks and nobody guards.', fen: '6k1/2n2ppp/8/6r1/1b6/2N5/5PPB/1R4K1 w - - 0 1', ask: { hanging: 'b' }, hint: 'Check where the rook and the bishop are pointing.' },
       { t: 'say', text: 'Before every move, ask: "What will they do next?" Then look at every check and every capture.', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1' },
-      { t: 'move', text: 'Your bishop is attacked. Move it to the one safe square on this side where it still looks at the knight.', fen: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', ok: ['b5a4'], free: true, hint: 'Step back along the slant to a4.' },
+      { t: 'move', text: 'A pawn attacks your bishop. Step back to the safe square where it still looks at the knight.', fen: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', ok: ['b5a4'], free: true, hint: 'Step back along the slant to a4.' },
       { t: 'quiz', text: 'White wants to play the queen to h5. Is that a safe square?', options: ['No, the knight would take her', 'Yes, it is safe'], fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/3P4/PPP2PPP/RNBQKBNR w KQkq - 0 1', arrows: ['d1h5'] },
       { t: 'drill', text: 'Snap up some hanging pieces.', tag: 'hangingPiece', lo: 400, hi: 560, n: 4 },
     ] },
@@ -197,7 +197,7 @@ export const FLEDGLING: Rank = {
     { id: 'helper', name: 'Mate with a helper', icon: 'team', about: 'Queen plus a friend', steps: [
       { t: 'say', text: 'The queen is strongest with a helper. The helper guards her, so the king cannot take her.', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1', demo: ['h5f7'], arrows: ['c4f7'] },
       { t: 'mate', text: 'The bishop is the helper. It guards the squares next to the king. Find mate.', fen: '6k1/5p1p/5Bp1/8/8/7Q/5PPP/6K1 w - - 0 1', hint: 'The bishop guards g7, so the king cannot hide there. Can the queen check him on the back row?' },
-      { t: 'mate', text: 'A knight can help too.', fen: '6k1/5ppp/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1' },
+      { t: 'mate', text: 'A knight can help too. It guards the square where the queen lands.', fen: '5rk1/5ppp/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1', hint: 'The knight on g5 looks at h7.' },
       { t: 'mate', text: 'Even a pawn can be the helper!', fen: '6k1/5p1p/5PpQ/8/8/8/5PPP/6K1 w - - 0 1' },
       { t: 'drill', text: 'More mates from real games.', tag: 'mateIn1', lo: 520, hi: 640, n: 4 },
     ] },

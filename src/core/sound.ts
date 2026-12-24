@@ -37,10 +37,16 @@ function voice() {
   return v.find((x) => /natural|samantha|google (uk|us)|aria|jenny|karen/i.test(x.name)) ?? v.find((x) => x.localService) ?? v[0];
 }
 const SAY: [RegExp, string][] = [[/\bO-O-O\b/g, 'castles long'], [/\bO-O\b/g, 'castles'], [/\ben passant\b/gi, 'on passon'], [/\bzugzwang\b/gi, 'tsoog tsvahng'], [/#/g, ' checkmate'], [/\bvs\b/g, 'versus']];
-export function say(text: string) {
-  if (!canSpeak) return; speechSynthesis.cancel();
+const utter = (text: string) => {
   const u = new SpeechSynthesisUtterance(SAY.reduce((s, [a, b]) => s.replace(a, b), text.replace(/\*/g, '')));
-  const v = voice(); if (v) u.voice = v; u.lang = v?.lang ?? 'en-US'; u.rate = 0.95; u.pitch = 1.08; speechSynthesis.speak(u);
+  const v = voice(); if (v) u.voice = v; u.lang = v?.lang ?? 'en-US'; u.rate = 0.95; u.pitch = 1.08; return u;
+};
+let turn = 0;
+export function say(text: string) { if (!canSpeak) return; turn++; speechSynthesis.cancel(); speechSynthesis.speak(utter(text)); }
+/** Reads a question and then each answer. `at` hears which answer is being read, so it can light up. */
+export function sayList(text: string, list: string[], at: (i: number) => void) {
+  if (!canSpeak) return; const me = ++turn; speechSynthesis.cancel(); speechSynthesis.speak(utter(text));
+  list.forEach((x, i) => { const u = utter(x); u.onstart = () => { if (me === turn) at(i); }; u.onend = u.onerror = () => { if (me === turn && i === list.length - 1) at(-1); }; speechSynthesis.speak(u); });
 }
-export function hush() { if (canSpeak) speechSynthesis.cancel(); }
+export function hush() { turn++; if (canSpeak) speechSynthesis.cancel(); }
 export function autoSay(text: string) { if (me()?.set.voice) say(text); }

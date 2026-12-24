@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BOTS, botById } from '../content/bots';
 import { MODES, modeById } from '../content/variants';
 import { Board } from '../ui/Board';
-import { Btn, Pip, Top, Confetti, Sheet, Toggle, Bar, go } from '../ui/common';
+import { Btn, Pip, Top, Confetti, Sheet, Toggle, Bar, Trouble, go } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
 import { Piece } from '../ui/pieces';
@@ -20,7 +20,7 @@ export const suggested = (p: Profile) => BOTS.find((b) => !wins(p, b.id)) ?? BOT
 export function Play() {
   const p = useMe(), s = suggested(p), c = p.current;
   return (
-    <main class="page"><Top title="Play" />
+    <main class="page"><Top title="Play" read />
       {c && <a class="hero resume" href="#/game"><div><small>Game in progress</small><h2>You against {botById(c.bot).name}</h2><p>{modeById(c.variant).name}, move {Math.floor(c.moves.length / 2) + 1}</p><span class="btn gold"><span>Carry on</span></span></div><Critter kind={botById(c.bot).animal} size={130} /></a>}
       <h2 class="sub">Choose who to play</h2>
       <div class="bots">{BOTS.map((b) => { const [w, l, d] = p.bots[b.id] ?? [0, 0, 0]; return (
@@ -36,7 +36,7 @@ export function Play() {
 export function Setup({ bot, mode }: { bot: string; mode?: string }) {
   const p = useMe(), b = botById(bot); const [m, setM] = useState(mode ?? 'chess'), [side, setSide] = useState<'w' | 'b' | '?'>('w'), [coach, setCoach] = useState(b.level < 9), [ask, setAsk] = useState(false); const [w, l, d] = p.bots[b.id] ?? [0, 0, 0];
   const start = () => { const S = modeById(m); const mine: 0 | 1 = side === 'w' ? 0 : side === 'b' ? 1 : Math.random() < 0.5 ? 0 : 1; update((q) => { q.current = { id: Date.now().toString(36), date: Date.now(), bot: b.id, variant: S.id, start: S.start(), moves: [], me: mine, result: null, coach }; }); go('/game'); };
-  return <main class="page setup"><Top title={b.name} back="#/play" />
+  return <main class="page setup"><Top title={b.name} back="#/play" read />
     <div class="setup-head"><Critter kind={b.animal} size={150} /><div><p>{b.blurb}</p><p class="tip"><Icon n="hint" size={18} /> {b.tip}</p><p class="muted">Level {b.level} of 14. {w + l + d ? `You won ${w}, lost ${l}, drew ${d}.` : 'You have not played yet.'}</p></div></div>
     <fieldset><legend>Game</legend><div class="chips">{MODES.map((x) => <button type="button" key={x.id} class={m === x.id ? 'on' : ''} aria-pressed={m === x.id} onClick={() => { setM(x.id); sfx('tap'); }}>{x.name}</button>)}</div><p class="muted">{modeById(m).rule}</p></fieldset>
     <fieldset><legend>Your pieces</legend><div class="sides">{([['w', 'White', 6], ['?', 'Surprise', 0], ['b', 'Black', 14]] as const).map(([k, n, pc]) => <button type="button" key={k} class={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => { setSide(k); sfx('tap'); }}>{pc ? <Piece p={pc} set={p.pieces} /> : <span class="half"><Piece p={6} set={p.pieces} /><Piece p={14} set={p.pieces} /></span>}{n}</button>)}</div></fieldset>
@@ -48,6 +48,7 @@ export function Setup({ bot, mode }: { bot: string; mode?: string }) {
 
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 const VAL = [0, 1, 3, 3, 5, 9, 0], NM = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const ahead = (g: Chess, side: Color) => [...g.b].reduce((n, x) => n + (x >> 3 === side ? 1 : -1) * VAL[x & 7], 0);
 function replay(s: SavedGame) { const g = new Chess(s.start), checks: [number, number] = [0, 0]; for (const u of s.moves) { if (!g.play(u)) break; if (g.inCheck()) checks[1 - g.turn]++; } return { g, checks }; }
 const END: Record<string, string> = { checkmate: 'Checkmate', stalemate: 'Stalemate. No moves left', repetition: 'The same position came three times', fifty: 'Fifty moves without a capture', material: 'Not enough pieces to checkmate', hill: 'The king reached the hill', threecheck: 'Three checks', promotion: 'A pawn made it home', captured: 'All pawns are gone', blocked: 'Everyone is stuck', resign: 'You stopped the game' };
 
@@ -60,8 +61,10 @@ function Lost({ g, start, side, set }: { g: Chess; start: string; side: Color; s
 
 export function Game() {
   const p = useMe(), s = p.current; const [fin, setFin] = useState<SavedGame | null>(null);
+  // Another tab may have played on. When this one is looked at again, it starts from the newest moves.
+  const [tab, setTab] = useState(0), old = useRef(false); useEffect(() => { if (fin) return; const a = () => { if (document.hidden) old.current = true; }, b = () => { if (!document.hidden && old.current) { old.current = false; setTab((n) => n + 1); } }; window.addEventListener('storage', a); document.addEventListener('visibilitychange', b); return () => { window.removeEventListener('storage', a); document.removeEventListener('visibilitychange', b); }; }, [!!fin]);
   if (!s && !fin) return <main class="page finish"><Bird outfit={p.outfit} round={false} size={140} mood="think" /><h1>No game right now</h1><Btn big href="#/play">Choose a friend to play</Btn></main>;
-  return <GameRun key={(fin ?? s)!.id} s={(fin ?? s)!} onEnd={setFin} />;
+  return <GameRun key={(fin ?? s)!.id + tab} s={(fin ?? s)!} onEnd={setFin} />;
 }
 function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => void }) {
   const p = useMe(), b = botById(s.bot), M = modeById(s.variant), mine = s.me as Color; const first = useMemo(() => replay(s), []); const g = useRef(first.g), checks = useRef(first.checks), moves = useRef([...s.moves]); const alive = useRef(true), turnId = useRef(0);
@@ -74,6 +77,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     setEnd(e); setBusy(false); setWarn(null); setArrow([]); const res = e.winner === null ? 'draw' : e.winner === mine ? 'win' : 'loss'; chat(res === 'win' ? b.say.lose : res === 'loss' ? b.say.win : b.say.draw); setTimeout(() => sfx(res === 'win' ? 'win' : res === 'draw' ? 'good' : 'lose'), 250);
     const done: SavedGame = { ...s, moves: [...moves.current], result: res, reason: e.reason, helped: helped.current, date: Date.now() }; const real = moves.current.length >= 10 || (e.reason !== 'resign' && moves.current.length >= 4); onEnd(done);
     update((q) => {
+      if (q.current?.id !== s.id) return; // already counted in another tab
       q.current = null; if (moves.current.length > 1) q.games = [done, ...q.games.filter((x) => x.id !== done.id)].slice(0, 80); if (!real) return;
       const r = (q.bots[b.id] ??= [0, 0, 0]); const firstWin = res === 'win' && !r[0]; r[res === 'win' ? 0 : res === 'loss' ? 1 : 2]++; log(q, 'games');
       const stars = res === 'win' ? (helped.current ? 3 : 5) + (firstWin ? Math.ceil(b.level / 2) : 0) : 1, gems = res === 'win' ? 3 + Math.ceil(b.level / 2) + (firstWin ? 5 : 0) : res === 'draw' ? 3 : 2; q.stars += stars; q.gems += gems; setOut({ stars, gems });
@@ -92,7 +96,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   useEffect(() => { alive.current = true; if (s.result) return; const e = gameEnd(g.current, M.engine, checks.current); if (e) finish(e); else { if (!s.moves.length) autoSay(b.say.hi); if (g.current.turn !== mine) void botTurn(); } return () => { alive.current = false; hush(); }; }, []);
   const play = async (u: string) => {
     if (busy || end || g.current.turn !== mine) return; setArrow([]); setPip(''); const before = g.current.fen(), ch: [number, number] = [...checks.current]; const cap = mFlags(g.current.find(u)!) & F_CAP;
-    const e = applied(u); if (e) { finish(e); return; } if (cap && Math.random() < 0.6) chat(pick(b.say.ouch));
+    const e = applied(u);
+    if (e?.reason === 'stalemate' && s.coach && ahead(g.current, mine) > 2) { const text = `Careful! Now ${b.name} has no move at all. That is stalemate, a draw. Want to look again?`; setBusy(true); setWarn({ text, sq: u.slice(2, 4) }); autoSay(text); sfx('oops'); return; }
+    if (e) { finish(e); return; } if (cap && Math.random() < 0.6) chat(pick(b.say.ouch));
     if (s.coach) {
       const id = ++turnId.current; setBusy(true); const [A, B] = [await think(before, { ms: 220, variant: M.engine, checks: ch }), await think(g.current.fen(), { ms: 220, variant: M.engine, checks: [...checks.current] })]; if (!alive.current || id !== turnId.current) return;
       const a = A[0], z = B[0];
@@ -105,10 +111,10 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     void botTurn();
   };
   const back = (n: number) => { turnId.current++; for (let i = 0; i < n && moves.current.length; i++) { const wasCheck = g.current.inCheck(); g.current.undo(); if (wasCheck) checks.current[g.current.turn]--; moves.current.pop(); } helped.current = true; setWarn(null); setArrow([]); setBusy(false); store(); re(); };
-  const hint = async () => { const f = g.current.fen(); setPip('Let me think...'); const L = await think(f, { ms: 700, variant: M.engine, checks: [...checks.current] }); if (!alive.current || f !== g.current.fen() || !L[0]) return; helped.current = true; store(); if (arrow.length || pip.startsWith('Look')) { setArrow([L[0].move.slice(0, 4)]); setPip('I would play this.'); } else { const q = NM[g.current.b[g.current.find(L[0].move)! & 63] & 7]; setPip(`Look at your ${q} on ${L[0].move.slice(0, 2)}. Tap Hint again to see the move.`); } };
+  const hint = async () => { const f = g.current.fen(); setPip('Let me think...'); const L = await think(f, { ms: 700, variant: M.engine, checks: [...checks.current] }); if (!alive.current || f !== g.current.fen() ) return; if (!L[0]) { setPip('I am not sure. What do you think?'); return; } helped.current = true; store(); if (arrow.length || pip.startsWith('Look')) { setArrow([L[0].move.slice(0, 4)]); setPip('I would play this.'); } else { const q = NM[g.current.b[g.current.find(L[0].move)! & 63] & 7]; setPip(`Look at your ${q} on ${L[0].move.slice(0, 2)}. Tap Hint again to see the move.`); } };
   const c = g.current, last = moves.current[moves.current.length - 1] ?? null; const sans = useMemo(() => { const x = new Chess(s.start); return moves.current.map((u) => { const m = x.find(u)!; const t = x.san(m); x.make(m); return t; }); }, [moves.current.length]);
   const threat = s.coach && !busy && !end && c.inCheck() ? 'Check! Move your king, block, or take the attacker.' : '';
-  const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null;
+  const next = BOTS.find((x) => x.level > b.level && !wins(p, x.id)); const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null;
   // On a small screen the warning can land below the edge, so bring it up.
   const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (warn || pip) tips.current?.scrollIntoView({ block: 'nearest' }); }, [warn, pip]);
   const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.length]);
@@ -121,13 +127,13 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
           <div class="player me"><Bird outfit={p.outfit} size={48} mood={res === 'win' ? 'cheer' : 'happy'} /><div class="talk"><b>{p.name}</b><p>{end ? '' : c.turn === mine && !busy ? 'Your turn' : ''}</p></div><Lost g={c} start={s.start} side={(1 - mine) as Color} set={p.pieces} /></div>
         </div>
         <div class="side">
-          <div ref={tips}>{warn ? <Pip text={warn.text} mood="oops" speak={false}><div class="row"><Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={() => { setWarn(null); void botTurn(); }}>Keep it</Btn></div></Pip> : s.coach && !end && (pip || threat) ? <Pip text={pip || threat} speak={!!pip && !pip.startsWith('Let')} mood="think" /> : null}</div>
+          <div ref={tips}>{warn ? <Pip text={warn.text} mood="oops" speak={false}><div class="row"><Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={() => { setWarn(null); const e = gameEnd(g.current, M.engine, checks.current); if (e) finish(e); else void botTurn(); }}>Keep it</Btn></div></Pip> : s.coach && !end && (pip || threat) ? <Pip text={pip || threat} speak={!!pip && !pip.startsWith('Let')} mood="think" /> : null}</div>
           <div class="moves" ref={listRef} aria-label="Moves">{sans.length ? sans.map((t, i) => <span key={i} class={i === sans.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div>
-          <div class="row tools">{end ? <><Btn kind="gold" href={M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? `#/review/${s.id}` : '#/play'}>{M.id !== 'pawnrace' ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy} onClick={hint}>Hint</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>
+          <div class="row tools">{end ? <><Btn kind="gold" href={M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? `#/review/${s.id}` : '#/play'}>{M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy} onClick={hint}>Hint</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>
         </div>
       </div>
       {ask && <Sheet label="Stop the game?" onClose={() => setAsk(false)}><h2>Stop this game?</h2><p>You can also go back and carry on later. {b.name} will wait for you.</p><div class="row center"><Btn onClick={() => setAsk(false)}>Keep playing</Btn><Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: (1 - mine) as Color, reason: 'resign' }); }}>Give up</Btn></div></Sheet>}
-      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<div class="versus"><Bird outfit={p.outfit} size={110} mood={res === 'win' ? 'cheer' : 'happy'} /><Critter kind={b.animal} size={110} /></div><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.{res === 'loss' && ' Every game makes you stronger.'}</p>{out && <p class="earned"><Icon n="star" /> {out.stars} <Icon n="gem" /> {out.gems}</p>}<div class="row center">{M.id !== 'pawnrace' && moves.current.length > 3 && <Btn kind="gold" href={`#/review/${s.id}`}>Look back with Pip</Btn>}<Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></div></Sheet>}
+      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<div class={`versus ${res === 'win' ? 'won' : ''}`}><Bird outfit={p.outfit} size={110} mood={res === 'win' ? 'cheer' : 'happy'} /><Critter kind={b.animal} size={110} /></div><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.{res === 'loss' && ' Every game makes you stronger.'}</p>{out && <p class="earned"><Icon n="star" /> {out.stars} <Icon n="gem" /> {out.gems}</p>}<div class="row center">{M.id !== 'pawnrace' && moves.current.length > 3 && <Btn kind="gold" href={`#/review/${s.id}`}>Look back with Pip</Btn>}{res === 'win' && M.id === 'chess' && next && <Btn kind={moves.current.length > 3 ? 'main' : 'gold'} href={`#/setup/${next.id}`}>Meet {next.name}</Btn>}<Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></div></Sheet>}
     </main>
   );
 }
@@ -138,25 +144,26 @@ export function Games() {
 }
 
 export function Review({ id, plain }: { id: string; plain?: boolean }) {
-  const p = useMe(), s = p.games.find((x) => x.id === id); const [ps, setPs] = useState<Ply[] | null>(null), [n, setN] = useState(0), [at, setAt] = useState(-1), [tryIt, setTry] = useState<{ fen: string; msg: string; ok?: boolean; last?: string; arrow?: string[] } | null>(null), [flip, setFlip] = useState(false); const alive = useRef(true);
+  const p = useMe(), s = p.games.find((x) => x.id === id); const [ps, setPs] = useState<Ply[] | null>(null), [n, setN] = useState(0), [at, setAt] = useState(-1), [tryIt, setTry] = useState<{ fen: string; msg: string; ok?: boolean; last?: string; arrow?: string[] } | null>(null), [flip, setFlip] = useState(false), [bad, setBad] = useState(0); const alive = useRef(true);
   const V = s ? modeById(s.variant) : MODES[0];
   useEffect(() => {
     alive.current = true; if (!s) return;
     if (plain) { const g = new Chess(s.start); setPs(s.moves.map((u) => { const m = g.find(u)!, san = g.san(m), by = g.turn; g.make(m); return { uci: u, san, fen: g.fen(), by, cp: 0, best: '', bestSan: '', loss: 0, grade: 'good', note: '' } as Ply; })); }
-    else void review(s.start, s.moves, V.engine, setN, () => alive.current, s.moves.length > 90 ? 90 : 160).then((r) => { if (!r) return; setPs(r); update((q) => { const x = q.games.find((y) => y.id === id); if (x && x.accuracy === undefined) { x.accuracy = accuracy(r, s.me as Color); q.reviews++; reward(q, 2, 2, 'Good thinking!'); } }); });
+    else void review(s.start, s.moves, V.engine, setN, () => alive.current, s.moves.length > 90 ? 90 : 160).then((r) => { if (!r) return; setPs(r); update((q) => { const x = q.games.find((y) => y.id === id); if (x && x.accuracy === undefined) { x.accuracy = accuracy(r, s.me as Color); q.reviews++; reward(q, 2, 2, 'Good thinking!'); } }); }).catch(() => { if (alive.current) setBad(-1); });
     return () => { alive.current = false; };
-  }, [id]);
+  }, [id, Math.max(0, bad)]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!ps || (e.target as HTMLElement).closest('.board,input,textarea')) return; if (e.key === 'ArrowLeft') setAt((a) => Math.max(-1, a - 1)); if (e.key === 'ArrowRight') setAt((a) => Math.min(ps.length - 1, a + 1)); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [ps]);
   useEffect(() => { setTry(null); if (ps && at >= 0) { const q = ps[at]; if (!plain && s && q.by === s.me) autoSay(q.note); } }, [at]);
   const row = useRef<HTMLDivElement>(null); useEffect(() => { const el = row.current?.querySelector<HTMLElement>('.on'); if (el && row.current) row.current.scrollTo({ left: el.offsetLeft - row.current.clientWidth / 2, top: el.offsetTop - row.current.clientHeight / 2 }); }, [at]);
   if (!s) return <main class="page"><Top title="Look back" back="#/games" /><p>I could not find that game.</p></main>;
   const b = botById(s.bot), mine = s.me as Color;
+  if (bad < 0) return <Trouble text="I could not think that game through. Shall we try again?" again={() => setBad(Date.now())} />;
   if (!ps) return <main class="page finish"><Bird outfit={p.outfit} round={false} size={150} mood="think" /><h1>Pip is looking at your game</h1><div style={{ width: 'min(340px,80vw)' }}><Bar v={n} max={s.moves.length} label="Looking at the game" /></div><p class="muted">Move {Math.ceil(n / 2)} of {Math.ceil(s.moves.length / 2)}</p><Btn kind="plain" href="#/games">Stop</Btn></main>;
   const my = ps.filter((x) => x.by === mine), cur = at >= 0 ? ps[at] : null, weak = cur && cur.by === mine && ['oops', 'uhoh', 'ok'].includes(cur.grade); const bads = ps.map((x, i) => (x.by === mine && (x.grade === 'oops' || x.grade === 'uhoh') ? i : -1)).filter((i) => i >= 0); const nextBad = bads.find((i) => i > at); const count = (g: Grade) => my.filter((x) => x.grade === g).length; const prevFen = at > 0 ? ps[at - 1].fen : s.start;
   const attempt = async (u: string) => {
     if (!cur || !tryIt || tryIt.ok) return; const g = new Chess(prevFen); const san = g.san(g.find(u)!); g.play(u); moveSound(g); const f = g.fen();
     if (u === cur.best) { sfx('good'); setTry({ fen: f, last: u, ok: true, msg: `Yes! ${san} is the best move.` }); return; }
-    setTry({ ...tryIt, fen: f, last: u, msg: 'Let me look...' }); const e = gameEnd(g, V.engine); const L = e ? [{ score: e.winner === mine ? -30000 : 0 }] : await think(f, { ms: 400, variant: V.engine }); if (!alive.current) return; const A = await think(prevFen, { ms: 400, variant: V.engine });
+    setTry({ ...tryIt, fen: f, last: u, msg: 'Let me look...' }); const e = gameEnd(g, V.engine); const L = e ? [{ score: e.winner === mine ? -30000 : 0 }] : await think(f, { ms: 400, variant: V.engine }); if (!alive.current) return; const A = await think(prevFen, { ms: 400, variant: V.engine }); if (!alive.current) return; if (!L[0] || !A[0]) { setTry(null); return; }
     const loss = winPct(A[0].score) - winPct(-L[0].score); if (loss < 5) { sfx('good'); setTry({ fen: f, last: u, ok: true, msg: `Good one! ${san} is strong too.` }); } else { sfx('oops'); setTry({ fen: prevFen, msg: 'There is something even better. Try again!', arrow: tryIt.msg.startsWith('There') ? [cur.best.slice(0, 4)] : undefined }); }
   };
   const evalNow = cur ? cur.cp : 20, W = Math.max(1, ps.length - 1), pts = ps.map((x, i) => `${(i / W) * 100},${100 - winPct(x.cp)}`);

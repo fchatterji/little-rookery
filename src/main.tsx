@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
-import { useRoute, Btn, Sheet } from './ui/common';
+import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
 import { Home, Who, Purse, Logo } from './screens/Home';
@@ -78,7 +78,7 @@ function App() {
         <a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a>
         <div class="nav-purse"><Purse p={p} /></div>
       </nav>
-      <Screen key={r[0]} r={r} />
+      <Safe key={r.join('/')}><Screen key={r[0]} r={r} /></Safe>
       {over && <Break />}
       {fresh && !focus && <div class="fresh" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
       {!storageOk && <div class="fresh" role="alert">This browser is not saving progress. Private windows often block it.</div>}
@@ -87,11 +87,12 @@ function App() {
 }
 function Break() {
   const [q] = useState(() => [6 + Math.floor(Math.random() * 4), 6 + Math.floor(Math.random() * 4)]), [v, setV] = useState(''), [ask, setAsk] = useState(false); const p = me();
-  return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
+  return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
 }
 function Toasts() {
   const t = useToasts();
   return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind === 'reward' ? '' : 'badge'}`}>{x.kind === 'badge' ? <><BadgePic icon={BADGES.find((b) => b.id === x.badge)?.icon ?? 'star'} color={BADGES.find((b) => b.id === x.badge)?.color ?? '#f5a524'} size={46} /><span><small>New badge</small><b>{x.text}</b></span></> : x.kind === 'level' ? <><BadgePic icon="home" color="#2f9488" size={46} /><span><small>Your nest grew!</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
+keepFocus();
 startPwa();
