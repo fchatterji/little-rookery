@@ -1,7 +1,7 @@
 import { GYM, PARTS, WORDS } from '../content/training';
 import { Btn, Pip, Top, Stars } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Card } from './Puzzles';
+import { Card } from '../ui/small';
 import { gymStars } from '../core/gym';
 import { LEVELS } from '../core/vision';
 import { GAME_GROUPS } from './Vision';

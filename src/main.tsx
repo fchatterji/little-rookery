@@ -6,23 +6,28 @@ import './styles/lessons.css';
 import './styles/puzzles.css';
 import './styles/play.css';
 import './styles/motion.css';
-import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
+import { useRoute, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
 import { Home, Who, Purse, Logo } from './screens/Home';
-import { Learn, LessonPlayer, RankTest, Certificate, Notebook, WarmUp } from './screens/Learn';
-import { Puzzles, Worlds, World, WorldStop, Story, Chapter, Practice, Themes, Riddles, RiddleRun, Daily, Missed, Race, Survival } from './screens/Puzzles';
-import { Play, Setup, Game, Games, Review, OwnPuzzles } from './screens/Play';
-import { Openings } from './screens/Openings';
-import { Train, Gym, Vision, Words, FreeBoard } from './screens/Train';
-import { Me, Shop, Badges, Grownups } from './screens/Me';
-import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, toast } from './state/store';
+import './content/worlds2'; // Home shows the world a child is in, and it can be one of these
+import { loadSteps } from './content/lessons';
+import { part, loadParts } from './ui/parts';
+import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast } from './state/store';
 import { earnedNow } from './content/badges';
-import { startPwa, useInstall, applyUpdate } from './pwa';
+import { startPwa, useInstall, applyUpdate, standalone } from './pwa';
 import { startMotion } from './ui/motion';
 import { Toasts } from './ui/notes';
 
 setBadgeCheck(earnedNow);
+
+const L = part(() => import('./screens/Learn')), P = part(() => import('./screens/Puzzles')), G = part(() => import('./screens/Play')), T = part(() => import('./screens/Train')), O = part(() => import('./screens/Openings')), M = part(() => import('./screens/Me'));
+const S = part(() => Promise.all([import('./screens/Learn'), loadSteps()]).then((x) => x[0])); // these show what is in a lesson
+const Learn = L('Learn'), RankTest = L('RankTest'), Certificate = L('Certificate'), LessonPlayer = S('LessonPlayer'), Notebook = S('Notebook'), WarmUp = S('WarmUp');
+const Puzzles = P('Puzzles'), Worlds = P('Worlds'), World = P('World'), WorldStop = P('WorldStop'), Story = P('Story'), Chapter = P('Chapter'), Practice = P('Practice'), Themes = P('Themes'), Riddles = P('Riddles'), RiddleRun = P('RiddleRun'), Daily = P('Daily'), Missed = P('Missed'), Race = P('Race'), Survival = P('Survival');
+const Play = G('Play'), Setup = G('Setup'), Game = G('Game'), Games = G('Games'), Review = G('Review'), OwnPuzzles = G('OwnPuzzles'), Openings = O('Openings');
+const Train = T('Train'), Gym = T('Gym'), Vision = T('Vision'), Words = T('Words'), FreeBoard = T('FreeBoard');
+const Me = M('Me'), Shop = M('Shop'), Badges = M('Badges'), Grownups = M('Grownups');
 
 function Screen({ r }: { r: string[] }) {
   const [a, b, c] = r;
@@ -105,6 +110,11 @@ function Break() {
   return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
+if (!CSS.supports('width: 1cqw')) void import('./older');
 keepFocus();
+oneTap();
 startMotion();
-startPwa();
+// The copy for offline use comes last, so that it does not hold up what the child is waiting for.
+void Promise.race([loadParts(), new Promise((f) => setTimeout(f, 8000))]).then(startPwa);
+// Asks the browser not to clear the progress away. Firefox would show a question, so there only the installed app asks.
+if (getSave().profiles.length && (standalone() || !/firefox/i.test(navigator.userAgent))) void keepStorage();

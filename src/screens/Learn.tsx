@@ -9,7 +9,7 @@ import { burst, calm, middle, useScript } from '../ui/motion';
 import { BOTS } from '../content/bots';
 import { Solver } from '../ui/Solver';
 import { StepView } from './Steps';
-import { Card } from './Puzzles';
+import { Card, NestEgg, mix } from '../ui/small';
 import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
@@ -55,21 +55,6 @@ export function Learn() {
 }
 /** Drawings on the blackboard behind the next lesson. */
 const Chalk = () => <svg class="chalk" viewBox="0 0 400 190" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".17"><path d="M205 34h12v9h9v-9h12v9h9v-9h12v18q0 6-6 6h-42q-6 0-6-6zM212 60l-4 34h48l-4-34M200 102h64" /><path d="M352 26l6 13 14 2-10 10 2 14-12-7-13 7 3-14-10-10 14-2zM40 150q30-30 62-14m-12-8l12 8-10 11M196 148h52v26h-52zM222 148v26M196 161h52M330 96q24 8 30 40m-10-9l10 9 7-12" /><circle cx="152" cy="30" r="13" /><path d="M146 44l-7 26h26l-7-26M134 76h36" /></g><path d="M0 184h400v6H0z" fill="#00000026" /><path d="M250 182h26M284 183h14" stroke="#ffe27a" stroke-width="5" stroke-linecap="round" /></svg>;
-/** A little picture that grows from egg to rook as the ranks go up. */
-export function NestEgg({ i, size = 56 }: { i: number; size?: number }) {
-  const c = RANKS[i].color;
-  return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
-      <circle cx="32" cy="32" r="31" fill="#fff" /><g stroke="#22304a" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round">
-        {i === 0 && <><path d="M32 12c9 0 14 12 14 20a14 14 0 0 1-28 0c0-8 5-20 14-20z" fill={c} /><circle cx="27" cy="28" r="2.500" fill="#fff" stroke="none" /><circle cx="37" cy="34" r="3" fill="#fff" stroke="none" /></>}
-        {i === 1 && <><circle cx="32" cy="27" r="12" fill={c} /><path d="M17 32l5 5 5-5 5 5 5-5 5 5 5-5c0 10-6 16-15 16s-15-6-15-16z" fill="#fff" /><circle cx="28" cy="25" r="1.600" fill="#22304a" /><circle cx="36" cy="25" r="1.600" fill="#22304a" /><path d="M30 29h4l-2 3z" fill="#fff" /></>}
-        {i >= 2 && <><path d={['M14 34q-4-8 0-12 6 2 10 8M50 34q4-8 0-12-6 2-10 8', 'M16 32Q6 26 6 16q12 2 20 12M48 32q10-6 10-16-12 2-20 12', 'M16 32Q4 28 3 14q14 0 24 14M48 32q12-4 13-18-14 0-24 14', 'M16 34Q4 30 2 14q14 0 25 14M48 34q12-4 14-20-14 0-25 14', 'M16 36Q2 32 1 12q15 0 26 16M48 36q14-4 15-24-15 0-26 16'][i - 2]} fill={c} /><path d="M32 18c10 0 14 8 14 16s-5 14-14 14-14-6-14-14 4-16 14-16z" fill={c} /><path d="M32 30c6 0 9 4 9 9s-4 9-9 9-9-4-9-9 3-9 9-9z" fill="#fff" stroke="none" opacity=".8" /><circle cx="27" cy="27" r="1.700" fill="#22304a" /><circle cx="37" cy="27" r="1.700" fill="#22304a" /><path d="M29 31h6l-3 4z" fill="#f5b52e" /></>}
-        {i > 4 && <path d="M23 18l-2-10 6 4 5-6 5 6 6-4-2 10z" fill="#f5b52e" />}
-      </g>
-    </svg>
-  );
-}
-
 export function LessonPlayer({ id }: { id: string }) {
   const lesson = lessonById(id); const p = useMe(); const place = p.place?.id === id && lesson && p.place.i < lesson.steps.length ? p.place : null;
   const [i, setI] = useState(place?.i ?? 0); const [done, setDone] = useState(false); const slips = useRef(place?.slips ?? 0);
@@ -145,7 +130,7 @@ function Promotion({ i, good, children }: { i: number; good: number; children: C
   return <main class={`page finish ceremony k${k} ${up ? 'is-new' : ''}`} style={{ '--c': r.color }} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>{up && <><Aloud text={title} /><Confetti n={70} /></>}
     <div class="theatre"><i class="cone" /><i class="cone b" /><i class="sunrays" /><i class="hoop" />
       {[0, 1, 2, 3].map((j) => <span key={j} class={`fan f${j}`}><Critter kind={BOTS[(i * 2 + j * 3) % BOTS.length].animal} size="100%" bare mood={up ? 'cheer' : 'happy'} /></span>)}
-      <svg class="podium" viewBox="0 0 160 70" aria-hidden="true"><path d="M8 70V34h144v36z" fill="color-mix(in srgb, var(--c) 78%, #22304a)" /><path d="M36 34V14h88v20z" fill="var(--c)" /><path d="M36 14h88v6H36zM8 34h144v6H8z" fill="#fff" opacity=".35" /></svg>
+      <svg class="podium" viewBox="0 0 160 70" aria-hidden="true"><path d="M8 70V34h144v36z" fill={mix(r.color, 78)} /><path d="M36 34V14h88v20z" fill="var(--c)" /><path d="M36 14h88v6H36zM8 34h144v6H8z" fill="#fff" opacity=".35" /></svg>
       <span class="hero-bird"><Bird outfit={p.outfit} round={false} size="100%" mood={up ? 'cheer' : 'think'} /></span>
       <span ref={pic} class="rank-pic"><span class="was">{i ? <NestEgg i={i - 1} size={104} /> : <svg viewBox="0 0 64 64" width="104" height="104" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff" /><path d="M32 12c9 0 14 12 14 20a14 14 0 0 1-28 0c0-8 5-20 14-20z" fill="#e6edf1" stroke="#22304a" stroke-width="2.200" /></svg>}</span><span class="now"><NestEgg i={i} size={104} /></span></span>
       <i class="curtain" /><i class="curtain b" /><i class="pelmet" /></div>
@@ -155,5 +140,5 @@ export function Certificate({ id }: { id: string }) {
   const p = useMe(), i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], when = r && p.tests[r.id];
   if (!when) return <main class="page"><Top title="Certificate" back="#/learn" /><p>Pass the test to get this certificate.</p></main>;
   return <main class="page"><Top title="Certificate" back="#/learn"><Btn icon="print" onClick={() => print()}>Print</Btn></Top>
-    <article class="cert" style={{ '--c': r.color }}><NestEgg i={i} size={110} /><small>Little Rookery</small><h2>{r.name}</h2><p>This certificate is proudly given to</p><h1>{p.name}</h1><p>for learning: {r.about.toLowerCase()}.</p><div class="cert-foot"><span>{new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><Bird outfit={p.outfit} size={84} /><span>Pip, head of the nest</span></div><svg class="seal" viewBox="0 0 80 80" aria-hidden="true"><path d="M26 46L16 78l12-5 7 7 8-28zM54 46l10 32-12-5-7 7-8-28z" fill="color-mix(in srgb, var(--c) 70%, #22304a)" /><circle cx="40" cy="32" r="28" fill="var(--c)" stroke="#fff" stroke-width="3" stroke-dasharray="6 4" /><path d="M26 20h6v4h5v-4h6v4h5v-4h6v11q0 4-4 4H30q-4 0-4-4zM31 37h18l3 9H28z" fill="#fff" /></svg></article></main>;
+    <article class="cert" style={{ '--c': r.color }}><NestEgg i={i} size={110} /><small>Little Rookery</small><h2>{r.name}</h2><p>This certificate is proudly given to</p><h1>{p.name}</h1><p>for learning: {r.about.toLowerCase()}.</p><div class="cert-foot"><span>{new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><Bird outfit={p.outfit} size={84} /><span>Pip, head of the nest</span></div><svg class="seal" viewBox="0 0 80 80" aria-hidden="true"><path d="M26 46L16 78l12-5 7 7 8-28zM54 46l10 32-12-5-7 7-8-28z" fill={mix(r.color, 70)} /><circle cx="40" cy="32" r="28" fill="var(--c)" stroke="#fff" stroke-width="3" stroke-dasharray="6 4" /><path d="M26 20h6v4h5v-4h6v4h5v-4h6v11q0 4-4 4H30q-4 0-4-4zM31 37h18l3 9H28z" fill="#fff" /></svg></article></main>;
 }

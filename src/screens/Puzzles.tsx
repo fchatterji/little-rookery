@@ -13,6 +13,7 @@ import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
 import { riddles, pickPuzzle, pickRiddle, dailyPuzzle, byId, kindOf, isRiddle, type Item, type Puzzle } from '../core/library';
 import { currentWorld, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE, REST, RIDDLE_AT, rankNow, hostOf } from '../core/pace';
 import { Say as Show } from './Steps';
+import { Card } from '../ui/small';
 import { note } from './Journey';
 import { sfx } from '../core/sound';
 import { useMe, me, update, reward, log, today, streak } from '../state/store';
@@ -43,10 +44,6 @@ export function Puzzles() {
     </main>
   );
 }
-export function Card({ to, icon, c, t, d, done, art }: { to: string; icon?: string; c: string; t: string; d: string; done?: boolean; art?: preact.ComponentChildren }) {
-  return <a class="card" href={to} style={{ '--c': c }} onClick={() => sfx('tap')}><span class="card-ic">{art ?? <Icon n={icon!} size={32} />}</span><span><b>{t}</b><small>{d}</small></span>{done && <Icon n="check" class="done" />}</a>;
-}
-
 /** One of something, five at a time, with a list of the five at the end. */
 interface Did { name: string; clean: boolean }
 const Five = ({ did }: { did: Did[] }) => <ul class="five">{did.map((x, i) => <li key={i} class={x.clean ? 'on' : ''}><Icon n={x.clean ? 'star' : 'again'} size={20} />{x.name}</li>)}</ul>;
