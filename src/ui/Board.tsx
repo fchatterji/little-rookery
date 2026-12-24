@@ -59,7 +59,7 @@ export function Board(q: BoardProps) {
   const [cur, setCur] = useState<number | null>(null); const was = useRef<number | null>(null); // where the keyboard was last
   const [promo, setPromo] = useState<string | null>(null);
   const [held, setHeld] = useState<number | null>(null); // the square of the piece that hangs on the finger
-  const drag = useRef<{ s: number; key: number; x: number; y: number; on: boolean; r: DOMRect; at: [number, number]; tilt: number } | null>(null);
+  const drag = useRef<{ id: number; s: number; key: number; x: number; y: number; on: boolean; r: DOMRect; at: [number, number]; tilt: number } | null>(null);
   const before = useRef(useMemo(() => (q.quiet ? null : prior(flip)), [])), sprites = useRef<Sprite[]>(before.current?.list ?? []);
   const own = useRef(false), lifted = useRef<number | null>(null), marks = useRef<Record<string, string>>({}), stars = useRef<string[]>([]);
   const g = useMemo(() => { const c = new Chess(q.fen); for (const r of q.rocks ?? []) c.b[sqOf(r)] = c.turn ? 9 : 1; return c; }, [q.fen, q.rocks]);
@@ -99,7 +99,7 @@ export function Board(q: BoardProps) {
   const shut = () => { setPromo(null); if (root.current?.contains(document.activeElement)) root.current.focus({ preventScroll: true }); };
   const refuse = (s: number) => { fx.current!.no(keyOf(s)); sfx('nope'); };
   /** A piece is picked up. One that cannot go anywhere says so. */
-  const pick = (s: number) => { setSel(s); if (g.legal(s).length) sfx('lift'); else refuse(s); };
+  const pickedAt = useRef(0); const pick = (s: number) => { pickedAt.current = performance.now(); setSel(s); if (g.legal(s).length) sfx('lift'); else refuse(s); };
   const press = (s: number) => {
     fx.current!.touch(); if (q.onTap) { q.onTap(sqName(s)); return; }
     if (can === null) return;
@@ -109,11 +109,14 @@ export function Board(q: BoardProps) {
   const downSel = useRef<number | null>(null), justPicked = useRef(false);
   const down = (e: PointerEvent) => {
     justPicked.current = false; // a new touch, so its click counts
-    if (promo || (e.button ?? 0) > 0) return; const s = at(e); if (s < 0) return; fx.current!.touch();
+    if (promo || (e.button ?? 0) > 0) return;
+    // One finger plays. A second one, or the palm of the hand, must not take the piece away from the first.
+    if (drag.current) { if (!e.isPrimary) return; letGo(false); }
+    const s = at(e); if (s < 0) return; fx.current!.touch();
     if (q.onTap || can === null) return;
     if (mine(s)) {
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); if (s !== sel) { e.preventDefault(); downSel.current = null; pick(s); }
-      drag.current = { s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: root.current!.getBoundingClientRect(), at: xy(s), tilt: 0 };
+      drag.current = { id: e.pointerId, s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: root.current!.getBoundingClientRect(), at: xy(s), tilt: 0 };
     }
   };
   /** Lights up the piece or the square under the pointer, without drawing the board again. */
@@ -124,7 +127,7 @@ export function Board(q: BoardProps) {
     el?.setAttribute('data-near', ''); aimed.current = { s, el };
   };
   const move = (e: PointerEvent) => {
-    const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; }
+    const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; } if (d.id !== e.pointerId) return;
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key); setHeld(d.s); }
     const w = d.r.width / 8, px = (e.clientX - d.r.left) / w - 0.5, py = (e.clientY - d.r.top) / w - 0.8;
     d.tilt = Math.max(-16, Math.min(16, d.tilt * 0.75 + (px - d.at[0]) * 26)); d.at = [px, py]; fx.current!.drag(d.at, d.tilt); point(at(e));
@@ -132,7 +135,7 @@ export function Board(q: BoardProps) {
   /** The hand opens. `to` is false when nothing was meant by it. */
   function letGo(refused: boolean) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(d.key, d.at, xy(d.s), refused); } }
   const up = (e: PointerEvent) => {
-    const d = drag.current; if (!d) return;
+    const d = drag.current; if (!d || d.id !== e.pointerId) return;
     if (!d.on) { drag.current = null; return; }
     const t = at(e); justPicked.current = true; setTimeout(() => (justPicked.current = false), 30);
     const tried = t >= 0 && t !== d.s, ok = tried && go(d.s, t); if (tried && !ok) sfx('nope'); else if (!tried) sfx('put'); letGo(!ok);
@@ -141,6 +144,7 @@ export function Board(q: BoardProps) {
   const click = (e: MouseEvent) => {
     if (promo || justPicked.current) return; const s = at(e as PointerEvent); if (s < 0) return;
     if (!q.onTap && can !== null && downSel.current !== s && mine(s) && sel === s) { downSel.current = s; return; }
+    if (sel === s && performance.now() - pickedAt.current < 400) return; // children tap twice; that picks it up, not up and down again
     downSel.current = null; press(s);
   };
   const key = (e: KeyboardEvent) => {
@@ -160,7 +164,7 @@ export function Board(q: BoardProps) {
   return (
     <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge }}>
       <div ref={root} data-fen={q.fen} class={`board ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => letGo(false)} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.id === e.pointerId) letGo(false); }} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
         {Array.from({ length: 64 }, (_, i) => {
           const s = flip ? (i >> 3) * 8 + (7 - (i & 7)) : (7 - (i >> 3)) * 8 + (i & 7); const nm = sqName(s), mk = q.marks?.[nm];
           return (
@@ -190,5 +194,5 @@ export function Board(q: BoardProps) {
 /** An arrow that draws itself. Only its parts slide and stretch, so it costs nothing to show. */
 function Arrow({ from: [x, y], to: [x2, y2], kind, i }: { from: [number, number]; to: [number, number]; kind: string; i: number }) {
   const L = Math.hypot(x2 - x, y2 - y);
-  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': `${(L - 0.78) * 12.5}cqw`, '--i': i }}><i /><svg viewBox="0 0 34 48"><path d="M3 3L31 24 3 45z" /></svg></div>;
+  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': (L - 0.78) * 12.5, '--i': i }}><i /><svg viewBox="0 0 34 48"><path d="M3 3L31 24 3 45z" /></svg></div>;
 }

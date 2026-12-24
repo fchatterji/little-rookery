@@ -14,8 +14,9 @@ const depth = (r: string[]) => (TAB.includes(r[0] ?? '') ? 0 : (DEEP[r[0]] ?? 1)
 /** Where a new page comes from: further in from the right, back from the left, and along the row of tabs. */
 const way = (a: string[], b: string[]) => { const d = depth(b) - depth(a) || (depth(a) ? 1 : TAB.indexOf(b[0] ?? '') - TAB.indexOf(a[0] ?? '')); return d < 0 ? 'back' : 'on'; };
 let arrived = 0;
+const plain = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
 export function useRoute(): string[] {
-  const get = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const get = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(plain);
   const [r, set] = useState(get), was = useRef(r);
   useEffect(() => { const f = () => { hush(); const now = get(), root = document.documentElement; root.dataset.way = way(was.current, now); was.current = now; clearTimeout(arrived); arrived = window.setTimeout(() => { delete root.dataset.way; }, 750); set(now); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   return r;
@@ -110,7 +111,21 @@ export function keepFocus() {
   const soon = () => { for (const ms of [60, 350, 900, 1300]) setTimeout(find, ms); };
   document.addEventListener('keydown', (e) => { keys = true; if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') soon(); });
   document.addEventListener('pointerdown', () => { keys = false; });
-  window.addEventListener('hashchange', () => { if (keys) soon(); });
+  // A new page tells its name: in the title of the window, and to a screen reader, which hears nothing when the button it was on is gone.
+  const name = () => { const h = document.querySelector<HTMLElement>('main h1'), t = h?.textContent?.trim(); document.title = t && location.hash.length > 2 ? `${t} · Little Rookery` : 'Little Rookery'; if (h && !keys && lost()) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+  const here = () => { if (keys) soon(); for (const ms of [250, 1000]) setTimeout(name, ms); }; window.addEventListener('hashchange', here); window.addEventListener('page-here', here); setTimeout(name, 600);
+}
+/** Children tap twice, and hold a key down. When the first tap already changed the page under the finger, the second one was not meant for what is there now. */
+export function oneTap() {
+  let last = { t: -1e4, x: 0, y: 0, on: null as Element | null };
+  const thing = (e: Element | null) => e?.closest('button, a, input, label, .board') ?? null;
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.detail) return; // from a keyboard or a screen reader
+    const on = thing(e.target as Element);
+    if (e.timeStamp - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30 && on && on !== last.on && thing(document.elementFromPoint(last.x, last.y)) !== last.on) { e.preventDefault(); e.stopPropagation(); return; }
+    last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on };
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).matches('button, a')) e.preventDefault(); }, true);
 }
 /** Loads something and shows a friendly message if it fails. */
 export function useLoad<T>(f: () => Promise<T>, deps: unknown[]): [T | null, boolean, () => void] {
