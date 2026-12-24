@@ -110,7 +110,7 @@ function Break() {
   return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
-if (!CSS.supports('width: 1cqw')) void import('./older');
+if (!CSS.supports('width', '1cqw')) void import('./older');
 keepFocus();
 oneTap();
 startMotion();

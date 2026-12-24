@@ -73,4 +73,4 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 
 ## What never changes for the sake of pace
 
-No lost stars, no timers on learning, no reminders to come back, nothing locked again. Old saves open with everything a child had: when steps are put into a lesson, `was` in the lesson says where each old step went.
+No lost stars, no timers on learning, no reminders to come back, nothing locked again. Old saves open with everything a child had. When steps of a lesson are added, moved or removed, `scripts/places.ts` works out where each old step went and writes it to `src/content/moved.ts`.

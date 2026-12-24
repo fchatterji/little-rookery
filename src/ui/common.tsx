@@ -94,9 +94,14 @@ export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) 
 export function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return <label class="toggle"><span>{children}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => { set((e.target as HTMLInputElement).checked); sfx('tap'); }} /><b /></label>;
 }
-/** Pip walks on the spot. This only shows when something takes a while. */
-export const Loading = ({ text = 'Getting things ready...' }: { text?: string }) => { const ref = useSeen<HTMLDivElement>(); return <div ref={ref} class="loading waiting"><Bird outfit={PIP} round={false} size={110} move="walk" /><i class="ground" /><p>{text}</p></div>; };
-export const Trouble = ({ again, text = 'I could not open the puzzle box. Check the internet and try again.' }: { again: () => void; text?: string }) => <div class="loading"><Bird outfit={PIP} round={false} size={120} mood="oops" /><p>{text}</p><Btn onClick={again} icon="again">Try again</Btn></div>;
+/** Some pages show nothing but this at first. Then it is the main part of the page. */
+const useMain = (ref: { current: HTMLElement | null }) => useLayoutEffect(() => { if (!ref.current!.closest('main')) ref.current!.setAttribute('role', 'main'); }, []);
+/** Pip walks on the spot. This only shows when something takes a while. When it takes long there is a way out, because a page with a board has no menu on a phone. */
+export const Loading = ({ text = 'Getting things ready...' }: { text?: string }) => {
+  const ref = useSeen<HTMLDivElement>(), [long, setLong] = useState(false); useEffect(() => { const t = setTimeout(() => setLong(true), 7000); return () => clearTimeout(t); }, []); useMain(ref);
+  return <div ref={ref} class="loading waiting"><Bird outfit={PIP} round={false} size={110} move="walk" /><i class="ground" /><p>{long ? 'This takes a while. The internet is slow today.' : text}</p>{long && <Btn href="#/" kind="soft" icon="home">Fly home</Btn>}</div>;
+};
+export const Trouble = ({ again, text = 'I could not open the puzzle box. Check the internet and try again.' }: { again: () => void; text?: string }) => { const ref = useRef<HTMLDivElement>(null); useMain(ref); return <div ref={ref} class="loading"><Bird outfit={PIP} round={false} size={120} mood="oops" /><p role="alert">{text}</p><Btn onClick={again} icon="again">Try again</Btn><Btn href="#/" kind="plain">Fly home</Btn></div>; };
 /** If a screen breaks, the child still gets a way home. */
 export class Safe extends Component<{ children: ComponentChildren }, { bad: boolean }> {
   state = { bad: false };
@@ -107,7 +112,7 @@ export class Safe extends Component<{ children: ComponentChildren }, { bad: bool
 /** With a keyboard or a screen reader, focus must not get lost when a button goes away. It moves to the board, the next big button or the page title. */
 export function keepFocus() {
   let keys = false; const lost = () => { const a = document.activeElement; return !a || a === document.body || (a.matches('.board:not(.live)') && !!document.querySelector('.side .btn.big')); };
-  const find = () => { if (!lost()) return; const m = document.querySelector('.sheet') ?? document.querySelector('main'); if (!m) return; const t = m.querySelector<HTMLElement>('.board.live') ?? m.querySelector<HTMLElement>('.side .btn.big, .finish .btn, .loading .btn, .sheet .btn, .welcome .btn.gold, .option') ?? m.querySelector<HTMLElement>('h1, h2'); if (!t) return; if (/^H/.test(t.tagName)) t.tabIndex = -1; t.focus({ preventScroll: !t.matches('.btn') }); };
+  const find = () => { if (!lost()) return; const m = document.querySelector('.sheet') ?? document.querySelector('main, [role=main]'); if (!m) return; const t = m.querySelector<HTMLElement>('.board.live') ?? m.querySelector<HTMLElement>('.side .btn.big, .finish .btn, .loading .btn, .sheet .btn, .welcome .btn.gold, .option') ?? m.querySelector<HTMLElement>('h1, h2'); if (!t) return; if (/^H/.test(t.tagName)) t.tabIndex = -1; t.focus({ preventScroll: !t.matches('.btn') }); };
   const soon = () => { for (const ms of [60, 350, 900, 1300]) setTimeout(find, ms); };
   document.addEventListener('keydown', (e) => { keys = true; if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') soon(); });
   document.addEventListener('pointerdown', () => { keys = false; });
@@ -125,6 +130,7 @@ export function oneTap() {
     if (e.timeStamp - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30 && on && on !== last.on && thing(document.elementFromPoint(last.x, last.y)) !== last.on) { e.preventDefault(); e.stopPropagation(); return; }
     last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on };
   }, true);
+  document.addEventListener('touchstart', () => {}, { passive: true }); // an iPhone shows a button going down only when somebody listens
   document.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).matches('button, a')) e.preventDefault(); }, true);
 }
 /** Loads something and shows a friendly message if it fails. */
