@@ -3,7 +3,7 @@ import './browser';
 import { readFileSync } from 'node:fs';
 import type { Save, Profile } from '../src/state/store';
 import { LESSONS, RANKS } from '../src/content/lessons';
-import { parse } from '../src/core/library';
+import { parse, isRiddle, parseItem } from '../src/core/library';
 let bad = 0, n = 0; const ok = (c: unknown, ...a: unknown[]) => { n++; if (!c) { bad++; console.log('✗', ...a); } };
 const json = (f: string) => JSON.parse(readFileSync(`tests/${f}.json`, 'utf8')), same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const OLD: Record<string, Save> = json('old-saves');
@@ -11,10 +11,11 @@ const S = await import('../src/state/store'), P = await import('../src/core/pace
 // The rules of the old version, written out once more: what was open, and the nest level.
 const wasOpen = (p: Profile, i: number) => i <= p.startRank || !!p.tests[RANKS[i - 1].id] || !!p.tests[RANKS[i].id], wasWorld = (p: Profile, w: number) => w === 0 || w <= p.startRank || p.worlds[w - 1] >= 20;
 const wasLevel = (stars: number) => { let l = 1, need = 10; while (stars >= need) { stars -= need; l++; need = Math.min(120, need + 6); } return l; };
-const lib = new Set([...readFileSync('public/data/puzzles.txt', 'utf8').split('\n'), ...readFileSync('public/data/worlds.txt', 'utf8').split('\n')].map((l) => parse(l).id));
+const lib = new Set([...readFileSync('public/data/puzzles.txt', 'utf8').split('\n'), ...readFileSync('public/data/worlds.txt', 'utf8').split('\n')].map((l) => (l[0] === '!' ? parseItem(l) : parse(l))).filter((x) => !isRiddle(x)).map((x) => x.id));
 
 const check = (name: string, a: Profile, b: Profile) => {
-  for (const k of ['id', 'name', 'stars', 'gems', 'lessons', 'tests', 'worlds', 'badges', 'owned', 'outfit', 'board', 'pieces', 'bots', 'games', 'current', 'days', 'daily', 'egg', 'rating', 'solved', 'tried', 'bestRace', 'raceWins', 'bestSurvival', 'bestStreak', 'gym', 'vision', 'words', 'reviews', 'positions', 'set', 'startRank', 'seen', 'missed'] as (keyof Profile)[]) ok(same(a[k], b[k]), name, 'changed', k, a[k], b[k]);
+  for (const k of ['id', 'name', 'stars', 'gems', 'lessons', 'tests', 'badges', 'owned', 'outfit', 'board', 'pieces', 'bots', 'games', 'current', 'days', 'daily', 'egg', 'rating', 'solved', 'tried', 'bestRace', 'raceWins', 'bestSurvival', 'bestStreak', 'gym', 'vision', 'words', 'reviews', 'positions', 'set', 'startRank', 'seen', 'missed'] as (keyof Profile)[]) ok(same(a[k], b[k]), name, 'changed', k, a[k], b[k]);
+  ok(same(b.worlds.slice(0, a.worlds.length), a.worlds) && b.worlds.length === 12 && b.worlds.slice(a.worlds.length).every((x) => x === 0), name, 'lanterns moved', a.worlds, b.worlds); ok(same(b.riddles, a.riddles ?? {}) && b.tale === (a.tale ?? 0), name, 'riddles');
   ok(S.level(b.stars).level === wasLevel(a.stars), name, 'nest level', S.level(b.stars).level, wasLevel(a.stars));
   RANKS.forEach((_, i) => ok(!wasOpen(a, i) || P.rankOpen(b, i), name, 'rank closed', i)); a.worlds.forEach((_, w) => ok(!wasWorld(a, w) || P.worldOpen(b, w), name, 'world closed', w));
   ok(a.missed.every((x) => lib.has(x)), name, 'a puzzle in the try again box is gone'); ok(a.seen.every((x) => lib.has(x)), name, 'a seen puzzle is gone');

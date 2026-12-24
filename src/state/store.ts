@@ -20,6 +20,8 @@ export interface Profile {
   lessons: Record<string, number>; // best stars per lesson
   tests: Record<string, number>; // rank id -> date passed
   worlds: number[]; // puzzles solved in each world (0-30)
+  riddles: Record<string, [number, number]>; // kind -> solved without help, tried
+  tale: number; // 1 when the story of the journey has begun for this child
   rating: number; solved: number; tried: number;
   themes: Record<string, [number, number]>; // code -> solved, tried
   seen: string[]; missed: string[];
@@ -49,7 +51,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
   return {
     id: Math.random().toString(36).slice(2, 9), name, created: Date.now(),
     outfit: { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' }, owned: [], board: 'meadow', pieces: 'storybook',
-    startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: [0, 0, 0, 0, 0, 0, 0, 0],
+    startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: Array(12).fill(0), riddles: {}, tale: 0,
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
     positions: [], words: [], reviews: 0, bestStreak: 0, place: null, warm: {}, warmDay: '',
@@ -76,7 +78,7 @@ function repair(raw: any): Save {
     const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
     for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
     q.place = q.place && movePlace(q.place); q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
-    for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
+    for (const [k, len] of [['bots', 3], ['themes', 2], ['riddles', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
     q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
     q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));

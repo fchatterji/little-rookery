@@ -20,13 +20,23 @@ export function warmSteps(p: Profile, n = 5, day = today()) {
   return out;
 }
 
-export const worldOpen = (p: Profile, w: number) => w === 0 || w <= p.startRank || p.worlds[w - 1] >= 20;
+/** The journey as the child walks it. Worlds are saved by number, and the four that came later have the last numbers, so nobody's lanterns move. */
+export const ORDER = [0, 1, 2, 3, 4, 8, 5, 9, 6, 7, 10, 11];
+/** The first eight worlds open after the one with the number before. A later one opens after its neighbour on the road, so it never stands in the way of an old one. */
+export const BEFORE = [-1, 0, 1, 2, 3, 4, 5, 6, 4, 5, 7, 10];
+/** Later worlds are open from the start for a child who knows this rank already. */
+const SKIP = [0, 1, 2, 3, 4, 5, 6, 7, 5, 6, 9, 9];
+export const worldOpen = (p: Profile, w: number) => w === 0 || p.startRank >= SKIP[w] || p.worlds[BEFORE[w]] >= 20;
 /** Where the journey begins, for each starting rank. All worlds before it stay open. */
 export const FIRST_WORLD = [0, 0, 1, 2, 4, 5, 7];
 export function currentWorld(p: Profile) {
-  const todo = p.worlds.map((_, w) => w).filter((w) => worldOpen(p, w) && p.worlds[w] < 30);
-  return todo.find((w) => p.worlds[w] > 0) ?? todo.find((w) => w >= FIRST_WORLD[p.startRank]) ?? todo[0] ?? 7;
+  const todo = ORDER.filter((w) => worldOpen(p, w) && p.worlds[w] < 30), from = ORDER.indexOf(FIRST_WORLD[p.startRank]);
+  return todo.find((w) => p.worlds[w] > 0) ?? todo.find((w) => ORDER.indexOf(w) >= from) ?? todo[0] ?? 11;
 }
+/** The rank a child is working on. Riddles ask only for things that come up to there. */
+export const rankNow = (p: Profile) => { const t = nextTest(p); return t < 0 ? RANKS.length - 1 : t; };
+/** Which of the five puzzles of a round is a riddle: the middle one, as a change of air. */
+export const RIDDLE_AT = 2;
 
 export const wins = (p: Profile, id: string) => p.bots[id]?.[0] ?? 0;
 const pawnWins = (p: Profile, id: string) => p.games.filter((g) => g.bot === id && g.variant === 'pawnrace' && g.result === 'win').length;
@@ -48,7 +58,7 @@ export const playLink = (p: Profile) => `/setup/${suggested(p).id}${pawnsFirst(p
 export interface Next { text: string; to: string }
 export const eggReady = (p: Profile) => goalsDone(p) >= 2 && p.egg !== today();
 /** The rank whose lessons teach the tricks of each world. */
-export const WORLD_RANK = [0, 1, 3, 3, 3, 4, 4, 5];
+export const WORLD_RANK = [0, 1, 3, 3, 3, 4, 4, 5, 4, 4, 5, 6];
 /** Runs the journey far ahead of the lessons? Then practice, which adapts to the child, is the better thing to offer. The world itself stays open. */
 const ahead = (p: Profile, w: number) => { const t = nextTest(p); return t >= 0 && p.worlds[w] % 5 === 0 && WORLD_RANK[w] > t + 1; };
 const lantern = (p: Profile): Next => { const w = currentWorld(p); return p.worlds[w] >= 30 || ahead(p, w) ? { text: 'Puzzle practice', to: '/practice' } : { text: p.worlds[w] % 5 ? 'Finish a lantern' : 'Light a lantern', to: `/world/${w}/${Math.min(5, Math.floor(p.worlds[w] / 5))}` }; };
@@ -66,7 +76,7 @@ export function nextUp(p: Profile, lesson?: string): Next | null {
 }
 
 /** Tricks a world asks for, and the lesson that explains each. `at` is the puzzle where it first comes up. */
-const TRICKS: { w: number; at: number; id: string }[] = [{ w: 0, at: 0, id: 'snack' }, { w: 0, at: 17, id: 'mate' }, { w: 1, at: 0, id: 'mate' }, { w: 2, at: 0, id: 'fork' }, { w: 3, at: 0, id: 'skewer' }, { w: 3, at: 1, id: 'pin' }, { w: 4, at: 0, id: 'backrow' }, { w: 4, at: 3, id: 'matein2' }, { w: 5, at: 0, id: 'discover' }, { w: 5, at: 1, id: 'deflect' }, { w: 6, at: 1, id: 'sacrifice' }];
+const TRICKS: { w: number; at: number; id: string }[] = ([[0, 0, 'snack'], [0, 19, 'mate'], [1, 0, 'mate'], [2, 0, 'fork'], [3, 0, 'skewer'], [3, 1, 'pin'], [4, 0, 'backrow'], [4, 3, 'matein2'], [8, 0, 'promote'], [8, 4, 'square'], [5, 0, 'discover'], [5, 1, 'deflect'], [9, 0, 'threat'], [6, 1, 'sacrifice'], [7, 4, 'long'], [10, 0, 'double'], [10, 3, 'smother'], [11, 6, 'enpassant']] as const).map(([w, at, id]) => ({ w, at, id }));
 /** The trick to show before puzzle `n` of a world, if the child has not had that lesson yet. */
 export function meet(p: Profile, w: number, n: number) { const t = TRICKS.find((x) => x.w === w && x.at === n), l = t && LESSONS.find((x) => x.id === t.id); return l && l.rank >= p.startRank && !p.lessons[l.id] && !p.tests[RANKS[l.rank].id] ? l : null; }
 
@@ -82,6 +92,8 @@ export const practiceAim = (rating: number) => Math.max(330, rating - 180);
 export const quickShare = (rating: number) => Math.max(0.2, Math.min(1, 1 - (rating - 600) / 375));
 /** Three hearts: gentle steps at first, longer ones later. */
 export const heartsAim = (n: number) => Math.min(2200, 330 + 18 * Math.min(n, 15) + 26 * Math.max(0, n - 15));
+/** Three hearts: after so many puzzles there is a resting place, where a lost heart grows back. */
+export const REST = 10;
 export const raceAim = (rating: number, n: number) => Math.max(330, rating - 260) + n * 18;
 /** Seconds a race rival needs for one puzzle, from Dot to Old Ember. */
 export const raceSecs = (level: number) => 24 - (level - 1) * 1.47;
@@ -93,6 +105,18 @@ export function raceRival(p: Profile) {
 }
 /** The daily puzzle is the same for everybody in a band. The band lies 100 to 200 points below the child's score. */
 export const dailyBand = (rating: number) => Math.max(350, Math.min(1600, Math.floor(rating / 100 - 1) * 100));
+
+/** Every day of the week has a friend who brings the puzzle, and a kind of trick. Sunday first. */
+const HOSTS = [
+  { who: 'quill', name: 'Slow Sunday', themes: 'pstr', say: 'Only a few pieces are left on Sundays. Take a deep breath and think it through.' },
+  { who: 'otis', name: 'Mate Monday', themes: 'abc', say: 'A new week floats in! Let us start it with a checkmate.' },
+  { who: 'ziggy', name: 'Two for Tuesday', themes: 'ei', say: 'Ribbit! On Tuesdays I like two things at once. One jump, two targets!' },
+  { who: 'bramble', name: 'Straight Wednesday', themes: 'fg', say: 'Rows, columns, diagonals. Look along the lines today. Somebody stands in the way.' },
+  { who: 'fizz', name: 'Tricky Thursday', themes: 'hlnm', say: 'Ahoy! Today is a day for sneaky moves. Who is guarding what? Then pull him away!' },
+  { who: 'juniper', name: 'Brave Friday', themes: 'ow', say: 'Quick quick! Fridays are for brave moves. Sometimes you give something away to win.' },
+  { who: 'waffles', name: 'Snack Saturday', themes: 'dq', say: 'Snacks! I smell something that nobody guards. Can you find it too?' },
+];
+export const hostOf = (day: string) => HOSTS[new Date(day + 'T12:00').getDay()];
 
 // ---- how long ----
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
@@ -107,5 +131,7 @@ export function demoStarts(text: string, moves: number, calm = false): number[] 
 }
 /** Pauses in puzzles: before the other side starts, before it answers, and while a wrong move stands on the board. */
 export const OPENING_MOVE = 950, REPLY = 800, LOOK = 1000;
+/** How long the answer to a wrong move stays on the board. The words stay longer: they are still there when the child tries again, and a button ends the wait at once. */
+export const answerMs = (say: string) => Math.max(1800, Math.min(4200, readMs(say) * 0.6));
 /** How long a note about something earned stays up. */
 export const noteMs = (big: boolean, text: string) => (big ? 3000 : 1900) + words(text) * 450;

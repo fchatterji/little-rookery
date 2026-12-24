@@ -3,12 +3,13 @@ import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import './styles/board.css';
 import './styles/lessons.css';
+import './styles/puzzles.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
 import { Home, Who, Purse, Logo } from './screens/Home';
 import { Learn, LessonPlayer, RankTest, Certificate, Notebook, WarmUp } from './screens/Learn';
-import { Puzzles, Worlds, World, WorldStop, Practice, Themes, Daily, Missed, Race, Survival } from './screens/Puzzles';
+import { Puzzles, Worlds, World, WorldStop, Story, Chapter, Practice, Themes, Riddles, RiddleRun, Daily, Missed, Race, Survival } from './screens/Puzzles';
 import { Play, Setup, Game, Games, Review } from './screens/Play';
 import { Train, Gym, Vision, Words, FreeBoard } from './screens/Train';
 import { Me, Shop, Badges, Grownups, BadgePic } from './screens/Me';
@@ -31,6 +32,9 @@ function Screen({ r }: { r: string[] }) {
     case 'puzzles': return <Puzzles />;
     case 'worlds': return <Worlds />;
     case 'world': return c !== undefined ? <WorldStop key={b + c} w={+b} i={+c} /> : <World key={b} w={+b} />;
+    case 'story': return b ? <Chapter key={b} w={+b} /> : <Story />;
+    case 'riddles': return <Riddles />;
+    case 'riddle': return <RiddleRun key={b} kind={b} />;
     case 'practice': return <Practice key={b} theme={b} />;
     case 'themes': return <Themes />;
     case 'daily': return <Daily />;
@@ -55,8 +59,8 @@ function Screen({ r }: { r: string[] }) {
   }
 }
 const TABS = [['', 'Home', 'home'], ['learn', 'Lessons', 'learn'], ['puzzles', 'Puzzles', 'puzzle'], ['play', 'Play', 'play'], ['train', 'Training', 'gym']] as const;
-const GROUP: Record<string, string> = { lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
-const FOCUS = new Set(['lesson', 'warmup', 'game', 'practice', 'daily', 'missed', 'race', 'survival', 'test', 'gym', 'vision', 'review', 'replay', 'board']);
+const GROUP: Record<string, string> = { lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
+const FOCUS = new Set(['lesson', 'warmup', 'game', 'practice', 'riddle', 'daily', 'missed', 'race', 'survival', 'test', 'gym', 'vision', 'review', 'replay', 'board']);
 
 /** Counts minutes while the app is on screen, and gently stops when the daily limit is reached. */
 function useClock() {
