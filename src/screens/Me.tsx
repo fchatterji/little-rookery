@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Bar, Top, Toggle, Sheet } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, BODIES, HATS, GLASSES, NECKS, SCENES } from '../ui/critters';
@@ -7,7 +7,9 @@ import { BADGES } from '../content/badges';
 import { THEMES } from '../content/themes';
 import { RANKS, LESSONS } from '../content/lessons';
 import { BOTS } from '../content/bots';
-import { Purse, NewPlayer } from './Home';
+import { Purse, NewPlayer, Twigs } from './Home';
+import { Medal } from '../ui/notes';
+import { act, burst, calm, fly, middle } from '../ui/motion';
 import { Card } from './Puzzles';
 import { useMe, useStore, update, updateSave, exportSave, importSave, today, streak, level, type Outfit, type Profile } from '../state/store';
 import { sfx, canSpeak } from '../core/sound';
@@ -16,7 +18,7 @@ import { useInstall } from '../pwa';
 export function Me() {
   const p = useMe(), lv = level(p.stars);
   return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
-    <section class="nest big"><Bird outfit={p.outfit} size={170} /><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
+    <section class="nest big"><div class="nest-spot small"><Twigs /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
     <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
     <section class="panel"><h2>Settings</h2>
       <Toggle on={p.set.sound} set={(v) => update((q) => { q.set.sound = v; })}><b>Sounds</b></Toggle>
@@ -30,15 +32,18 @@ export function Me() {
 type Tab = 'hat' | 'eyes' | 'neck' | 'body' | 'bg' | 'board' | 'pieces';
 const TABS: [Tab, string][] = [['hat', 'Hats'], ['eyes', 'Glasses'], ['neck', 'Scarves'], ['body', 'Colours'], ['bg', 'Places'], ['board', 'Boards'], ['pieces', 'Pieces']];
 export function Shop() {
-  const p = useMe(); const [tab, setTab] = useState<Tab>('hat'), [trying, setTry] = useState<{ id: string; cost: number; name: string } | null>(null);
+  const p = useMe(); const [tab, setTab] = useState<Tab>('hat'), [trying, setTry] = useState<{ id: string; cost: number; name: string } | null>(null), [joy, setJoy] = useState(false); const glass = useRef<HTMLDivElement>(null), off = useRef(0); useEffect(() => () => clearTimeout(off.current), []);
+  /** The bird likes what it sees in the mirror. */
+  const wow = (n: number, kind: 'spark' | 'heart' = 'spark') => { const m = middle(glass.current); burst(m, { n, r: 110, size: kind === 'heart' ? 24 : 18, kind }); act(glass.current?.querySelector('svg.rig'), 'poke', 700); };
   const items: { id: string; name: string; cost: number }[] = tab === 'hat' ? HATS : tab === 'eyes' ? GLASSES : tab === 'neck' ? NECKS : tab === 'body' ? BODIES : tab === 'bg' ? SCENES : tab === 'board' ? BOARDS : PIECE_SETS;
   const key = (id: string) => `${tab}:${id}`, own = (x: { id: string; cost: number }) => !x.cost || p.owned.includes(key(x.id)); const wearing = tab === 'board' ? p.board : tab === 'pieces' ? p.pieces : p.outfit[tab as keyof Outfit];
   const wear = (id: string) => update((q) => { if (tab === 'board') q.board = id; else if (tab === 'pieces') q.pieces = id; else q.outfit = { ...q.outfit, [tab]: id }; });
-  const choose = (x: { id: string; cost: number; name: string }) => { sfx('tap'); if (own(x)) { wear(x.id); setTry(null); } else setTry(x); };
-  const buy = () => { if (!trying || p.gems < trying.cost) return; const id = trying.id; update((q) => { q.gems -= trying.cost; q.owned.push(key(id)); }); wear(id); setTry(null); sfx('win'); };
+  const choose = (x: { id: string; cost: number; name: string }) => { sfx('tap'); if (own(x)) { wear(x.id); setTry(null); } else setTry(x); if (wearing !== x.id) wow(8); };
+  const buy = () => { if (!trying || p.gems < trying.cost) return; const id = trying.id; update((q) => { q.gems -= trying.cost; q.owned.push(key(id)); }); wear(id); setTry(null); sfx('win'); setJoy(true); clearTimeout(off.current); off.current = window.setTimeout(() => setJoy(false), 2600);
+    const purse = middle(document.querySelector('.shop .purse a')); if (purse) void fly('gem', Math.min(6, Math.ceil(trying.cost / 8)), purse, () => middle(glass.current)); setTimeout(() => wow(12, 'heart'), calm() ? 0 : 900); };
   const show: Outfit = trying && !['board', 'pieces'].includes(tab) ? { ...p.outfit, [tab]: trying.id } : p.outfit; const bd = BOARDS.find((b) => b.id === (tab === 'board' && trying ? trying.id : p.board))!, ps = tab === 'pieces' && trying ? trying.id : p.pieces;
   return <main class="page shop"><Top title="Dress up" back="#/me" read><Purse p={p} /></Top>
-    <div class="shop-top">{tab === 'board' || tab === 'pieces' ? <div class="mini-board" style={{ '--sq-l': bd.l, '--sq-d': bd.d, '--edge': bd.edge }}>{[12, 11, 10, 14, 6, 5, 2, 4].map((k, i) => <span key={i} class={(i + (i >> 2)) % 2 ? 'd' : 'l'}><Piece p={k} set={ps} /></span>)}</div> : <Bird outfit={show} size={190} mood={trying ? 'cheer' : 'happy'} />}
+    <div class="shop-top">{tab === 'board' || tab === 'pieces' ? <div class="mini-board" style={{ '--sq-l': bd.l, '--sq-d': bd.d, '--edge': bd.edge }}>{[12, 11, 10, 14, 6, 5, 2, 4].map((k, i) => <span key={`${bd.id}${ps}${i}`} class={(i + (i >> 2)) % 2 ? 'd' : 'l'} style={{ animationDelay: `${i * 0.035}s` }}><Piece p={k} set={ps} /></span>)}</div> : <div class="mirror" ref={glass}><Bird key={show.bg} outfit={show} size={186} mood={trying || joy ? 'cheer' : 'happy'} /></div>}
       {trying && <div class="buy"><b>{trying.name}</b>{p.gems >= trying.cost ? <Btn kind="gold" icon="gem" onClick={buy}>Buy for {trying.cost}</Btn> : <p>You need {trying.cost - p.gems} more gems. Solve puzzles to earn some!</p>}<Btn kind="plain" onClick={() => setTry(null)}>Not now</Btn></div>}</div>
     <div class="chips">{TABS.map(([t, n]) => <button type="button" aria-pressed={tab === t} key={t} class={tab === t ? 'on' : ''} onClick={() => { setTab(t); setTry(null); sfx('tap'); }}>{n}</button>)}</div>
     <div class="items">{items.map((x) => <button type="button" key={x.id} class={`${wearing === x.id ? 'on' : ''} ${trying?.id === x.id ? 'try' : ''}`} aria-pressed={wearing === x.id} onClick={() => choose(x)}>
@@ -47,9 +52,8 @@ export function Shop() {
 }
 export function Badges() {
   const p = useMe();
-  return <main class="page"><Top title="My badges" back="#/me"><span class="count">{Object.keys(p.badges).length} / {BADGES.length}</span></Top><ul class="badges">{BADGES.map((b) => { const got = p.badges[b.id], v = Math.min(b.have(p), b.need); return <li key={b.id} class={got ? 'got' : ''} style={{ '--c': b.color }}><BadgePic icon={b.icon} color={got ? b.color : '#b9c2d0'} /><b>{b.name}</b><small>{b.how}</small>{!got && b.need > 1 && <Bar v={v} max={b.need} color={b.color} label={b.name} />}</li>; })}</ul></main>;
+  return <main class="page"><Top title="My badges" back="#/me"><span class="count">{Object.keys(p.badges).length} / {BADGES.length}</span></Top><ul class="badges">{BADGES.map((b) => { const got = p.badges[b.id], v = Math.min(b.have(p), b.need); return <li key={b.id} class={`${got ? 'got' : ''} ${got && Date.now() - got < 6e5 ? 'fresh-one' : ''}`} style={{ '--c': b.color }}><Medal icon={b.icon} color={got ? b.color : '#b9c2d0'} plain={!got} /><b>{b.name}</b><small>{b.how}</small>{!got && b.need > 1 && <Bar v={v} max={b.need} color={b.color} label={b.name} />}</li>; })}</ul></main>;
 }
-export function BadgePic({ icon, color, size = 74 }: { icon: string; color: string; size?: number }) { return <span class="badge-pic" style={{ width: size + 'px', height: size + 'px', background: color }}><Icon n={icon} size={size * 0.5} /></span>; }
 
 // ---- grown-ups ----
 export function Grownups() {

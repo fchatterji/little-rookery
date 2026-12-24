@@ -4,6 +4,7 @@ import './style.css';
 import './styles/board.css';
 import './styles/lessons.css';
 import './styles/puzzles.css';
+import './styles/motion.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
@@ -12,10 +13,12 @@ import { Learn, LessonPlayer, RankTest, Certificate, Notebook, WarmUp } from './
 import { Puzzles, Worlds, World, WorldStop, Story, Chapter, Practice, Themes, Riddles, RiddleRun, Daily, Missed, Race, Survival } from './screens/Puzzles';
 import { Play, Setup, Game, Games, Review } from './screens/Play';
 import { Train, Gym, Vision, Words, FreeBoard } from './screens/Train';
-import { Me, Shop, Badges, Grownups, BadgePic } from './screens/Me';
-import { useStore, me, updateSave, getSave, useToasts, today, emptyDay, setBadgeCheck, dayOf, storageOk, toast } from './state/store';
-import { earnedNow, BADGES } from './content/badges';
+import { Me, Shop, Badges, Grownups } from './screens/Me';
+import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, toast } from './state/store';
+import { earnedNow } from './content/badges';
 import { startPwa, useInstall, applyUpdate } from './pwa';
+import { startMotion } from './ui/motion';
+import { Toasts } from './ui/notes';
 
 setBadgeCheck(earnedNow);
 
@@ -84,7 +87,7 @@ function App() {
         <a class="brand" href="#/"><Logo /><b>Little Rookery</b></a>
         {TABS.map(([to, n, ic]) => <a key={to} href={'#/' + to} class={tab === to ? 'on' : ''} aria-current={tab === to ? 'page' : undefined}><Icon n={ic} size={28} /><span>{n}</span></a>)}
         <a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a>
-        <div class="nav-purse"><Purse p={p} /></div>
+        <div class="nav-purse"><Purse p={p} nav /></div>
       </nav>
       <Safe key={r.join('/')}><Screen key={r[0]} r={r} /></Safe>
       {over && <Break />}
@@ -97,10 +100,7 @@ function Break() {
   const [q] = useState(() => [6 + Math.floor(Math.random() * 4), 6 + Math.floor(Math.random() * 4)]), [v, setV] = useState(''), [ask, setAsk] = useState(false); const p = me();
   return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
 }
-function Toasts() {
-  const t = useToasts();
-  return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind === 'reward' ? '' : 'badge'}`}>{x.kind === 'badge' ? <>{x.badges!.slice(0, 3).map((id) => { const b = BADGES.find((y) => y.id === id); return <BadgePic key={id} icon={b?.icon ?? 'star'} color={b?.color ?? '#f5a524'} size={46} />; })}<span><small>{x.badges!.length > 1 ? 'New badges' : 'New badge'}</small><b>{x.text}</b></span><span class="extra"><Icon n="gem" size={20} class="blue" /> +{x.gems}</span></> : x.kind === 'level' ? <><BadgePic icon="home" color="#2f9488" size={46} /><span><small>Your nest grew!</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
-}
 render(<><App /><Toasts /></>, document.getElementById('app')!);
 keepFocus();
+startMotion();
 startPwa();

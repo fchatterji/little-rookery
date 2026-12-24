@@ -4,9 +4,9 @@ import { WORLDS, Spot, Backdrop } from '../content/worlds';
 import '../content/worlds2';
 import { STORY, sceneAt, recap, type Scene } from '../content/story';
 import { THEMES } from '../content/themes';
-import { Btn, Pip, Top, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
+import { Btn, Pip, Top, Loading, Trouble, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Bird } from '../ui/critters';
+import { Journey, LanternLit } from '../ui/journey';
 import { Stage } from '../ui/story';
 import { Solver } from '../ui/Solver';
 import { RiddleView, Friend } from '../ui/Riddle';
@@ -46,14 +46,13 @@ export function World({ w }: { w: number }) {
   if (!W || !worldOpen(p, w)) return <main class="page"><Top title="Lantern Journey" back="#/worlds" /><p>This world is still asleep.</p></main>;
   if (intro) return <Stage w={w} scene={withPast(p, w, sceneAt(w, 0)!)} lit={0} end="Let's go" done={() => { hello.add(p.id + w); begun(); setIntro(false); }} />;
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
-  const path = P.map(([x, y], i) => { if (!i) return `M${x} ${y}`; const [a, b] = P[i - 1]; return `C${(a + x) / 2} ${b} ${(a + x) / 2} ${y} ${x} ${y}`; }).join('');
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><Btn kind="plain" icon="learn" label="Hear the story of this world" href={`#/story/${w}`} /><span class="count">{Math.min(6, cur)} / 6</span></Top>
       <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} />
-        <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+        <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const on = i < cur, now = i === cur, k = now ? n % 5 : on ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${on ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!on && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${on ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>
-            <Spot w={w} i={i} lit={on} size="100%" />{i === 5 && <span class="dare"><Friend id={W.guide} size={38} /></span>}<span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span>{now && <span class="here"><Bird outfit={p.outfit} round={false} size={52} /></span>}</button>); })}
+            <Spot w={w} i={i} lit={on} size="100%" />{i === 5 && <span class="dare"><Friend id={W.guide} size={38} /></span>}<span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span></button>); })}
       </div>
     </main>
   );
@@ -67,11 +66,11 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
   if (bad) return <Trouble again={again} />; if (!all) return <Loading />;
   const five = all.slice(w * 30 + i * 5, w * 30 + i * 5 + 5), z = five[k], up = hard.current > 3 && !eggReady(p) ? { text: 'Some easier puzzles', to: '/practice' } : nextUp(p), trick = replay.current || met === k || ok ? null : meet(p, w, i * 5 + k), first = trick?.steps[0], scene = replay.current ? undefined : sceneAt(w, i + 1);
   if (tell) return <Stage w={w} scene={withPast(p, w, scene!)} end={i === 5 ? 'Hooray!' : 'Go on'} done={() => { begun(); setTell(false); setTold(true); }} />;
-  if (fin) { const story = scene && !told; return <main class={`page finish lantern ${W.dark ? 'dark' : ''}`}><Backdrop w={w} class="scene-bg" lit={1} /><Say text={`${W.spots[i].name} is glowing!`} />{!replay.current && !told && <Confetti />}<div class="big-spot"><Spot w={w} i={i} lit size={230} /></div><h1>{W.spots[i].name} is glowing!</h1><p>{i === 5 && !replay.current ? `All six lanterns of ${W.name} are lit!` : 'One more lantern shines in the dark.'}</p><div class="row center">{story ? <Btn big kind="gold" icon="learn" onClick={() => setTell(true)}>The story goes on</Btn> : <>{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}<Btn big kind={up ? 'soft' : 'gold'} href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></>}</div></main>; }
+  if (fin) { const story = scene && !told; return <LanternLit w={w} i={i} first={!replay.current && !told} bird={p.outfit} line={`All six lanterns of ${W.name} are lit!`}>{story ? <Btn big kind="gold" icon="learn" onClick={() => setTell(true)}>The story goes on</Btn> : <>{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}<Btn big kind={up ? 'soft' : 'gold'} href={i === 5 ? '#/worlds' : `#/world/${w}`}>{i === 5 ? 'See all worlds' : 'Back to the path'}</Btn></>}</LanternLit>; }
   if (i === 5 && !k && !dared) return <main class="page game"><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="duo solo"><div class="side"><Pip text={STORY[w].dare} who={<Friend id={W.guide} />} mood="cheer" /><ol class="tasks">{five.map((x, j) => <li key={j}><b>{j + 1}</b>{label(x)}</li>)}</ol><Btn big kind="gold" onClick={() => setDared(true)}>I am ready</Btn></div></div></main>;
   if (trick && first?.t === 'say') return <main class="page game"><Top title={`New trick: ${trick.name}`} back={`#/world/${w}`} /><Show s={first} next={() => setMet(k)} /></main>;
   const book = (clean: boolean) => { if (!clean) hard.current++; update((q) => { note(q, z, clean); if (!replay.current) { if (!isRiddle(z)) q.rating = newRating(q, z.rating, clean); q.worlds[w] = Math.max(q.worlds[w], i * 5 + k + 1); reward(q, clean ? 2 : 1, 1); if (k === 4) reward(q, 3, i === 5 ? 20 : 8, 'Lantern lit!'); } }); };
-  const on = () => { setOk(false); if (k < 4) setK(k + 1); else { sfx('lantern'); setFin(true); } };
+  const on = () => { setOk(false); if (k < 4) setK(k + 1); else setFin(true); };
   return <main class="page game"><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="lights big">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k + (ok ? 1 : 0) ? 'on' : ''} />)}</div>
     {isRiddle(z) ? <RiddleView key={z.id} r={z} next={(clean) => { book(clean); on(); }} />
       : <Solver p={z} onDone={(r) => { setOk(true); book(r.mistakes + r.hints === 0); }} side={ok ? <Btn big onClick={on}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} />}</main>;
