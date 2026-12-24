@@ -114,7 +114,7 @@ export function whyNot(g0: Chess, u: string, aim?: { want: string; mate?: boolea
   }
   if (prize >= 0 && g.b[prize] === was && !cap) {
     const y = list.find((z) => { if (mFrom(z) !== prize || mFlags(z) & F_CAP) return false; g.make(z); const n = retakes(g, mTo(z)).length; g.undo(); return !n; }); if (y !== undefined) return slip(y, `Now the ${name(g, prize)} gets away to ${sqName(mTo(y))}.`);
-    const z = list.find((a) => { if (mFrom(a) === prize || g.attackers(prize, them).length) return false; g.make(a); const n = g.attackers(prize, them).length; g.undo(); return n > 0; }); if (z !== undefined) return slip(z, at(z) === name(g, prize) ? `Now one ${at(z)} guards the other.` : `Now the ${at(z)} guards the ${name(g, prize)}.`);
+    const z = list.find((a) => { if (mFrom(a) === prize || g.attackers(prize, them).length) return false; g.make(a); const n = g.attackers(prize, them).includes(mTo(a)); g.undo(); return n; }); if (z !== undefined) return slip(z, at(z) === name(g, prize) ? `Now one ${at(z)} guards the other.` : `Now the ${at(z)} guards the ${name(g, prize)}.`);
   }
   if (aim?.mate && !mFlags(m)) {
     const y = list.find((z) => { g.make(z); const n = g.legal().some((a) => mates(g, a)); g.undo(); return !n; });
