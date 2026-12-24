@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import './styles/lessons.css';
+import './styles/motion.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
@@ -14,6 +15,7 @@ import { Me, Shop, Badges, Grownups, BadgePic } from './screens/Me';
 import { useStore, me, updateSave, getSave, useToasts, today, emptyDay, setBadgeCheck, dayOf, storageOk, toast } from './state/store';
 import { earnedNow, BADGES } from './content/badges';
 import { startPwa, useInstall, applyUpdate } from './pwa';
+import { startMotion } from './ui/motion';
 
 setBadgeCheck(earnedNow);
 
@@ -79,7 +81,7 @@ function App() {
         <a class="brand" href="#/"><Logo /><b>Little Rookery</b></a>
         {TABS.map(([to, n, ic]) => <a key={to} href={'#/' + to} class={tab === to ? 'on' : ''} aria-current={tab === to ? 'page' : undefined}><Icon n={ic} size={28} /><span>{n}</span></a>)}
         <a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a>
-        <div class="nav-purse"><Purse p={p} /></div>
+        <div class="nav-purse"><Purse p={p} nav /></div>
       </nav>
       <Safe key={r.join('/')}><Screen key={r[0]} r={r} /></Safe>
       {over && <Break />}
@@ -98,4 +100,5 @@ function Toasts() {
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
 keepFocus();
+startMotion();
 startPwa();

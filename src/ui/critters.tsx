@@ -34,7 +34,7 @@ function Mouth({ f, m }: { f: Face; m: Mood }) {
   if (f.own) return <>{f.own(m)}</>; if (!f.mouth) return null;
   const [x, y, w, d] = f.mouth, c = f.lips ?? INK, h = Math.max(7, w * 0.95);
   const open = <g><path d={`M${x - w} ${y - 1}q${w} ${d * 0.5} ${w * 2} 0q0 ${h} ${-w} ${h}t${-w} ${-h}z`} fill="#7c2438" stroke={c} stroke-width="2" stroke-linejoin="round" /><ellipse cx={x} cy={y + h * 0.72} rx={w * 0.5} ry={h * 0.2} fill="#f2748a" /></g>;
-  const line = m === 'think' ? `M${x - w * 0.5} ${y + 1}q${w * 0.6}-${d * 0.5} ${w * 1.2}-1` : m === 'sad' ? `M${x - w * 0.8} ${y + 2}q${w * 0.4}-${d * 0.6} ${w * 0.8}-${d * 0.1}t${w * 0.8}-${d * 0.3}` : `M${x - w} ${y}q${w} ${d} ${w * 2} 0`;
+  const line = m === 'think' ? `M${x - w * 0.6} ${y + 1}q${w * 0.7} ${d * 0.5} ${w * 1.3}-${d * 0.4}` : m === 'sad' ? `M${x - w * 0.8} ${y + 2}q${w * 0.4}-${d * 0.6} ${w * 0.8}-${d * 0.1}t${w * 0.8}-${d * 0.3}` : `M${x - w} ${y}q${w} ${d} ${w * 2} 0`;
   return <><g class="c-mouth">{m === 'cheer' ? open : m === 'oops' || m === 'sleep' ? <ellipse cx={x} cy={y + 2} rx={m === 'oops' ? 3.6 : 2.4} ry={m === 'oops' ? 4.6 : 2} fill="#7c2438" stroke={c} stroke-width="1.600" /> : <path d={line} {...pen(c)} />}</g><P c="c-open" o={[x, y - 1]}>{open}</P></>;
 }
 const Blush = ({ at: [a, b, y] }: { at: [number, number, number] }) => <g fill="#ff8a7a" opacity=".5"><ellipse cx={a} cy={y} rx="6" ry="3.600" /><ellipse cx={b} cy={y} rx="6" ry="3.600" /></g>;
