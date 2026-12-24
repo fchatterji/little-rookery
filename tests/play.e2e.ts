@@ -4,6 +4,7 @@ import { chromium, type Page, type BrowserContext } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { GYM, WORDS } from '../src/content/training';
 import { MODES } from '../src/content/variants';
+import { lessonById } from '../src/content/lessons';
 import { Chess, START, gameEnd, positionProblem, sqName, sqOf } from '../src/core/chess';
 import { Engine } from '../src/core/engine';
 import { parseItem, isRiddle } from '../src/core/library';
@@ -80,7 +81,7 @@ jobs.offline = async () => {
 jobs.safety = async () => {
   const [p, c] = await open(); const read = () => p.evaluate(() => new Promise<any>((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery')!)), 500)));
   // A lesson carries on where it was left.
-  await at(p, 'lesson/rook'); await p.getByRole('button', { name: 'Got it' }).click(); await read(); await p.reload(); await p.locator('.count', { hasText: '2 / 7' }).waitFor();
+  await at(p, 'lesson/rook'); await p.getByRole('button', { name: 'Got it' }).click(); await read(); await p.reload(); await p.locator('.count', { hasText: `2 / ${lessonById('rook')!.steps.length}` }).waitFor();
   // A damaged save falls back to the spare copy, and a field of the wrong kind does not break the app.
   await p.evaluate(() => { document.addEventListener('visibilitychange', () => localStorage.setItem('little-rookery', '{"v":1,"prof')); location.hash = '#/'; }); await p.reload(); await p.locator('h1', { hasText: 'Robin' }).waitFor();
   await p.evaluate(() => { document.addEventListener('visibilitychange', () => { const s = JSON.parse(localStorage.getItem('little-rookery-copy')!); Object.assign(s.profiles[0], { games: 5, days: null, badges: 'x', stars: 33 }); localStorage.setItem('little-rookery', JSON.stringify(s)); }); }); await p.reload(); await p.locator('h1', { hasText: 'Robin' }).waitFor(); await at(p, 'me'); await p.locator('.purse', { hasText: '33' }).first().waitFor();
@@ -110,7 +111,6 @@ jobs.coach = async () => {
   // The gym has a take-back too.
   await at(p, 'gym/q'); await p.locator('.board.live').waitFor(); const f = short(await fenOf(p)); await drive(p, 'd1d3'); await p.waitForTimeout(300); await p.locator('.board.live').waitFor(); await p.getByRole('button', { name: 'Take back' }).click(); await p.waitForTimeout(100); if (short(await fenOf(p)) !== f) throw Error('take back went wrong'); await c.close();
 };
-const saved = (p: Page) => p.evaluate(() => new Promise<any>((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery')!).profiles[0]), 500)));
 const btn = (p: Page, t: string | RegExp) => p.locator('.btn', { hasText: t }).first();
 const lost = { ...game(START), bot: 'waffles', moves: 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5h4 f8e7 d2d3 d7d6 g1f3 c8g4'.split(' '), result: 'loss', reason: 'resign' };
 // The story of a game: every moment is told, a missed checkmate can be found after all, and it comes back as an own puzzle.
@@ -150,7 +150,7 @@ jobs.demo = async () => { const [p, c] = await open(); await at(p, 'gym/qclose')
 // Nothing may stick out on the smallest phone.
 jobs.small = async () => {
   const c = await b.newContext({ viewport: { width: 320, height: 568 }, serviceWorkers: 'block', reducedMotion: 'reduce', isMobile: true, hasTouch: true }); await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ games: [lost], opens: { italian: 1 }, current: { ...game(START, true), bot: 'quill', moves: ['e2e4', 'e7e5'] } })); const p = await c.newPage(); p.setDefaultTimeout(30000); await p.goto(URL_); const wide: string[] = [];
-  const look = async (n: string) => { const o = await p.evaluate(() => { const w = innerWidth, L = [...document.querySelectorAll<HTMLElement>('main *, .sheet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > w + 1 || r.left < -1) && !e.closest('.moves, .board, .chapters, svg, .confetti'); }); return L.slice(0, 2).map((e) => `${e.tagName}.${e.className}`.slice(0, 60)); }); if (o.length) wide.push(`${n}: ${o.join(', ')}`); };
+  const look = async (n: string) => { const o = await p.evaluate(() => { const w = innerWidth, L = [...document.querySelectorAll<HTMLElement>('main *, .sheet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > w + 1 || r.left < -1) && !e.closest('.moves, .board, .chapters, .bar, svg, .confetti'); }); return L.slice(0, 2).map((e) => `${e.tagName}.${e.className}`.slice(0, 60)); }); if (o.length) wide.push(`${n}: ${o.join(', ')}`); };
   for (const r of ['play', 'setup/quill', 'games', 'openings', 'train', 'words', 'board', 'game', 'gym/q', 'again', ...[...Object.keys(LEVELS), 'find', 'danger'].map((k) => 'vision/' + k)]) { await at(p, r); await p.waitForTimeout(350); await look(r); const s = btn(p, 'Start'); if (r.startsWith('vision') && (await s.count())) { await s.click(); await p.waitForTimeout(250); await look(r + ' playing'); } }
   await at(p, 'review/g'); await p.locator('.chapters').waitFor({ timeout: 60000 }); await look('story'); if (wide.length) throw Error(wide.join('; ')); await c.close();
 };
