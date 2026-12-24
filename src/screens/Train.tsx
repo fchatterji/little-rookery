@@ -40,7 +40,7 @@ export function Gym({ id }: { id: string }) {
 }
 
 // ---- one-minute games ----
-const GAMES: Record<string, { name: string; text: string }> = { find: { name: 'Find the square', text: 'I say a square, you tap it. How many can you find in one minute?' }, colour: { name: 'Light or dark?', text: 'Is the square light or dark? No peeking at the board!' }, hops: { name: 'Knight hops', text: 'Hop your knight to the star. Fewer hops, more time!' }, danger: { name: 'Who needs help?', text: 'Tap the white piece that is attacked and has no guard.' } };
+const GAMES: Record<string, { name: string; text: string }> = { find: { name: 'Find the square', text: 'You see the name of a square. Tap that square! How many can you find in one minute?' }, colour: { name: 'Light or dark?', text: 'Is the square light or dark? No peeking at the board!' }, hops: { name: 'Knight hops', text: 'Hop your knight to the star. Take the shortest way to win extra time!' }, danger: { name: 'Who needs help?', text: 'Tap the white piece that is attacked and has no guard.' } };
 const rand = (n: number) => Math.floor(Math.random() * n);
 function dangerPos(): { fen: string; ans: string } {
   for (;;) {
@@ -52,13 +52,13 @@ function dangerPos(): { fen: string; ans: string } {
 function hopsPos() { const a = rand(64); let b = rand(64); while (b === a) b = rand(64); return { a, b }; }
 function hopDist(a: number, b: number) { let Q = [a], d = 0; const S = new Set(Q); while (!S.has(b)) { Q = Q.flatMap((q) => KN[q]).filter((q) => !S.has(q) && S.add(q)); d++; } return d; }
 export function Vision({ kind }: { kind: string }) {
-  const G = GAMES[kind], p = useMe(); const [on, setOn] = useState(false), [left, setLeft] = useState(60), [n, setN] = useState(0), [miss, setMiss] = useState(0), [sq, setSq] = useState(28), [flash, setFlash] = useState<Record<string, 'good' | 'bad'>>({}), [flip, setFlip] = useState(false), [pos, setPos] = useState<{ fen: string; ans: string } | null>(null), [hop, setHop] = useState({ a: 1, b: 18, n: 0 }); const t0 = useRef(0), extra = useRef(0), saved = useRef(false), prev = useRef(0);
+  const G = GAMES[kind], p = useMe(); const [on, setOn] = useState(false), [left, setLeft] = useState(60), [n, setN] = useState(0), [miss, setMiss] = useState(0), [sq, setSq] = useState(28), [flash, setFlash] = useState<Record<string, 'good' | 'bad'>>({}), [flip, setFlip] = useState(false), [pos, setPos] = useState<{ fen: string; ans: string } | null>(null), [hop, setHop] = useState({ a: 1, b: 18, n: 0, best: 1 }); const t0 = useRef(0), extra = useRef(0), saved = useRef(false), prev = useRef(0);
   const over = on && left <= 0;
   useEffect(() => { if (!on || over) return; const t = setInterval(() => setLeft(Math.max(0, 60 + extra.current - (Date.now() - t0.current) / 1000)), 200); return () => clearInterval(t); }, [on, over]);
   useEffect(() => { if (!over || saved.current) return; saved.current = true; prev.current = p.vision[kind] ?? 0; sfx(n > prev.current ? 'win' : 'good'); update((q) => { q.vision[kind] = Math.max(q.vision[kind] ?? 0, n); log(q, 'training'); reward(q, Math.min(4, Math.ceil(n / 5)), n > prev.current ? 3 : 1, n > prev.current && n ? 'New record!' : ''); }); }, [over]);
   if (!G) return <main class="page"><Top title="Training" back="#/train" /></main>;
-  const newSq = () => { let s = rand(64); while (s === sq) s = rand(64); setSq(s); if (kind === 'find') say(sqName(s).split('').join(' ')); };
-  const newHop = () => { const h = hopsPos(); setHop({ ...h, n: 0 }); };
+  const newSq = () => { let s = rand(64); while (s === sq) s = rand(64); setSq(s); if (kind === 'find' && p.set.sound) say(sqName(s).split('').join(' ')); };
+  const newHop = () => { const h = hopsPos(); setHop({ ...h, n: 0, best: hopDist(h.a, h.b) }); };
   const start = () => { extra.current = 0; saved.current = false; setN(0); setMiss(0); setLeft(60); t0.current = Date.now(); setOn(true); setFlash({}); if (kind === 'danger') setPos(dangerPos()); else if (kind === 'hops') newHop(); else newSq(); };
   const good = (s: string) => { setN((x) => x + 1); sfx('star'); setFlash({ [s]: 'good' }); setTimeout(() => setFlash({}), 260); }, bad = (s: string) => { setMiss((x) => x + 1); extra.current -= 2; sfx('oops'); setFlash({ [s]: 'bad' }); setTimeout(() => setFlash({}), 350); };
   if (!on) return <main class="page"><Top title={G.name} back="#/train" /><Pip text={G.text} />{kind === 'find' && <div class="sides two"><button type="button" class={!flip ? 'on' : ''} aria-pressed={!flip} onClick={() => setFlip(false)}><Piece p={6} set={p.pieces} />White side</button><button type="button" class={flip ? 'on' : ''} aria-pressed={flip} onClick={() => setFlip(true)}><Piece p={14} set={p.pieces} />Black side</button></div>}<p class="found">{p.vision[kind] ? `Your best: ${p.vision[kind]}` : ''}</p><Btn big kind="gold" icon="clock" onClick={start}>Start</Btn></main>;
@@ -68,8 +68,8 @@ export function Vision({ kind }: { kind: string }) {
     {kind === 'colour' ? <div class="quizbig"><div class={`bigsq ${Object.values(flash)[0] ?? ''}`} aria-live="assertive">{sqName(sq)}</div><div class="row center">{[true, false].map((l) => <button type="button" key={String(l)} class={`lightdark ${l ? 'l' : 'd'}`} onClick={() => { (isLight(sq) === l ? good : bad)(sqName(sq)); newSq(); }}>{l ? 'Light' : 'Dark'}</button>)}</div></div>
       : <div class="duo"><Board fen={kind === 'danger' ? pos!.fen : kind === 'hops' ? (() => { const g = new Chess(empty); g.b[hop.a] = 2; return g.fen(); })() : empty} flip={flip && kind === 'find'} coords={kind !== 'find' ? undefined : false} marks={flash} stars={kind === 'hops' ? [sqName(hop.b)] : undefined} can={kind === 'hops' ? 0 : null}
           onTap={kind === 'find' ? (s) => { if (s === sqName(sq)) { good(s); newSq(); } else bad(s); } : kind === 'danger' ? (s) => { if (s === pos!.ans) { good(s); setPos(dangerPos()); } else if (new Chess(pos!.fen).b[sqOf(s)]) bad(s); } : undefined}
-          onMove={(u) => { const t = sqOf(u.slice(2)); if (t === hop.b) { const d = hop.n + 1; good(u.slice(2, 4)); extra.current += 1; void d; newHop(); } else { sfx('move'); setHop({ ...hop, a: t, n: hop.n + 1 }); } }} />
-        <div class="side">{kind === 'find' && <div class="bigsq" aria-live="assertive">{sqName(sq)}</div>}{kind === 'danger' && <p class="q">{G.text}</p>}{kind === 'hops' && <p class="q">Shortest way: {hopDist(hop.a, hop.b)} hop{hopDist(hop.a, hop.b) > 1 ? 's' : ''}</p>}</div></div>}
+          onMove={(u) => { const t = sqOf(u.slice(2)); if (t === hop.b) { good(u.slice(2, 4)); if (hop.n + 1 === hop.best) extra.current += 2; newHop(); } else { sfx('move'); setHop({ ...hop, a: t, n: hop.n + 1 }); } }} />
+        <div class="side">{kind === 'find' && <div class="bigsq" aria-live="assertive">{sqName(sq)}</div>}{kind === 'danger' && <p class="q">{G.text}</p>}{kind === 'hops' && <p class="q">Shortest way: {hop.best} hop{hop.best > 1 ? 's' : ''}. Hops so far: {hop.n}.</p>}</div></div>}
   </main>;
 }
 

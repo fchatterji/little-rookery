@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { RANKS, LESSONS, lessonById } from '../content/lessons';
 import type { Step } from '../content/lesson-types';
 import { Board } from '../ui/Board';
-import { Btn, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, go, useLoad, Sheet } from '../ui/common';
+import { Btn, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, go, useLoad } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird } from '../ui/critters';
 import { Solver, moveSound } from '../ui/Solver';
@@ -22,7 +22,7 @@ export function Learn() {
   const [open, setOpen] = useState(cur);
   return (
     <main class="page"><Top title="Lessons" />
-      {next && <a class="hero learn" href={`#/lesson/${next.id}`}><div><small>Next lesson</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>Start</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
+      {next && <a class="hero learn" href={`#/lesson/${next.id}`}><div><small>{p.place?.id === next.id ? 'Carry on' : 'Next lesson'}</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>{p.place?.id === next.id ? 'Carry on' : 'Start'}</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
       <div class="ranks">
         {RANKS.map((r, i) => {
           const ok = rankOpen(p, i), done = r.lessons.filter((l) => p.lessons[l.id]).length, on = open === i;
@@ -66,15 +66,15 @@ export function NestEgg({ i, size = 56 }: { i: number; size?: number }) {
 
 const OOPS = ['Not that one. Try again!', 'Good idea, but not here.', 'Hmm, look once more.'];
 export function LessonPlayer({ id }: { id: string }) {
-  const lesson = lessonById(id); const [i, setI] = useState(0); const [done, setDone] = useState(false); const slips = useRef(0); const [quit, setQuit] = useState(false);
-  const p = useMe();
+  const lesson = lessonById(id); const p = useMe(); const place = p.place?.id === id && lesson && p.place.i < lesson.steps.length ? p.place : null;
+  const [i, setI] = useState(place?.i ?? 0); const [done, setDone] = useState(false); const slips = useRef(place?.slips ?? 0);
   if (!lesson) return <main class="page"><Top title="Lessons" back="#/learn" /><p>I could not find that lesson.</p></main>;
   if (!rankOpen(p, lesson.rank)) return <main class="page"><Top title={lesson.name} back="#/learn" /><Pip text="This lesson is still locked. Pass the test before it to open it." /><Btn href="#/learn">Back to lessons</Btn></main>;
   const step = lesson.steps[i];
   const next = () => {
-    if (i + 1 < lesson.steps.length) { setI(i + 1); return; }
+    if (i + 1 < lesson.steps.length) { setI(i + 1); update((q) => { q.place = { id, i: i + 1, slips: slips.current }; }); return; }
     const stars = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1;
-    update((q) => { const old = q.lessons[id] ?? 0; q.lessons[id] = Math.max(old, stars); log(q, 'lessons'); reward(q, Math.max(0, stars - old), old ? 1 : 5, ''); });
+    update((q) => { const old = q.lessons[id] ?? 0; q.lessons[id] = Math.max(old, stars); log(q, 'lessons'); q.place = null; reward(q, Math.max(0, stars - old), old ? 1 : 5, ''); });
     sfx('win'); setDone(true);
   };
   if (done) {
@@ -87,10 +87,9 @@ export function LessonPlayer({ id }: { id: string }) {
   }
   return (
     <main class="page game">
-      <Top title={lesson.name} onBack={() => (i ? setQuit(true) : go('/learn'))}><span class="count">{i + 1} / {lesson.steps.length}</span></Top>
+      <Top title={lesson.name} back="#/learn"><span class="count">{i + 1} / {lesson.steps.length}</span></Top>
       <Bar v={i} max={lesson.steps.length} label="Lesson progress" />
       <StepView key={id + i} s={step} next={next} slip={() => { slips.current++; }} back={i ? () => setI(i - 1) : undefined} />
-      {quit && <Sheet label="Leave the lesson?" onClose={() => setQuit(false)}><h2>Leave this lesson?</h2><p>You will start it from the beginning next time.</p><div class="row center"><Btn onClick={() => setQuit(false)}>Keep going</Btn><Btn kind="soft" href="#/learn">Leave</Btn></div></Sheet>}
     </main>
   );
 }
@@ -122,7 +121,7 @@ function Quiz({ s, next, slip }: V<'quiz'>) {
   const order = useMemo(() => s.options.map((o, i) => ({ o, i, r: Math.random() })).sort((a, b) => a.r - b.r), []);
   const [no, setNo] = useState<number[]>([]), [ok, setOk] = useState(false);
   const pick = (i: number) => { if (ok) return; if (i === 0) { setOk(true); sfx('good'); } else if (!no.includes(i)) { slip(); setNo([...no, i]); sfx('oops'); } };
-  return <div class={`duo ${s.fen ? '' : 'solo'}`}>{s.fen && <Board fen={s.fen} flip={s.flip} arrows={s.arrows} marks={s.marks} />}<div class="side"><Pip text={ok ? 'Yes! ' + (s.why ?? 'That is right.') : no.length ? 'Not that one. Try another!' : s.text} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} />
+  return <div class={`duo ${s.fen ? '' : 'solo'}`}>{s.fen && <Board fen={s.fen} flip={s.flip} arrows={s.arrows} marks={s.marks} />}<div class="side"><Pip text={ok ? 'Yes! ' + (s.why ?? 'That is right.') : no.length ? 'Not that one. Try another!' : s.text} read={ok || no.length ? undefined : `${s.text} ${order.map((x) => x.o.replace(/[.!?]*$/, '')).join('. Or: ')}.`} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} />
     {(ok || !!no.length) && <p class="q">{s.text}</p>}
     <div class="options">{order.map(({ o, i }) => <button type="button" key={i} class={`option ${ok && i === 0 ? 'yes' : no.includes(i) ? 'no' : ''}`} disabled={no.includes(i) || (ok && i !== 0)} onClick={() => pick(i)}>{o}</button>)}</div>{ok && <Btn big onClick={next}>Next</Btn>}</div></div>;
 }
@@ -221,7 +220,7 @@ export function RankTest({ id }: { id: string }) {
     return <main class="page finish">{pass && <Confetti />}<NestEgg i={i} size={130} /><h1>{pass ? `You passed! You are a ${r.name}!` : 'So close!'}</h1><p>{good} of {TOTAL} right.{pass ? '' : ' Practise a little and try again. You can do this.'}</p><div class="row center">{pass ? <><Btn big kind="gold" icon="print" href={`#/certificate/${r.id}`}>My certificate</Btn><Btn big kind="soft" href="#/learn">{i < 5 ? `Open ${RANKS[i + 1].name} lessons` : 'All lessons'}</Btn></> : <><Btn big kind="gold" onClick={() => { setRes([]); setK(-1); setSalt(String(Date.now() % 1000)); }}>Try again</Btn><Btn big kind="soft" href="#/learn">Back to lessons</Btn></>}</div></main>;
   }
   return <main class="page game"><Top title={`${r.name} test`} back="#/learn"><span class="count">{Math.min(k + 1, TOTAL)} / {TOTAL}</span></Top><div class="pips">{ps.map((_, j) => <i key={j} class={res[j] === undefined ? '' : res[j] ? 'yes' : 'no'} />)}</div>
-    <Solver p={ps[k]} onDone={(x) => {
+    <Solver p={ps[k]} noHint onDone={(x) => {
       const n = [...res, x.mistakes + x.hints === 0]; setRes(n); setWait(true);
       if (n.length >= TOTAL) update((q) => { log(q, 'lessons'); if (n.filter(Boolean).length >= NEED) { const first = !q.tests[r.id]; q.tests[r.id] ||= Date.now(); reward(q, first ? 10 : 0, first ? 25 : 2); } });
     }} side={wait ? <Btn big onClick={() => { setWait(false); if (res.length < TOTAL) setK(k + 1); else sfx(good >= NEED ? 'win' : 'lose'); }}>{res.length < TOTAL ? 'Next puzzle' : 'See my result'}</Btn> : null} /></main>;

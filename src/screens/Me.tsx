@@ -7,10 +7,11 @@ import { BADGES } from '../content/badges';
 import { THEMES } from '../content/themes';
 import { RANKS, LESSONS } from '../content/lessons';
 import { BOTS } from '../content/bots';
-import { Purse } from './Home';
+import { Purse, NewPlayer } from './Home';
 import { Card } from './Puzzles';
 import { useMe, useStore, update, updateSave, exportSave, importSave, today, streak, level, type Outfit, type Profile } from '../state/store';
 import { sfx, canSpeak } from '../core/sound';
+import { useInstall } from '../pwa';
 
 export function Me() {
   const p = useMe(), lv = level(p.stars);
@@ -58,11 +59,12 @@ export function Grownups() {
   return <Corner back={back} />;
 }
 function Corner({ back }: { back: string }) {
-  const s = useStore(); const [id, setId] = useState(s.active ?? s.profiles[0]?.id), p = s.profiles.find((x) => x.id === id) ?? s.profiles[0]; const [del, setDel] = useState(false), [msg, setMsg] = useState(''), [imp, setImp] = useState<string | null>(null); const file = useRef<HTMLInputElement>(null);
+  const s = useStore(); const [id, setId] = useState(s.active ?? s.profiles[0]?.id), p = s.profiles.find((x) => x.id === id) ?? s.profiles[0]; const [del, setDel] = useState(false), [msg, setMsg] = useState(''), [imp, setImp] = useState<string | null>(null), [add, setAdd] = useState(false); const { offline } = useInstall(); const file = useRef<HTMLInputElement>(null);
   const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })); a.download = `little-rookery-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setMsg('Backup saved to your downloads.'); };
   const load = async (e: Event) => { const f = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = ''; if (!f) return; const t = await f.text(); try { const r = JSON.parse(t); if (r.v !== 1 || !r.profiles?.length) throw 0; setImp(t); } catch { setMsg('That file is not a Little Rookery backup.'); } };
+  if (add) return <NewPlayer onDone={() => setAdd(false)} />;
   return <main class="page"><Top title="Grown-ups" back={back} />
-    {s.profiles.length > 1 && <div class="chips">{s.profiles.map((x) => <button type="button" key={x.id} class={x.id === p?.id ? 'on' : ''} onClick={() => setId(x.id)}>{x.name}</button>)}</div>}
+    <div class="chips">{s.profiles.length > 1 && s.profiles.map((x) => <button type="button" key={x.id} class={x.id === p?.id ? 'on' : ''} onClick={() => setId(x.id)}>{x.name}</button>)}{s.profiles.length < 8 && <button type="button" onClick={() => setAdd(true)}>+ Add a player</button>}</div>
     {p ? <><Report p={p} />
       <section class="panel"><h2>Settings for {p.name}</h2>
         <label class="field">Name<input value={p.name} maxLength={14} onChange={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (v) updateSave(() => { p.name = v; }); }} /></label>
@@ -72,7 +74,7 @@ function Corner({ back }: { back: string }) {
       <label class="field">Play time each day<select value={s.limit} onChange={(e) => updateSave((q) => { q.limit = +(e.target as HTMLSelectElement).value; q.extra = {}; })}>{[0, 15, 20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m ? `${m} minutes` : 'No limit'}</option>)}</select></label>
       <h3>Backup</h3><p>Progress is stored only on this device. Clearing the browser's data removes it, so save a copy now and then. You can also use the copy to move to another device.</p>
       <div class="row"><Btn kind="soft" icon="down" onClick={save}>Save a backup</Btn><Btn kind="soft" onClick={() => file.current?.click()}>Open a backup</Btn><input ref={file} type="file" accept="application/json,.json" hidden onChange={load} /></div>{msg && <p class="note" role="status">{msg}</p>}</section>
-    <section class="panel"><h2>About</h2><p>Little Rookery has no ads, no accounts, no chat and no tracking. After the first visit it works without internet.</p><p>Puzzles come from the Lichess puzzle database, which is in the public domain. Fonts: Andika and Grandstander, under the SIL Open Font License. Everything else was made for this app.</p></section>
+    <section class="panel"><h2>About</h2><p>Little Rookery has no ads, no accounts, no chat and no tracking. {offline ? 'This device has the whole app, so it works without internet.' : 'After the first visit it works without internet.'}</p><p>Puzzles come from the Lichess puzzle database, which is in the public domain. Fonts: Andika and Grandstander, under the SIL Open Font License. Everything else was made for this app.</p></section>
     {del && p && <Sheet label="Delete player" onClose={() => setDel(false)}><h2>Delete {p.name}?</h2><p>All of {p.name}'s progress will be gone. This cannot be undone.</p><div class="row center"><Btn onClick={() => setDel(false)}>Keep</Btn><Btn kind="danger" onClick={() => { updateSave((q) => { q.profiles = q.profiles.filter((x) => x.id !== p.id); if (q.active === p.id) q.active = null; }); setDel(false); setId(undefined as unknown as string); }}>Delete</Btn></div></Sheet>}
     {imp && <Sheet label="Open a backup" onClose={() => setImp(null)}><h2>Open this backup?</h2><p>It replaces every player on this device with the players in the file.</p><div class="row center"><Btn onClick={() => setImp(null)}>Cancel</Btn><Btn kind="danger" onClick={() => { try { importSave(imp); setMsg('Backup opened.'); } catch { setMsg('That file could not be opened.'); } setImp(null); }}>Replace</Btn></div></Sheet>}
   </main>;

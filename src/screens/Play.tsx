@@ -41,7 +41,7 @@ export function Setup({ bot, mode }: { bot: string; mode?: string }) {
     <fieldset><legend>Game</legend><div class="chips">{MODES.map((x) => <button type="button" key={x.id} class={m === x.id ? 'on' : ''} aria-pressed={m === x.id} onClick={() => { setM(x.id); sfx('tap'); }}>{x.name}</button>)}</div><p class="muted">{modeById(m).rule}</p></fieldset>
     <fieldset><legend>Your pieces</legend><div class="sides">{([['w', 'White', 6], ['?', 'Surprise', 0], ['b', 'Black', 14]] as const).map(([k, n, pc]) => <button type="button" key={k} class={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => { setSide(k); sfx('tap'); }}>{pc ? <Piece p={pc} set={p.pieces} /> : <span class="half"><Piece p={6} set={p.pieces} /><Piece p={14} set={p.pieces} /></span>}{n}</button>)}</div></fieldset>
     <Toggle on={coach} set={setCoach}><b>Pip helps me</b><small>Hints, take-backs and a warning before big mistakes. Winning without help earns more stars.</small></Toggle>
-    <Btn big kind="gold" onClick={() => (p.current?.moves.length ? setAsk(true) : start())}>Play!</Btn>
+    <div class="stick"><Btn big kind="gold" onClick={() => (p.current?.moves.length ? setAsk(true) : start())}>Play!</Btn></div>
     {ask && <Sheet label="Start a new game?" onClose={() => setAsk(false)}><h2>Start a new game?</h2><p>Your game with {botById(p.current!.bot).name} is not finished. A new game will replace it.</p><div class="row center"><Btn href="#/game">Finish the old one</Btn><Btn kind="soft" onClick={start}>New game</Btn></div></Sheet>}
   </main>;
 }
@@ -109,6 +109,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const c = g.current, last = moves.current[moves.current.length - 1] ?? null; const sans = useMemo(() => { const x = new Chess(s.start); return moves.current.map((u) => { const m = x.find(u)!; const t = x.san(m); x.make(m); return t; }); }, [moves.current.length]);
   const threat = s.coach && !busy && !end && c.inCheck() ? 'Check! Move your king, block, or take the attacker.' : '';
   const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null;
+  // On a small screen the warning can land below the edge, so bring it up.
+  const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (warn || pip) tips.current?.scrollIntoView({ block: 'nearest' }); }, [warn, pip]);
   const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.length]);
   return (
     <main class="page game"><Top title={M.id === 'chess' ? `You and ${b.name}` : M.name} back="#/play">{M.id === 'threecheck' && <span class="count">Checks {checks.current[mine]} : {checks.current[1 - mine]}</span>}</Top>
@@ -119,7 +121,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
           <div class="player me"><Bird outfit={p.outfit} size={48} mood={res === 'win' ? 'cheer' : 'happy'} /><div class="talk"><b>{p.name}</b><p>{end ? '' : c.turn === mine && !busy ? 'Your turn' : ''}</p></div><Lost g={c} start={s.start} side={(1 - mine) as Color} set={p.pieces} /></div>
         </div>
         <div class="side">
-          {warn ? <Pip text={warn.text} mood="oops" speak={false}><div class="row"><Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={() => { setWarn(null); void botTurn(); }}>Keep it</Btn></div></Pip> : s.coach && !end && (pip || threat) ? <Pip text={pip || threat} speak={!!pip && !pip.startsWith('Let')} mood="think" /> : null}
+          <div ref={tips}>{warn ? <Pip text={warn.text} mood="oops" speak={false}><div class="row"><Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={() => { setWarn(null); void botTurn(); }}>Keep it</Btn></div></Pip> : s.coach && !end && (pip || threat) ? <Pip text={pip || threat} speak={!!pip && !pip.startsWith('Let')} mood="think" /> : null}</div>
           <div class="moves" ref={listRef} aria-label="Moves">{sans.length ? sans.map((t, i) => <span key={i} class={i === sans.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div>
           <div class="row tools">{end ? <><Btn kind="gold" href={M.id !== 'pawnrace' && s.moves.length + moves.current.length > 2 ? `#/review/${s.id}` : '#/play'}>{M.id !== 'pawnrace' ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" href={`#/setup/${b.id}/${M.id}`}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy} onClick={hint}>Hint</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>
         </div>

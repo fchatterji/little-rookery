@@ -10,7 +10,7 @@ import { Puzzles, Worlds, World, WorldStop, Practice, Themes, Daily, Missed, Rac
 import { Play, Setup, Game, Games, Review } from './screens/Play';
 import { Train, Gym, Vision, Words, FreeBoard } from './screens/Train';
 import { Me, Shop, Badges, Grownups, BadgePic } from './screens/Me';
-import { useStore, me, updateSave, getSave, useToasts, today, emptyDay, setBadgeCheck, dayOf, storageOk } from './state/store';
+import { useStore, me, updateSave, getSave, useToasts, today, emptyDay, setBadgeCheck, dayOf, storageOk, toast } from './state/store';
 import { earnedNow, BADGES } from './content/badges';
 import { startPwa, useInstall, applyUpdate } from './pwa';
 
@@ -59,7 +59,7 @@ function useClock() {
   const [, tick] = useState(0);
   useEffect(() => {
     let last = Date.now();
-    const t = setInterval(() => { const n = Date.now(), s = (n - last) / 1000; last = n; if (document.hidden || s > 30 || !me()) return; updateSave(() => { const p = me(); (p.days[today()] ??= emptyDay()).sec += s; const keys = Object.keys(p.days).sort(); for (const k of keys.slice(0, -400)) delete p.days[k]; }); tick((x) => x + 1); }, 10000);
+    const t = setInterval(() => { const n = Date.now(), s = (n - last) / 1000; last = n; if (document.hidden || s > 30 || !me()) return; updateSave(() => { const p = me(); (p.days[today()] ??= emptyDay()).sec += s; const keys = Object.keys(p.days).sort(); for (const k of keys.slice(0, -400)) delete p.days[k]; }); const S = getSave(), p = me(), left = S.limit * 60 + (S.extra[p.id + today()] ?? 0) * 60 - dayOf(p).sec; if (S.limit && left > 0 && left <= 300 && left + s > 300) toast({ kind: 'reward', text: 'Five more minutes to play today' }); tick((x) => x + 1); }, 10000);
     return () => clearInterval(t);
   }, []);
 }
@@ -91,7 +91,7 @@ function Break() {
 }
 function Toasts() {
   const t = useToasts();
-  return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind}`}>{x.kind === 'badge' ? <><BadgePic icon={BADGES.find((b) => b.id === x.badge)?.icon ?? 'star'} color={BADGES.find((b) => b.id === x.badge)?.color ?? '#f5a524'} size={46} /><span><small>New badge</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
+  return <div class="toasts" aria-live="polite">{t.map((x) => <div key={x.id} class={`toast ${x.kind === 'reward' ? '' : 'badge'}`}>{x.kind === 'badge' ? <><BadgePic icon={BADGES.find((b) => b.id === x.badge)?.icon ?? 'star'} color={BADGES.find((b) => b.id === x.badge)?.color ?? '#f5a524'} size={46} /><span><small>New badge</small><b>{x.text}</b></span></> : x.kind === 'level' ? <><BadgePic icon="home" color="#2f9488" size={46} /><span><small>Your nest grew!</small><b>{x.text}</b></span></> : <>{x.text && <b>{x.text}</b>}{!!x.stars && <span><Icon n="star" size={20} class="gold" /> +{x.stars}</span>}{!!x.gems && <span><Icon n="gem" size={20} class="blue" /> +{x.gems}</span>}</>}</div>)}</div>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
 startPwa();

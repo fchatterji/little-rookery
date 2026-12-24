@@ -140,7 +140,7 @@ export function Board(q: BoardProps) {
             {q.arrows.map((a) => {
               const [x1, y1] = xy(sqOf(a)).map((v) => v + 0.5), [x2, y2] = xy(sqOf(a.slice(2))).map((v) => v + 0.5); const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L; const c = a.endsWith(':bad') ? '#e5484d' : a.endsWith(':good') ? '#1f9d63' : '#f08a00';
               const ex = x2 - ux * 0.42, ey = y2 - uy * 0.42;
-              return <g key={a} opacity=".82"><path d={`M${x1 + ux * 0.25} ${y1 + uy * 0.25}L${ex} ${ey}`} stroke={c} stroke-width=".17" stroke-linecap="round" /><path d={`M${x2 - ux * 0.08} ${y2 - uy * 0.08}L${ex - uy * 0.24} ${ey + ux * 0.24}L${ex + uy * 0.24} ${ey - ux * 0.24}z`} fill={c} /></g>;
+              return <g key={a} opacity=".82"><path d={`M${x1 + ux * 0.36} ${y1 + uy * 0.36}L${ex} ${ey}`} stroke={c} stroke-width=".17" stroke-linecap="round" /><path d={`M${x2 - ux * 0.08} ${y2 - uy * 0.08}L${ex - uy * 0.24} ${ey + ux * 0.24}L${ex + uy * 0.24} ${ey - ux * 0.24}z`} fill={c} /></g>;
             })}
           </svg>
         )}

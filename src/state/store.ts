@@ -26,11 +26,12 @@ export interface Profile {
   egg: string; // last day an egg was hatched
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
+  place: { id: string; i: number; slips: number } | null; // where a lesson was left
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
 }
 export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean }
 
-const KEY = 'little-rookery';
+const KEY = 'little-rookery', COPY = KEY + '-copy';
 const blank: Save = { v: 1, profiles: [], active: null, limit: 0, extra: {}, installHint: false };
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -43,7 +44,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: [0, 0, 0, 0, 0, 0, 0, 0],
     rating: [380, 480, 620, 800, 1000, 1200][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0,
+    positions: [], words: [], reviews: 0, bestStreak: 0, place: null,
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
@@ -54,18 +55,32 @@ function repair(raw: any): Save {
   const s: Save = { ...blank, ...(raw ?? {}) };
   s.profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter(isProfile).map((p) => {
     const d = newProfile(p.name, p.outfit.body, 0, false);
-    return { ...d, ...p, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
+    // A field of the wrong kind gets its starting value; the rest of the profile is kept.
+    const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
+    for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
+    q.games = q.games.filter((g: any) => g && typeof g.start === 'string' && Array.isArray(g.moves)); if (q.current && !(typeof q.current.start === 'string' && Array.isArray(q.current.moves))) q.current = null;
+    return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;
   return s;
 }
 let save: Save;
-try { save = repair(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { save = repair(null); }
+/** The last save that opened fine is kept as a spare. If the main one is damaged, the spare is used. */
+function open(): Save {
+  let raw: string | null = null; try { raw = localStorage.getItem(KEY); } catch { return repair(null); }
+  if (raw) try { const s = repair(JSON.parse(raw)); if (s.profiles.length) try { localStorage.setItem(COPY, raw); } catch { /* no room for a spare */ } return s; } catch { /* damaged: try the spare */ }
+  try { return repair(JSON.parse(localStorage.getItem(COPY) || 'null')); } catch { return repair(null); }
+}
+save = open();
 
 const subs = new Set<() => void>();
 let timer = 0;
 export let storageOk = true;
-function flush() { clearTimeout(timer); timer = 0; try { localStorage.setItem(KEY, JSON.stringify(save)); storageOk = true; } catch { storageOk = false; } }
+function flush() {
+  clearTimeout(timer); timer = 0; const was = storageOk, text = JSON.stringify(save);
+  try { localStorage.setItem(KEY, text); storageOk = true; } catch { try { localStorage.removeItem(COPY); localStorage.setItem(KEY, text); storageOk = true; } catch { storageOk = false; } }
+  if (was !== storageOk) subs.forEach((f) => f());
+}
 function changed() { subs.forEach((f) => f()); if (!timer) timer = window.setTimeout(flush, 250); }
 window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
@@ -75,7 +90,7 @@ window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { t
 export const getSave = () => save;
 export function updateSave(f: (s: Save) => void) { f(save); changed(); }
 export const me = (): Profile => save.profiles.find((p) => p.id === save.active)!;
-export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; f(p); checkBadges(p); changed(); }
+export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; const l = level(p.stars).level; f(p); const n = level(p.stars).level; if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
 export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
 export function useMe(): Profile { useStore(); return me(); }
 
@@ -85,6 +100,7 @@ export function importSave(text: string) {
   if (raw?.v !== 1 || !Array.isArray(raw.profiles)) throw new Error('not a backup');
   const next = repair(raw);
   if (!next.profiles.length) throw new Error('empty');
+  flush(); try { localStorage.setItem(COPY, JSON.stringify(save)); } catch { /* no room for a spare */ }
   save = { ...next, active: null }; changed(); flush();
 }
 export async function keepStorage() { try { await navigator.storage?.persist?.(); } catch { /* optional */ } }
@@ -112,13 +128,17 @@ export function log(p: Profile, k: 'puzzles' | 'lessons' | 'games' | 'training',
 }
 
 // ---- rewards ----
-export interface Toast { id: number; kind: 'reward' | 'badge'; text: string; stars?: number; gems?: number; badge?: string }
+export interface Toast { id: number; kind: 'reward' | 'badge' | 'level'; text: string; stars?: number; gems?: number; badge?: string }
 let toasts: Toast[] = []; let tid = 0;
 const tsubs = new Set<() => void>();
-export function useToasts() { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); tsubs.add(f); return () => { tsubs.delete(f); }; }, []); return toasts; }
+export function useToasts() { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); tsubs.add(f); return () => { tsubs.delete(f); }; }, []); return toasts.slice(0, 2); }
 export function toast(t: Omit<Toast, 'id'>) {
-  const x = { ...t, id: ++tid }; toasts = [...toasts, x]; tsubs.forEach((f) => f());
-  setTimeout(() => { toasts = toasts.filter((q) => q.id !== x.id); tsubs.forEach((f) => f()); }, t.kind === 'badge' ? 4200 : 2200);
+  toasts = [...toasts, { ...t, id: ++tid }]; tsubs.forEach((f) => f()); show();
+}
+/** At most two notes at a time, so they never cover the board. The rest wait their turn. */
+const shown = new Set<number>();
+function show() {
+  for (const x of toasts.slice(0, 2)) if (!shown.has(x.id)) { shown.add(x.id); setTimeout(() => { toasts = toasts.filter((q) => q.id !== x.id); shown.delete(x.id); tsubs.forEach((f) => f()); show(); }, x.kind === 'reward' ? 2200 : 3200); }
 }
 export function reward(p: Profile, stars: number, gems: number, text = '') {
   p.stars += stars; p.gems += gems;

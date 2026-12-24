@@ -11,7 +11,7 @@ const PRAISE = ['Brilliant!', 'You found it!', 'Super move!', 'Yes! Great lookin
 const NOPE = ['Not quite. Look again!', 'Hmm, there is something better.', 'Good try! Look at every check and every capture.', 'Almost. What else could you do?'];
 
 /** Plays through one puzzle. onDone gets the number of mistakes and hints used. */
-export function Solver({ p, onDone, fast, title, side }: { p: Puzzle; onDone: (r: { mistakes: number; hints: number }) => void; fast?: boolean; title?: string; side?: preact.ComponentChildren }) {
+export function Solver({ p, onDone, fast, title, side, noHint }: { noHint?: boolean; p: Puzzle; onDone: (r: { mistakes: number; hints: number }) => void; fast?: boolean; title?: string; side?: preact.ComponentChildren }) {
   const me = (p.fen.split(' ')[1] === 'w' ? 1 : 0) as Color; // the opponent moves first
   const [st, set] = useState({ fen: p.fen, last: null as string | null, i: 0, phase: 'wait' as 'wait' | 'think' | 'wrong' | 'done' });
   const [msg, setMsg] = useState(''), [arrow, setArrow] = useState<string[]>([]), [look, setLook] = useState<string | null>(null), [ghost, setGhost] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function Solver({ p, onDone, fast, title, side }: { p: Puzzle; onDone: (r
         {!fast && <Pip text={msg || turn} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' ? 'oops' : 'think'} />}
         {fast && <p class={`turn ${me ? 'b' : 'w'}`}><i />{me ? 'Black' : 'White'} to move</p>}
         {side}
-        {!fast && <div class="row"><Btn kind="soft" icon="hint" disabled={st.phase !== 'think'} onClick={hint}>Hint</Btn></div>}
+        {!fast && !noHint && st.phase !== 'done' && <div class="row"><Btn kind="soft" icon="hint" disabled={st.phase !== 'think'} onClick={hint}>Hint</Btn></div>}
       </div>
     </div>
   );

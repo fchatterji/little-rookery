@@ -23,11 +23,11 @@ export function Top({ title, back, children, onBack }: { title: ComponentChildre
 /** *word* becomes bold. */
 export const rich = (t: string) => t.split(/\*([^*]+)\*/).map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x));
 
-export function Pip({ text, mood = 'happy', speak = true, children, who }: { text: string; mood?: 'happy' | 'cheer' | 'think' | 'oops'; speak?: boolean; children?: ComponentChildren; who?: ComponentChildren }) {
-  useEffect(() => { if (speak) autoSay(text); }, [text]);
+export function Pip({ text, mood = 'happy', speak = true, read, children, who }: { text: string; /** What to say out loud when it is more than the text. */ read?: string; mood?: 'happy' | 'cheer' | 'think' | 'oops'; speak?: boolean; children?: ComponentChildren; who?: ComponentChildren }) {
+  useEffect(() => { if (speak) autoSay(read ?? text); }, [text]);
   return (
     <div class="pip"><div class="pip-face">{who ?? <Bird outfit={PIP} round={false} size="100%" mood={mood} />}</div>
-      <div class="bubble"><p aria-live="polite">{rich(text)}</p>{children}{canSpeak && <button type="button" class="speak" aria-label="Read aloud" onClick={() => say(text)}><Icon n="sound" size={20} /></button>}</div></div>
+      <div class="bubble"><p aria-live="polite">{rich(text)}</p>{children}{canSpeak && <button type="button" class="speak" aria-label="Read aloud" onClick={() => say(read ?? text)}><Icon n="sound" size={20} /></button>}</div></div>
   );
 }
 export function Stars({ n, of = 3, size = 22 }: { n: number; of?: number; size?: number }) {

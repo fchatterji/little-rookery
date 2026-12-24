@@ -94,7 +94,7 @@ export function Practice({ theme: asked }: { theme?: string }) {
   if (bad) return <Trouble again={again} />;
   return <main class="page game"><Top title={T ? T.name : 'Puzzle practice'} back={T ? '#/themes' : '#/puzzles'}><span class="count" title="Your puzzle score"><Icon n="target" size={18} /> {p.rating}</span></Top>
     {!z ? <Loading text="Looking for a good one..." /> : <Solver p={z} onDone={(r) => { const clean = r.mistakes + r.hints === 0; setRun(clean ? run + 1 : 0); setOk({ clean, d: score(z, clean, true) }); }}
-      side={<>{run > 1 && <p class="found">{run} in a row!</p>}{ok && <><p class="delta">{ok.d > 0 ? <b class="up">+{ok.d}</b> : <span class="muted">{ok.d}</span>} <span class="muted">Trick: {z.themes.split('').filter((c) => c !== 'z').map((c) => THEMES[c].name).slice(0, 2).join(', ') || 'Win material'}</span></p><Btn big onClick={() => { setOk(null); setN(n + 1); }}>Next puzzle</Btn></>}</>} />}</main>;
+      side={<>{run > 1 && <p class="found">{run} in a row!</p>}{ok && <><p class="delta">{ok.d > 0 ? <b class="up">+{ok.d}</b> : <span class="muted">It is in your Try again box.</span>} <span class="muted">Trick: {z.themes.split('').filter((c) => c !== 'z').map((c) => THEMES[c].name).slice(0, 2).join(', ') || 'Win material'}</span></p><Btn big onClick={() => { setOk(null); setN(n + 1); }}>Next puzzle</Btn></>}</>} />}</main>;
 }
 export function Themes() {
   const p = useMe();
