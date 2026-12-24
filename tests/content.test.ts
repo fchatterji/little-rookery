@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { RANKS } from '../src/content/lessons';
+import { WORDS } from '../src/content/training';
 import { THEMES } from '../src/content/themes';
 import { Chess, gameEnd, sqOf, type Color } from '../src/core/chess';
 import { tapAnswer, fewest } from '../src/core/steps';
@@ -10,7 +11,7 @@ let bad = 0; const err = (...a: unknown[]) => { bad++; console.log('✗', ...a);
 const SF = '/usr/games/stockfish', has = existsSync(SF);
 const sf = has ? spawn(SF) : null; let on: (l: string) => void = () => {}; if (sf) createInterface({ input: sf.stdout }).on('line', (l) => on(l));
 sf?.stdin.write('setoption name MultiPV value 60\n');
-const evalAll = (fen: string) => new Promise<{ m: string; s: number }[]>((res) => { const L: { m: string; s: number }[] = []; on = (l) => { const k = / multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/.exec(l); if (k) L[+k[1] - 1] = { m: k[4], s: k[2] === 'mate' ? Math.sign(+k[3]) * (10000 - Math.abs(+k[3])) : +k[3] }; if (l.startsWith('bestmove')) res(L); }; sf!.stdin.write(`position fen ${fen}\ngo depth 14\n`); });
+const evalAll = (fen: string, depth = 14) => new Promise<{ m: string; s: number }[]>((res) => { const L: { m: string; s: number }[] = []; on = (l) => { const k = / multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/.exec(l); if (k) L[+k[1] - 1] = { m: k[4], s: k[2] === 'mate' ? Math.sign(+k[3]) * (10000 - Math.abs(+k[3])) : +k[3] }; if (l.startsWith('bestmove')) res(L); }; sf!.stdin.write(`ucinewgame\nposition fen ${fen}\ngo depth ${depth}\n`); });
 const lib = readFileSync('public/data/puzzles.txt', 'utf8').split('\n').map((l) => l.split('|'));
 const count = (tag: string, lo: number, hi: number) => { const c = Object.entries(THEMES).find(([, t]) => t.tag === tag)?.[0]; return c ? lib.filter((p) => +p[2] >= lo && +p[2] <= hi && p[3].includes(c)).length : 0; };
 async function main() {
@@ -29,9 +30,14 @@ async function main() {
           if (['move', 'line', 'mate', 'play'].includes(s.t) && gameEnd(g)) err(w, 'already over');
           if (s.t === 'say' && s.demo) { for (const m of s.demo) { g.turn = (g.b[sqOf(m.slice(0, 2))] >> 3) as Color; if (!g.play(m)) err(w, 'bad demo move', m); } }
           if (s.t === 'say' || s.t === 'quiz') for (const a of s.arrows ?? []) if (!/^[a-h][1-8][a-h][1-8]$/.test(a)) err(w, 'arrow', a);
+          // A picture of a finished game is only right where the text is about mate or stalemate.
+          if ((s.t === 'say' || s.t === 'quiz') && kings) { const z = new Chess(s.fen); if (s.t === 'say') for (const m of s.demo ?? []) { z.turn = (z.b[sqOf(m.slice(0, 2))] >> 3) as Color; z.play(m); } if (gameEnd(z)?.reason === 'stalemate' && l.id !== 'stalemate') err(w, 'shows stalemate'); }
+          // Even an easy "free" step may not praise a blunder or turn down a mate in one.
+          if (s.t === 'move' && s.free && has && kings) { const L = await evalAll(s.fen, 9), cap = (n: number) => Math.min(900, n); for (const m of s.ok) if (cap(L[0].s) - cap(L.find((x) => x.m === m)!.s) > 250) err(w, 'praises a weak move', m, L[0]); if (L[0].s === 9999 && !s.ok.some((m) => L.find((x) => x.m === m)?.s === 9999)) err(w, 'turns down mate', L[0].m); }
+          if (s.t === 'line' && s.free && has) { const z = new Chess(s.fen); for (const [k, m] of s.moves.entries()) { if (k % 2 === 0) { const L = await evalAll(z.fen(), 9), v = L.find((x) => x.m === m)?.s ?? -9999; if (Math.min(900, L[0].s) - v > 250) err(w, 'line has a weak move', m, L[0]); } z.play(m); } }
           if (s.t === 'move') {
             for (const m of s.ok) if (!g.find(m)) err(w, 'illegal answer', m);
-            if (!s.free && has) { const L = await evalAll(s.fen); const best = L[0].s; const good = L.filter((x) => x.s > best - 80).map((x) => x.m); if (!s.ok.some((m) => good.includes(m))) err(w, 'answer not best', s.ok, L.slice(0, 3)); const extra = good.filter((m) => !s.ok.includes(m)); if (extra.length && best < 9000) err(w, 'other good moves', extra, 'vs', s.ok, best); }
+            if (!s.free && has) { let L = await evalAll(s.fen); if (L.filter((x) => x.s > L[0].s - 80).some((x) => !s.ok.includes(x.m))) L = await evalAll(s.fen, 21); const best = L[0].s; /* look deeper before calling a move wrong */ const good = L.filter((x) => x.s > best - 80).map((x) => x.m); if (!s.ok.some((m) => good.includes(m))) err(w, 'answer not best', s.ok, L.slice(0, 3)); const extra = good.filter((m) => !s.ok.includes(m)); if (extra.length && best < 9000) err(w, 'other good moves', extra, 'vs', s.ok, best); }
           }
           if (s.t === 'line') for (let k = 0; k < s.moves.length; k++) {
             if (!s.free && has && k % 2 === 0) { const L = await evalAll(g.fen()); const good = L.filter((x) => x.s > L[0].s - 80).map((x) => x.m); if (!good.includes(s.moves[k])) err(w, 'line move not best', s.moves[k], L.slice(0, 2)); else if (good.length > 1 && L[0].s < 9000) err(w, 'line has other good moves', good); }
@@ -46,6 +52,7 @@ async function main() {
       }
     }
   }
+  for (const x of WORDS) if (x.fen) { const g = new Chess(x.fen); if (g.king[0] >= 0 && g.king[1] >= 0 && gameEnd(g)?.reason === 'stalemate' && x.w !== 'Stalemate') err('word', x.w, 'shows stalemate'); }
   console.log('lessons', ids.size, 'steps', RANKS.flatMap((r) => r.lessons).reduce((n, l) => n + l.steps.length, 0), 'problems', bad); sf?.kill(); process.exit(bad ? 1 : 0);
 }
 void main();

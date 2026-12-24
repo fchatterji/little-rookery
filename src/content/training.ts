@@ -52,5 +52,5 @@ export const WORDS: Word[] = [
   { w: 'Stalemate', t: 'The side to move is not in check but has no legal move. It is a draw.', fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', lesson: 'stalemate' },
   { w: 'Tactic', t: 'A clever trick of a few moves that wins something. Forks and pins are tactics.' },
   { w: 'Trade', t: 'You take a piece and they take one back.', lesson: 'values' },
-  { w: 'Zugzwang', t: 'You must move, but every move makes things worse.', fen: '3k4/3P4/3K4/8/8/8/8/8 b - - 0 1', lesson: 'zugzwang' },
+  { w: 'Zugzwang', t: 'You must move, but every move makes things worse.', fen: '3k4/3P4/4K3/8/8/8/8/8 b - - 0 1', lesson: 'zugzwang' },
 ];

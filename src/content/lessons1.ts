@@ -88,7 +88,7 @@ export const HATCHLING: Rank = {
       { t: 'quiz', text: 'Which is worth more?', options: ['A rook', 'A knight', 'Three pawns'], fen: '8/8/8/8/2R1N1P1/6P1/6P1/8 w - - 0 1', why: 'Rook 5. Knight 3. Three pawns make 3.' },
       { t: 'move', text: 'You can take the rook or the knight. Take the best one!', fen: '6k1/3n4/8/8/6r1/8/4BPPP/3R2K1 w - - 0 1', ok: ['e2g4'], free: true, hint: 'Rook is 5, knight is 3.', no: 'Look for the piece with the bigger number.' },
       { t: 'quiz', text: 'You give your knight and take a rook. Is that a good trade?', options: ['Yes! 5 is more than 3', 'No, knights are cuter', 'They are the same'] },
-      { t: 'move', text: 'Is the pawn safe to take with your queen? Find a better capture.', fen: 'r5k1/pp3ppp/2p5/3p2n1/8/6Q1/PP3PPP/6K1 w - - 0 1', ok: ['g3g5'], hint: 'One of these pieces has no guard.' },
+      { t: 'move', text: 'Black left a piece without a guard. Take it with your queen!', fen: 'r5k1/pp3ppp/2p5/3p2n1/8/6Q1/PP3PPP/6K1 w - - 0 1', ok: ['g3g5'], hint: 'Look straight up the g-file.' },
       { t: 'drill', text: 'Now find the free pieces in real games.', tag: 'hangingPiece', lo: 320, hi: 460, n: 3 },
     ] },
     { id: 'check', name: 'Check!', icon: 'bell', about: 'When the king is under attack', steps: [
@@ -97,7 +97,7 @@ export const HATCHLING: Rank = {
       { t: 'quiz', text: 'Is the black king in check?', options: ['No, a pawn is in the way', 'Yes, from the rook'], fen: '4k3/4p3/8/8/8/8/8/4R1K1 b - - 0 1' },
       { t: 'move', text: 'Give check with your rook!', fen: '4k3/8/8/8/8/8/8/R5K1 w - - 0 1', ok: ['a1a8', 'a1e1'], free: true, hint: 'Put the rook on the same line as the king.' },
       { t: 'move', text: 'Give check with your knight.', fen: '4k3/8/8/3N4/8/8/5PPP/6K1 w - - 0 1', ok: ['d5c7', 'd5f6'], free: true, hint: 'Look for squares one knight hop from the king.' },
-      { t: 'move', text: 'Give check with your bishop.', fen: '4k3/8/8/8/2B5/8/5PPP/6K1 w - - 0 1', ok: ['c4b5', 'c4f7'], free: true, no: 'Check from far away is safer.', hint: 'Find a slant that points at e8.' },
+      { t: 'move', text: 'Give check with your bishop.', fen: '4k3/8/8/8/2B5/8/5PPP/6K1 w - - 0 1', ok: ['c4b5'], free: true, no: 'Give check from far away, so the king cannot take your bishop.', hint: 'Find a slant that points at e8.' },
     ] },
     { id: 'escape', name: 'Getting out of check', icon: 'shield', about: 'Move, block or take', steps: [
       { t: 'say', text: 'There are three ways to stop a check. One: *move* the king to a safe square.', fen: '4k3/8/8/8/8/8/8/4R1K1 b - - 0 1', flip: true, demo: ['e8d7'] },
@@ -191,12 +191,12 @@ export const FLEDGLING: Rank = {
       { t: 'say', text: 'After castling, the king hides behind three pawns. But they can also trap him! A rook on the back row is mate.', fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', demo: ['d1d8'] },
       { t: 'mate', text: 'Find the back-row mate.', fen: '2r3k1/5ppp/8/8/8/8/2Q2PPP/6K1 w - - 0 1' },
       { t: 'line', text: 'The back row is guarded once. Attack twice!', fen: '3r2k1/5ppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1', moves: ['d2d8'], praise: 'The rook is taken and it is mate!' },
-      { t: 'move', text: 'Now keep YOUR king safe. Make a little window for him.', fen: '3r2k1/5pp1/7p/8/8/8/1R3PPP/6K1 w - - 0 1', ok: ['h2h3', 'g2g3', 'g2g4', 'h2h4', 'f2f3', 'f2f4', 'g1f1'], free: true, hint: 'Push a pawn in front of your king.', praise: 'Now the king has a window to escape.' },
+      { t: 'move', text: 'Now keep YOUR king safe. Make a little window for him.', fen: '3r2k1/5pp1/7p/8/8/8/1R3PPP/6K1 w - - 0 1', ok: ['h2h3', 'g2g3', 'g2g4', 'h2h4', 'f2f3', 'f2f4'], free: true, no: 'He still has no window. Push a pawn!', hint: 'Push a pawn in front of your king.', praise: 'Now the king has a window to escape.' },
       { t: 'drill', text: 'Real back-row mates.', tag: 'backRankMate', lo: 600, hi: 740, n: 3 },
     ] },
     { id: 'helper', name: 'Mate with a helper', icon: 'team', about: 'Queen plus a friend', steps: [
       { t: 'say', text: 'The queen is strongest with a helper. The helper guards her, so the king cannot take her.', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1', demo: ['h5f7'], arrows: ['c4f7'] },
-      { t: 'mate', text: 'The bishop is the helper. Find mate.', fen: '6k1/5p1p/5Bp1/8/8/7Q/5PPP/6K1 w - - 0 1', hint: 'The bishop guards g7. Can the queen get there?' },
+      { t: 'mate', text: 'The bishop is the helper. It guards the squares next to the king. Find mate.', fen: '6k1/5p1p/5Bp1/8/8/7Q/5PPP/6K1 w - - 0 1', hint: 'The bishop guards g7, so the king cannot hide there. Can the queen check him on the back row?' },
       { t: 'mate', text: 'A knight can help too.', fen: '6k1/5ppp/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1' },
       { t: 'mate', text: 'Even a pawn can be the helper!', fen: '6k1/5p1p/5PpQ/8/8/8/5PPP/6K1 w - - 0 1' },
       { t: 'drill', text: 'More mates from real games.', tag: 'mateIn1', lo: 520, hi: 640, n: 4 },
@@ -206,7 +206,7 @@ export const FLEDGLING: Rank = {
       { t: 'line', text: 'Play it yourself: pawn to e4, knight to f3, bishop to c4, castle.', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1'], free: true, hint: 'e2 to e4, g1 to f3, f1 to c4, then king to g1.' },
       { t: 'quiz', text: 'Which side has started better?', options: ['White', 'Black'], fen: 'rnbqkbnr/1pp2pp1/p2p3p/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQ1RK1 b kq - 0 1', why: 'White has three pieces out and a safe king. Black only pushed little pawns.' },
       { t: 'quiz', text: 'Should you bring your queen out first?', options: ['No, she will be chased around', 'Yes, she is the strongest'], fen: 'rnbqkb1r/pppp1ppp/5n2/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 1' },
-      { t: 'move', text: 'What is a good move for black? Bring out a piece and guard the pawn on e5.', flip: true, fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1', ok: ['b8c6', 'd7d6'], free: true, hint: 'A knight can guard e5 from c6.' },
+      { t: 'move', text: 'What is a good move for black? Bring out a piece and guard the pawn on e5.', flip: true, fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1', ok: ['b8c6', 'd7d6'], free: true, no: 'Look for a move that guards e5 and does not block your own pieces.', hint: 'A knight can guard e5 from c6.' },
     ] },
     { id: 'notation', name: 'Reading moves', icon: 'pencil', about: 'Write down your games', steps: [
       { t: 'say', text: 'Chess players write their moves down. A move is the piece letter and the square. Bishop to c4 is *Bc4*.', fen: '4k3/8/8/8/8/8/8/4KB2 w - - 0 1', demo: ['f1c4'] },
