@@ -15,11 +15,11 @@ import { leaving, me, updateSave, type Outfit } from '../state/store';
 // ---- routing: #/play/dot ----
 export const go = (to: string) => { location.hash = to.replace(/^#/, ''); };
 const TAB = ['', 'learn', 'puzzles', 'play', 'train', 'me'], DEEP: Record<string, number> = { world: 2, certificate: 2, setup: 2, game: 3, review: 3, replay: 3, show: 2 };
-const depth = (r: string[]) => (TAB.includes(r[0] ?? '') ? 0 : (DEEP[r[0]] ?? 1) + ((r[0] === 'world' || r[0] === 'friend') && r[2] !== undefined ? 1 : 0));
+const depth = (r: string[]) => (TAB.includes(r[0] ?? '') || r[0] === 'hatch' ? 0 : (DEEP[r[0]] ?? 1) + ((r[0] === 'world' || r[0] === 'friend') && r[2] !== undefined ? 1 : 0));
 /** How a new page comes: deeper in, back out, or along the row it stands in. */
 export function wayTo(a: string[], b: string[]): Turn { const x = depth(a), y = depth(b); if (y !== x) return y > x ? 'in' : 'out'; return x || TAB.indexOf(b[0] ?? '') > TAB.indexOf(a[0] ?? '') ? 'on' : 'back'; }
 /** Which tab a page belongs to. */
-export const GROUP: Record<string, string> = { shows: '', show: '', lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', friend: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', again: 'play', openings: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
+export const GROUP: Record<string, string> = { hatch: '', shows: '', show: '', lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', friend: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', again: 'play', openings: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
 /** Along the row of tabs, for a page that has nothing it could close into. */
 export function rowTo(a: string[], b: string[]): Turn { const x = TAB.indexOf(GROUP[a[0]] ?? a[0] ?? ''), y = TAB.indexOf(GROUP[b[0]] ?? b[0] ?? ''); return depth(b) || x < 0 || x === y ? null : y > x ? 'on' : 'back'; }
 const plain = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };

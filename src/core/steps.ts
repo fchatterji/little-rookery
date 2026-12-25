@@ -11,25 +11,27 @@ export function tapAnswer(s: Extract<Step, { t: 'tap' }>): string[] {
   return out;
 }
 /** Fewest moves for a star-collecting or piece-taking task (breadth-first search). Returns 99 if impossible. */
-export function fewest(fen: string, stars: string[] | null, rocks: string[] = []): number {
+export const fewest = (fen: string, stars: string[] | null, rocks: string[] = []) => shortest(fen, stars, rocks).n;
+/** The shortest way through such a task: how many moves, and the first of them. */
+export function shortest(fen: string, stars: string[] | null, rocks: string[] = []): { n: number; first?: string } {
   const base = new Chess(fen); const targets = stars ? stars.map(sqOf) : [...base.b].map((p, i) => (p > 8 ? i : -1)).filter((i) => i >= 0);
-  const full = (1 << targets.length) - 1; const seen = new Set<string>(); let Q: { fen: string; mask: number }[] = [{ fen, mask: 0 }];
+  const full = (1 << targets.length) - 1; const seen = new Set<string>(); let Q: { fen: string; mask: number; first?: string }[] = [{ fen, mask: 0 }];
   for (let d = 0; d < 14; d++) {
     const N: typeof Q = [];
     for (const q of Q) {
-      if (q.mask === full) return d;
+      if (q.mask === full) return { n: d, first: q.first };
       const g = new Chess(q.fen); for (const r of rocks) g.b[sqOf(r)] = 1;
       for (const m of g.legal()) {
         if (rocks.includes(sqName(mFrom(m)))) continue;
         const h = new Chess(q.fen); for (const r of rocks) h.b[sqOf(r)] = 1;
         h.make(m); h.turn = 0; for (const r of rocks) h.b[sqOf(r)] = 0;
         const i = targets.indexOf(mTo(m)), mask = i >= 0 ? q.mask | (1 << i) : q.mask, f = h.fen().split(' ').slice(0, 2).join(' ') + ' - - 0 1', k = f + mask;
-        if (!seen.has(k)) { seen.add(k); N.push({ fen: f, mask }); }
+        if (!seen.has(k)) { seen.add(k); N.push({ fen: f, mask, first: q.first ?? g.uci(m) }); }
       }
     }
     Q = N;
   }
-  return 99;
+  return { n: 99 };
 }
 /** One half move of a told game: what to say after it, and the question if the child has to find it, with a clue and answers to tempting wrong moves. */
 export interface Ply { u: string; san: string; note?: string; ask?: string; hint?: string; bad?: Record<string, Slip> }

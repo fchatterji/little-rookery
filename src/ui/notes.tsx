@@ -49,7 +49,7 @@ function Earned({ x }: { x: Toast }) {
 function BadgeNote({ x, wait }: { x: Toast; wait: number }) {
   const ref = useRef<HTMLSpanElement>(null), all = x.badges!.slice(0, 3).map((id) => badges.find((b) => b.id === id));
   useLayoutEffect(() => {
-    const M = [...ref.current!.children], T = M.map((m, i) => { const t = wait + 430 + i * 170; slam(m, t - HIT, 2.7, i % 2 ? 40 : -40); glide(m, (k) => ({ rotate: `${(24 * (i % 2 ? -1 : 1) * (1 - k)).toFixed(1)}deg` }), { hz: 1.7, z: 0.16, delay: t + 90, early: false }); return setTimeout(() => { sfx('star'); feel('big'); mark(middle(m), 34, i === M.length - 1); plop(ref.current?.parentElement, 1); }, calm() ? 0 : t); });
+    const M = [...ref.current!.children], T = M.map((m, i) => { const t = wait + 300 + i * 170; slam(m, t - HIT, 2.7, i % 2 ? 40 : -40); glide(m, (k) => ({ rotate: `${(24 * (i % 2 ? -1 : 1) * (1 - k)).toFixed(1)}deg` }), { hz: 1.7, z: 0.16, delay: t + 90, early: false }); return setTimeout(() => { sfx('star'); feel('big'); mark(middle(m), 34, i === M.length - 1); plop(ref.current?.parentElement, 1); }, calm() ? 0 : t); });
     T.push(setTimeout(() => { if (!calm()) burst(middle(ref.current), { kind: 'feather', n: 7, speed: 340 }); }, wait + 900)); return () => T.forEach(clearTimeout);
   }, []);
   return <Note x={x} wait={wait} class="badge won"><span ref={ref} class="medals">{all.map((b, i) => <Medal key={i} icon={b?.icon ?? 'star'} color={b?.color ?? '#f5a524'} size={52} />)}</span><span class="what"><small>{x.badges!.length > 1 ? 'New badges' : 'New badge'}</small><b>{x.text}</b></span><span class="extra"><Icon n="gem" size={20} class="blue" /> +{x.gems}</span></Note>;

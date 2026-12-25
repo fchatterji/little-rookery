@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Btn, Bar, Sheet, Say, ReadPage } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { useCount, burst, fly, middle } from '../ui/motion';
+import { useCount, burst, calm, fly, middle } from '../ui/motion';
 import { WORLDS } from '../content/worlds';
 import { RANKS } from '../content/lessons';
 import { Twigs } from '../ui/nest';
@@ -13,7 +13,11 @@ import { nextLesson, nextTest, currentWorld, suggested, pawnsFirst, playLink, eg
 import { useMe, useStore, update, updateSave, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
 import { PlayerChip, greeted } from './Players';
 import { botById as BOT } from '../content/bots';
-import { sfx } from '../core/sound';
+import { autoSay, sfx } from '../core/sound';
+import { jump, plop } from '../anim/joy';
+import { pose } from '../anim/keys';
+import { lookAt, perform } from '../anim/actor';
+import { nudge } from '../anim/ambience';
 import { canInstall, install, useInstall, isIos, standalone, saveBackup } from '../pwa';
 
 /** Stars and gems. The numbers count up from where the child last saw them. */
@@ -30,7 +34,7 @@ function grewSince(p: Profile, lv: number): number { try { const s = JSON.parse(
 const HEY = ['That tickles!', 'Chirp!', 'Hello there!', 'Ready to fly?', 'Hee hee!'];
 const timeOf = (h: number) => (h < 5 || h >= 21 ? 'night' : h < 8 ? 'dawn' : h < 18 ? 'day' : 'dusk');
 
-export function Home() {
+export function Home({ hatch: asked }: { /** The child has just tapped "Hatch your egg" on another page. */ hatch?: boolean }) {
   const p = useMe(), s = useStore(), l = nextLesson(p), t = nextTest(p), w = currentWorld(p), b = suggested(p), pawns = pawnsFirst(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = eggReady(p), done = p.egg === today(); const [egg, setEgg] = useState(0), out = done && !egg; useInstall(); const [ios, setIos] = useState(false);
   const clock = new Date(), h = clock.getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening', time = timeOf(h);
   const hatch = () => { const g = 8 + Math.floor(Math.random() * 13); update((q) => { if (q.egg === today()) return; q.egg = today(); q.gems += g; }); setEgg(g); };
@@ -41,6 +45,16 @@ export function Home() {
   const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${ready ? 'Your egg is ready to hatch!' : done ? 'What shall we play?' : l ? (visit ? `Your next lesson is: ${l.name}. It is in the red school.` : 'Tap the red school to start your first lesson.') : t >= 0 ? `You are ready for the ${RANKS[t].name} test. It is in the red school.` : 'What shall we play today?'}`; });
   const nest = useRef<HTMLDivElement>(null), rocker = useRef<HTMLDivElement>(null), [grew] = useState(() => grewSince(p, lv.level)), [bubble, setBubble] = useState(''), off = useRef(0); useNest(rocker);
   const note = (x: string, ms = 2000) => { setBubble(x); clearTimeout(off.current); off.current = window.setTimeout(() => setBubble(''), ms); };
+  // Whoever tapped "Hatch your egg" elsewhere has said so already: the nest is seen for a moment, and then it begins.
+  useEffect(() => { if (!asked || !ready) return; const t = setTimeout(hatch, 1600); return () => clearTimeout(t); }, []);
+  /** The egg answers too. It hatches when it can, and else it knocks from inside, and the bird says what is missing. */
+  const knock = () => {
+    const el = nest.current!, egg = el.querySelector(out ? '.nest-egg .chick' : '.egg-in'), bird = el.querySelector('.nb'); if (ready) return hatch(); sfx(out ? 'lift' : 'move'); lookAt(bird, middle(egg), 1800);
+    if (out) { jump(egg, 20, 0, 2, 420); perform(egg, 'cheer'); note('Peep! Hello! Tomorrow there is a new egg.', 3600); autoSay('Peep! Hello! Tomorrow there is a new egg.'); return; }
+    pose(egg, [0, -13, 12, -9, 7, -3, 0].map((x) => ({ rotate: `${x}deg` })), 620); jump(egg, 9, 60, 1, 380); nudge(rocker.current, 2.6); setTimeout(() => perform(bird, 'gasp'), 180); const t = dn ? 'One more to do, then it hatches!' : 'Do two things, then it hatches!'; note(t, 3800); autoSay(t);
+  };
+  /** Down to the list that makes the egg hatch. What is still open there gives a little hop. */
+  const toList = () => { sfx('tap'); const el = nest.current?.closest('main')?.querySelector('.today'); if (!el) return; el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); setTimeout(() => { el.querySelectorAll('li:not(.ok) .tick').forEach((x, i) => setTimeout(() => plop(x, 6), i * 130)); autoSay(el.querySelector('.egg-note')?.textContent ?? ''); }, calm() ? 0 : 620); };
   // The nest shows what is new.
   useEffect(() => {
     const T = grew ? [setTimeout(() => { note(`Our nest grew! Level ${lv.level}`, 4200); sfx('lantern'); const m = middle(nest.current); burst(m, { n: 16, r: 120, size: 22 }); }, 900)] : [];
@@ -54,9 +68,9 @@ export function Home() {
         <header class="hello"><h1>{hello}, {p.name}!</h1><PlayerChip p={p} /><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
         <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><div class="rocker" ref={rocker}><Twigs lining={p.outfit.nest} />
           <NestBird outfit={p.outfit} lands={!!hi} mood={grew > 0 && bubble ? 'cheer' : undefined} talk={!!bubble} night={time === 'night'} egg={!done} onTap={() => note(HEY[Math.floor(Math.random() * HEY.length)])} />
-          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <span class="egg-in"><EggPic n={dn} /></span>}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} /><NestTop level={lv.level} /></div>
+          <button type="button" class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`} aria-label={out ? 'The chick of today' : ready ? 'My egg is ready' : 'My egg'} onClick={knock}>{out ? <Chick size="100%" /> : <span class="egg-in"><EggPic n={dn} /></span>}</button><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} /><NestTop level={lv.level} /></div>
           {bubble && <span class="chirp" role="status">{bubble}</span>}
-          <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <span class="tag warm" role="img" aria-label={`Egg: ${Math.min(2, dn)} of 2 done`}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</span>}</div>
+          <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <button type="button" class="tag warm" aria-label={`Egg: ${Math.min(2, dn)} of 2 done. Show me what to do`} onClick={toList}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</button>}</div>
         </section>
         <nav class="places" aria-label="Where to go">
           <a class={`place learn ${up.startsWith('/lesson') || up.startsWith('/test') ? 'next' : ''}`} href={l ? `#/lesson/${l.id}` : t >= 0 ? `#/test/${RANKS[t].id}` : '#/learn'} onClick={() => sfx('tap')}><School rank={l ? l.rank : t >= 0 ? t : RANKS.length - 1} icon={l ? l.icon : 'crown'} /><span class="sign"><small>{l ? (visit ? 'Next lesson' : 'Start here') : t >= 0 ? 'You are ready' : 'Lessons'}</small><b>{l ? l.name : t >= 0 ? `${RANKS[t].name} test` : 'You know it all!'}</b><i>{l ? l.about : t >= 0 ? 'Show what you know' : 'Play your favourites again'}</i></span></a>
