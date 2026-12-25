@@ -12,7 +12,7 @@
 /* ---- a page with a board, on its side: the board gets the height, the words get a column that is wide enough ---- */
 @media (min-width: 900px) and (orientation: landscape) {
   .duo.pictures > .picks { max-width: min(640px, 100dvh - 136px); } .focus .page.game { max-width: 1340px; padding: 10px 28px 14px; gap: 10px; } .focus .side .bubble { font-size: 1.18rem; }
-  .app.focus { --bw: min(100vw - var(--nav) - 400px, 100dvh - 92px, 860px); --mw: min(100vw - var(--nav) - 400px, 100dvh - 208px, 860px); } .app.focus:has(.game > .bar, .game > .pips) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 109px, 860px); } .app.focus:has(.game > .lights) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 116px, 860px); } .app.focus:has(.game > .way) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 138px, 860px); } .app.focus:has(.game > .chapters) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 184px, 860px); }
+  .app.focus { --bw: min(100vw - var(--nav) - 400px, 100dvh - 92px, 860px); --mw: min(100vw - var(--nav) - 400px, 100dvh - 216px, 860px); } .app.focus:has(.game > .bar, .game > .pips) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 109px, 860px); } .app.focus:has(.game > .lights) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 116px, 860px); } .app.focus:has(.game > .way) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 138px, 860px); } .app.focus:has(.game > .chapters) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 184px, 860px); }
 }
 /* A tablet on its side has no room for the menu beside a board. The arrow leads back to it, as on a phone. */
 @media (min-width: 900px) and (max-width: 1279px) and (orientation: landscape) { .app.focus { --nav: 0px; grid-template-columns: minmax(0, 1fr); } .app.focus .tabs { display: none; } }

@@ -7,7 +7,7 @@ import type { Event } from '../content/voices';
 import { Board } from '../ui/Board';
 import { Btn, Top, Confetti, Sheet } from '../ui/common';
 import { calm } from '../anim/loop';
-import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking } from '../ui/stage';
+import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking, flight, useAfter, QUIET } from '../ui/stage';
 import { Icon } from '../ui/icons';
 import { Bird, type Mood as Look } from '../ui/critters';
 import { Perches, Loot } from '../ui/nest';
@@ -39,7 +39,7 @@ function Lost({ g, start, side, set, at }: { g: Chess; start: string; side: Colo
   const s0 = useMemo(() => counts(new Chess(start).b), [start]), now = counts(g.b); const out: number[] = []; let diff = 0, grown = 0;
   for (const k of [5, 4, 3, 2, 1]) { const c = k + side * 8, o = k + (1 - side) * 8, a = s0[c], b = now[c], d = now[o]; grown += Math.max(0, b - a); for (let i = k === 1 ? grown : 0; i < a - b; i++) out.push(c); diff += WORTH[k] * (d - b); }
   const i = out.length > had.current.length ? out.findIndex((x, k) => x !== had.current[k]) : -1; at.current = () => box.current?.children[i] ?? null; useLayoutEffect(() => { had.current = out; });
-  return <span class="lost" ref={box}>{out.map((c, i) => <Piece key={i} p={c} set={set} />)}{diff > 0 && <small>+{diff}</small>}</span>;
+  return <span class="lost" ref={box} style={{ '--n': out.length }}>{out.map((c, i) => <Piece key={i} p={c} set={set} />)}{diff > 0 && <small>+{diff}</small>}</span>;
 }
 
 export function Game() {
@@ -52,7 +52,7 @@ export function Game() {
 }
 
 /** How long before its move a hand reaches out, and how long a piece is on its way at most. */
-const REACH = 240, wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+const REACH = 240, wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms))), /** Until the piece that has just been moved stands on its square. */ down = async () => { await wait(LAND); if (flight()) await wait(flight() + 20); };
 type Marks = Record<string, 'good' | 'bad' | 'look'>;
 /** What Pip is doing right now. `more` is what he shows when the child asks. */
 interface Tip { kind: 'praise' | 'ask' | 'tell' | 'warn' | 'hint'; text: string; mood?: 'happy' | 'cheer' | 'think' | 'oops'; arrows?: string[]; marks?: Marks; more?: { text: string; arrows?: string[]; marks?: Marks }; /** A better move was there: the clue comes after the move is taken back. */ missed?: boolean }
@@ -94,7 +94,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     setTimeout(() => alive.current && setClose(true), e.reason === 'checkmate' && !calm() ? 2300 : 1700);
   };
   /** After the last move: first the piece comes down. */
-  const over = useRef(false), ending = async (e: GameEnd) => { over.current = true; setBusy(true); await wait(LAND); if (alive.current && over.current) finish(e); };
+  const over = useRef(false), ending = async (e: GameEnd) => { over.current = true; setBusy(true); await down(); if (alive.current && over.current) finish(e); };
   const applied = (u: string) => { const c = g.current, m = c.find(u), t = m === undefined ? '' : c.san(m); if (!c.play(u)) return null; moves.current.push(u); sans.current.push(t); if (c.inCheck()) checks.current[1 - c.turn]++; moveSound(c); store(); re(); return gameEnd(c, M.engine, checks.current); };
 
   // While the child thinks, Pip looks too: for the best move, and for what the other side is up to.
@@ -104,7 +104,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     return (mind.current = { fen, a, had: usual && !now.inCheck() ? think(asOther(now).fen(), { ms: 140 }).then((L) => threat(now, L[0], b.name)) : Promise.resolve(null) });
   };
   const myTurn = () => {
-    setBusy(false); setStep(0); asked.current = null; setTip((t) => (t?.kind === 'praise' || t?.kind === 'tell' ? { ...t, arrows: undefined, marks: undefined } : null)); if (!s.coach) return;
+    setBusy(false); setStep(0); asked.current = null; if (wish.current) { wish.current = false; setTimeout(() => { if (alive.current) help.current(); }, LAND + 120); } setTip((t) => (t?.kind === 'praise' || t?.kind === 'tell' ? { ...t, arrows: undefined, marks: undefined } : null)); if (!s.coach) return;
     const m = ponder(); void Promise.all([m.had, m.a]).then(([d, A]) => {
       // With a checkmate on the board, a warning would point the wrong way.
       if (!alive.current || m.fen !== g.current.fen()) return; const mate = d?.tag === 'mate' || (d?.tag === 'net' && hushed.current > 2), ahead = points(g.current, mine);
@@ -123,7 +123,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     await wait((550 + Math.random() * 500) * b.tempo + (answered ? 700 : 0) + (h ? 0 : 1100) - REACH - (Date.now() - t)); await quiet(2500); if (gone()) return; thinking(false); reachFor(u.slice(0, 2), u.slice(2, 4)); await wait(REACH); if (gone()) return;
     const was = new Chess(g.current.fen()); was.stack.push(...g.current.stack.slice(-1)); const e = applied(u); if (e) { void ending(e); return; } still.current++; myTurn();
     // What it means is found out when the piece has landed, so that nothing holds up its way.
-    await wait(LAND); if (!alive.current || h + 1 !== moves.current.length) return; const d = deed(was, u); react(d, true);
+    await down(); if (!alive.current || h + 1 !== moves.current.length) return; const d = deed(was, u); react(d, true);
     const word = remark(d, true, mood()), ev = word && !stale(b, word) ? word : null, op = usual ? openingOf(moves.current, s.start) : null, n = moves.current.length;
     if (ev && (!answered || ['queen', 'big', 'fork', 'castle'].includes(ev))) speak(ev);
     else if (!answered && op && op.o.id === fav && isReal(op.o) && !once.current.has('same')) speak('same', true, { o: op.o.name });
@@ -133,6 +133,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   // A long think is a good thing. The friend says so once.
   useEffect(() => { if (busy || end || moves.current.length < 2 || once.current.has('long')) return; const t = setTimeout(() => { if (alive.current) speak('long'); }, 50000); return () => clearTimeout(t); }, [busy, end, moves.current.length]);
 
+  /** Asked for help while the friend is still at it: it comes as soon as his piece is down. */
+  const wish = useRef(false), help = useRef<() => void>(() => {});
   const play = async (u: string) => {
     if (busy || end || g.current.turn !== mine) return; const t0 = Date.now(), before = new Chess(g.current.fen()), m = s.coach ? ponder() : null, told = tip?.kind === 'tell' || step > 0; setTip(null); setStep(0);
     const e = applied(u); still.current++; hushed.current++;
@@ -140,7 +142,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     if (e) { void ending(e); return; }
     // The others think while the piece is on its way. What the move means is worked out when it has landed.
     const id = ++turnId.current, n = moves.current.length, look = m && think(g.current.fen(), { ms: 220, variant: M.engine, checks: [...checks.current] }), ready = m ? undefined : botMove(s.start, moves.current, b, M.engine, checks.current); ready?.catch(() => {}); setBusy(true);
-    await wait(LAND); if (!alive.current || id !== turnId.current || n !== moves.current.length) return;
+    await down(); if (!alive.current || id !== turnId.current || n !== moves.current.length) return;
     const d = deed(before, u); react(d, false); drift.current = d.took || d.promo || d.piece === 1 ? Math.min(0, drift.current) : drift.current + 1;
     const word = remark(d, false, mood()), ev = word && !stale(b, word) ? word : null, line = ev ? speak(ev, !s.coach) : '';
     if (m) {
@@ -153,7 +155,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
         // Asked before the move, and still there after it: say so, and not the same words again.
         const was = asked.current, on = (x?: Danger | null) => x?.arrows[0]?.slice(2, 4), ask = !D || !was || (was.ask !== D.ask && on(was) !== on(D)) ? D?.ask : D.tag === 'mate' || D.tag === 'net' ? 'Your king is still in danger. Look once more!' : on(was) === on(D) ? 'One of your pieces is still in danger. Look once more!' : 'Now look at your other pieces. Can one of them be taken?';
         const W = why(before, a.move, fair(a), had), missed = !D || (!race && !S.dear && (S.missed || (!!a.mate && a.mate > 0 && !(z.mate && z.mate > 0)))), text = missed ? (!usual && a.mate === 1 ? 'Hold on, you could win at once! Want to look for it?' : missedAsk(W?.tag)) : `Wait! ${ask}`, big = mate1 || (!!z.mate && z.mate > 0), key = missed ? `chance ${a.move.slice(2, 4)}` : `danger ${D.arrows[0]?.slice(0, 4) ?? D.tag}`, chances = [...noted.current].filter((x) => x.startsWith('chance')).length, say = big || (!noted.current.has(key) && !(missed && chances > 2)); noted.current.add(key); about.current = missed ? '' : key;
-        if (say) { hushed.current = 0; if (missed && mate1) mates.current++; setTip({ kind: 'warn', text, mood: 'oops', missed, more: missed ? clues(before, fair(a), had)[1] : { text: D.tell, arrows: D.arrows, marks: D.marks } }); autoSay(text); sfx('oops'); return; }
+        if (say) { hushed.current = 0; /* What was taken is on its way to its place beside the board. */ if (d.took) { await wait(t0 + 980 - Date.now()); if (!alive.current || id !== turnId.current) return; } if (missed && mate1) mates.current++; setTip({ kind: 'warn', text, mood: 'oops', missed, more: missed ? clues(before, fair(a), had)[1] : { text: D.tell, arrows: D.arrows, marks: D.marks } }); autoSay(text); sfx('oops'); return; }
       }
       const W = loss < 3 ? why(before, u, a?.move === u ? fair(a) : null, had) : null, rare = W ? RARE[W.tag] : 0, alone = !!asked.current && !told && loss < 9, enough = rare > 5 || (points(after, mine) < 9 && hushed.current > [9, 7, 5, 3, 2, 2][rare]), seen = !told && loss > 0 && g.current.repetitions() > 1 && points(after, mine) > 2; if (alone) saw.current++;
       const praise = alone && saw.current === 3 ? 'You see the dangers by yourself now. I will be quiet and watch.' : W && enough && !told ? `${CHEER[Math.floor(Math.random() * CHEER.length)]} ${W.text}` : alone && (saw.current < 3 || hushed.current > 6) ? 'You saw the danger and did something about it. That is how good players think!' : '';
@@ -162,7 +164,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     }
     void botTurn(!!line, m ? Date.now() - 150 : t0, ready);
   };
-  const back = (n: number, then?: Tip) => { turnId.current++; for (let i = 0; i < n && moves.current.length; i++) { const wasCheck = g.current.inCheck(); g.current.undo(); if (wasCheck) checks.current[g.current.turn]--; moves.current.pop(); sans.current.pop(); } helped.current = true; if (tip?.kind === 'warn') noted.current.delete(about.current); /* Taken back, so the same slip later needs a word again. */ setBusy(false); setStep(0); asked.current = null; if (n > 1 && !once.current.has('undo')) speak('undo'); else setTalk('...'); /* What was said about a move that is gone is not true any more. */ setTip(then ?? { kind: 'tell', text: AGAIN[backs.current++ % AGAIN.length], mood: 'happy' }); store(); re(); if (s.coach) ponder(); };
+  const back = (n: number, then?: Tip) => { turnId.current++; wish.current = false; thinking(false); for (let i = 0; i < n && moves.current.length; i++) { const wasCheck = g.current.inCheck(); g.current.undo(); if (wasCheck) checks.current[g.current.turn]--; moves.current.pop(); sans.current.pop(); } helped.current = true; if (tip?.kind === 'warn') noted.current.delete(about.current); /* Taken back, so the same slip later needs a word again. */ setBusy(false); setStep(0); asked.current = null; if (n > 1 && !once.current.has('undo')) speak('undo'); else setTalk('...'); /* What was said about a move that is gone is not true any more. */ setTip(then ?? { kind: 'tell', text: AGAIN[backs.current++ % AGAIN.length], mood: 'happy' }); store(); re(); if (s.coach) ponder(); };
   const keep = () => { waved.current++; setTip(null); const e = gameEnd(g.current, M.engine, checks.current); if (e) finish(e); else void botTurn(); };
   const show = () => { if (!tip?.more) return; if (tip.missed) { const m = tip.more; back(1, { kind: 'hint', text: m.text, mood: 'think', marks: m.marks }); setStep(2); autoSay(m.text); return; } if (tip.kind === 'ask' && !asked.current) setStep(2); setTip({ ...tip, kind: tip.kind === 'warn' ? 'warn' : 'tell', text: tip.more.text, arrows: tip.more.arrows, marks: tip.more.marks, more: undefined }); autoSay(tip.more.text); };
   const hint = async () => {
@@ -171,6 +173,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     const c = clues(g.current, fair(A[0]), had)[Math.min(2, step)]; if (step) { helped.current = true; store(); } hushed.current = 0; setStep(Math.min(3, step + 1)); setTip({ kind: 'hint', text: c.text, mood: 'think', arrows: c.arrows, marks: c.marks }); autoSay(c.text);
   };
 
+  help.current = () => void hint();
   const c = g.current, last = moves.current[moves.current.length - 1] ?? null;
   // The name of the opening can wait until the piece has landed.
   const [op, setOp] = useState<ReturnType<typeof openingOf>>(null); useEffect(() => { const t = setTimeout(() => setOp(usual ? openingOf(moves.current, s.start) : null), 450); return () => clearTimeout(t); }, [Math.min(15, moves.current.length)]);
@@ -183,24 +186,25 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   // On a small screen Pip's words can land below the edge, so bring them up.
   const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (tip && tip.kind !== 'praise') tips.current?.scrollIntoView({ block: 'nearest' }); }, [tip]);
   const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.current.length]);
-  const brooding = busy && !end && !over.current && tip?.kind !== 'warn'; useEffect(() => { thinking(brooding); }, [brooding]); useEffect(() => { quietly(tip?.kind === 'warn' || tip?.kind === 'ask'); return () => quietly(false); }, [tip?.kind]);
+  const brooding = useAfter(busy && !end && !over.current && tip?.kind !== 'warn'), yours = useAfter(c.turn === mine && !busy); useEffect(() => { thinking(brooding); }, [brooding]); useEffect(() => { quietly(tip?.kind === 'warn' || tip?.kind === 'ask'); return () => quietly(false); }, [tip?.kind]);
   const way = useMemo(() => dare && track(dare, { ...s, moves: moves.current, result: res }), [moves.current.length, last, res]), tells = !!end && news(p, b.id) >= 0;
   const hill: Marks | undefined = M.id === 'hill' ? { d4: 'look', e4: 'look', d5: 'look', e5: 'look' } : undefined;
   const pipText = tip?.text ?? (inCheck ? `Check! The ${['', 'pawn', 'knight', 'bishop', 'rook', 'queen'][c.b[who[0]] & 7]} looks at your king. ${checks.current[theirs] > 3 ? 'What can you do?' : 'Step away, block, or take it.'}` : busy ? '' : !moves.current.length || (moves.current.length === 1 && mine) ? M.tip : '');
+  const says = s.coach && !end && pipText ? (pipText.length > 74 ? 'said long' : 'said') : '', said = useAfter(says, says ? 0 : QUIET);
   return (
     <main class="page game playing"><Top title={<>{dare ? <DareTag d={dare} w={way!} onOpen={() => setInfo(true)} /> : named ? <OpeningTag o={named} fresh={!end && !(named.id in p.opens)} /> : M.id === 'chess' ? `You and ${b.name}` : M.name}{M.id === 'threecheck' && <span class="count">{dare ? <span class="sr">Checks</span> : 'Checks'} {checks.current[mine]} : {checks.current[theirs]}</span>}</>} back={dare ? `#/friend/${b.id}` : '#/play'} />
-      <div class={`duo match ${s.coach && !end && pipText ? 'said' : ''}`}>
+      <div class={`duo match ${said}`}>
         <div class="table">
-          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{busy && !over.current && tip?.kind !== 'warn' && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
-            <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && busy && !end && !over.current && tip?.kind !== 'warn' ? 'think' : looks[0]} talk={chat} onPoke={() => speak('poke')} /></div>
+          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{brooding && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
+            <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && brooding && !end ? 'think' : looks[0]} talk={chat && talk} onPoke={() => speak('poke')} /></div>
           <Board fen={c.fen()} flip={mine === 1} can={!busy && !end ? mine : null} onMove={play} last={last} arrows={tip?.arrows ?? (inCheck ? who.map((x) => sqName(x) + sqName(c.king[mine]) + ':bad') : [])} marks={tip?.marks ?? hill} tray={(x) => taken[x >> 3].current()} label={`Game against ${b.name}`} />
-          <div class="player me">{s.coach && <Bird outfit={p.outfit} size={44} mood={looks[1]} />}<div class="talk"><span class="who-line"><b>{p.name}</b><em>{end ? '' : c.turn === mine && !busy ? 'Your turn' : ''}</em><Lost g={c} start={s.start} side={theirs} set={p.pieces} at={taken[theirs]} /></span>
+          <div class="player me">{s.coach && <Bird outfit={p.outfit} size={44} mood={looks[1]} />}<div class="talk"><span class="who-line"><b>{p.name}</b><em>{end || !yours || busy ? '' : 'Your turn'}</em><Lost g={c} start={s.start} side={theirs} set={p.pieces} at={taken[theirs]} /></span>
             <div class="moves" ref={listRef} aria-label="Moves">{sans.current.length ? sans.current.map((t, i) => <span key={i} class={i === sans.current.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div></div></div>
         </div>
         <Side box={tips} class={s.coach ? `coach ${tip?.kind ?? (pipText ? 'calm' : 'still')}` : 'alone'} who={s.coach ? '' : 'me'} text={s.coach && !end && pipText ? pipText : undefined} speak={false} at={tip?.arrows?.[0]?.slice(2, 4) ?? (tip?.marks && Object.keys(tip.marks)[0])} mood={!s.coach ? looks[1] : end ? (res === 'loss' ? 'happy' : 'cheer') : tip?.mood ?? (inCheck ? 'oops' : busy ? 'think' : 'happy')}
           inside={tip?.kind === 'ask' && <div class="row"><Btn kind="soft" icon="eye" onClick={show}>Show me</Btn></div>}>
           {tip?.kind === 'warn' && !end ? <div class="row choice">{tip.more && <Btn kind="gold" icon="eye" onClick={show}>{tip.missed ? 'Give me a clue' : 'Show me'}</Btn>}<Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={keep}>Keep it</Btn></div>
-            : <div class="row tools">{end ? <><Btn kind="gold" href={look ? `#/review/${s.id}` : '#/play'}>{look ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" onClick={again}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy || step > 2} onClick={hint}>{['Hint', 'More help', 'The move', 'Your move!'][step]}</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>}
+            : <div class="row tools">{end ? <><Btn kind="gold" href={look ? `#/review/${s.id}` : '#/play'}>{look ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" onClick={again}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={over.current || step > 2} onClick={() => { if (!busy) return void hint(); wish.current = true; helperFeels('picked'); }}>{['Hint', 'More help', 'The move', 'Your move!'][step]}</Btn><Btn kind="soft" icon="undo" disabled={over.current || (busy && c.turn !== mine ? !moves.current.length : busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3))} onClick={() => back(c.turn === mine ? 2 : 1)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>}
         </Side>
       </div>
       {info && dare && <DareInfo d={dare} w={way!} coach={!!s.coach} over={!!end} onClose={() => setInfo(false)} />}

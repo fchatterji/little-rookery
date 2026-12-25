@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from './Board';
 import { Btn } from './common';
-import { Side, useLanded } from './stage';
+import { Side, useLanded, useWish } from './stage';
 import { Chess, gameEnd, mFrom, sqOf, type Color } from '../core/chess';
 import { sfx } from '../core/sound';
 import { THEMES } from '../content/themes';
@@ -67,8 +67,9 @@ export function Solver({ p, onDone, fast, once, title, side, noHint, who }: { /*
     const left = (p.moves.length - 1 - st.i) / 2; set({ fen: c.fen(), last: u, i: st.i, phase: 'wait' }); setMsg(left === 1 ? 'Yes! One more move.' : 'Yes! Keep going.');
     later(() => { const r = p.moves[st.i + 1]; c.play(r); moveSound(c); set({ fen: c.fen(), last: r, i: st.i + 2, phase: 'think' }); }, once ? 500 : fast ? 300 : REPLY);
   };
+  const wish = useWish(st.phase === 'think', () => hint());
   const hint = () => {
-    if (st.phase !== 'think') return;
+    if (st.phase !== 'think') return wish();
     const w = p.moves[st.i], it = NAMES[g.current.b[mFrom(g.current.find(w)!)] & 7]; tally.current.hints++; setLevel(level + 1);
     if (!level && !look) setMsg(clue(g.current, p.moves.slice(st.i)) ?? (theme ? THEMES[theme].tip : 'Look at every check, and at everything you can take.'));
     else if (level < 2 && !look) { setLook(w.slice(0, 2)); setMsg(`Your ${it} can do it. Where should it go?`); }
@@ -81,14 +82,14 @@ export function Solver({ p, onDone, fast, once, title, side, noHint, who }: { /*
   return (
     <div class="duo solver">
       <Board fen={shown.fen} flip={me === 1} can={st.phase === 'think' ? me : null} onMove={move} last={tour === null ? ghost ?? st.last : shown.last} arrows={tour !== null ? s?.arrows ?? [] : arrow} marks={spot} solved={st.phase === 'done' ? (tally.current.mistakes || tally.current.hints ? 'helped' : 'clean') : null} label="Puzzle board" />
-      <Side at={arrow[0] && st.phase !== 'done' ? arrow[0].slice(2, 4) : look ?? undefined} few={!fast && (asks || st.phase === 'wrong')} who={who} text={fast ? undefined : text} q={st.phase === 'think' && !!msg && turn} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' || st.phase === 'shown' ? 'oops' : 'think'}>
+      <Side at={arrow[0] && st.phase !== 'done' ? arrow[0].slice(2, 4) : look ?? undefined} few={!fast && (asks || st.phase === 'wrong')} class={fast || !told ? '' : tour === null ? 'solved' : 'solved again'} who={who} text={fast ? undefined : text} q={st.phase === 'think' && !!msg && turn} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' || st.phase === 'shown' ? 'oops' : 'think'}>
         {fast && <p class={`turn ${me ? 'b' : 'w'}`}>{st.phase === 'shown' ? 'This was the move' : <><i />{me ? 'Black' : 'White'} to move</>}</p>}
         {fast && st.phase === 'shown' && msg && <p class="because">{msg}</p>}
         {side}
         {!fast && st.phase === 'wrong' && <div class="row"><Btn icon="again" onClick={() => back.current()}>Try again</Btn></div>}
-        {!fast && !noHint && asks && <div class="row"><Btn kind="soft" icon="hint" disabled={st.phase === 'wait'} onClick={hint}>{['Hint', 'Which piece?', 'Show me'][Math.min(2, look ? 2 : level)]}</Btn></div>}
-        {!fast && told && (tour === null ? <div class="row"><Btn kind="plain" icon="eye" onClick={() => setTour(0)}>See the answer again</Btn></div>
-          : <div class="row steps"><Btn kind="soft" icon="back" label="One step back" disabled={!tour} onClick={() => setTour(tour - 1)} /><span class="found">{tour ? `Step ${tour} of ${scenes.length}` : 'The start'}</span><Btn kind="soft" icon="next" label="One step on" disabled={tour >= scenes.length} onClick={() => setTour(tour + 1)} /></div>)}
+        {!fast && !noHint && asks && <div class="row"><Btn kind="soft" icon="hint" disabled={!!arrow.length} onClick={hint}>{arrow.length ? 'Your move!' : ['Hint', 'Which piece?', 'Show me'][Math.min(2, look ? 2 : level)]}</Btn></div>}
+        {!fast && told && (tour === null ? <div class="row"><Btn kind="plain" icon="eye" onClick={() => setTour(0)}>See it again</Btn></div>
+          : <div class="row steps"><Btn kind="soft" icon="back" label="One step back" disabled={!tour} onClick={() => setTour(tour - 1)} /><span class="found">{tour ? `${tour} of ${scenes.length}` : 'Start'}</span><Btn kind="soft" icon="next" label="One step on" disabled={tour >= scenes.length} onClick={() => setTour(tour + 1)} /></div>)}
       </Side>
     </div>
   );
