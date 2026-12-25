@@ -7,7 +7,7 @@ import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
 import { calm, middle, useScript } from '../ui/motion';
 import { burst } from '../anim/particles';
-import { pose } from '../anim/keys';
+import { glide, pose } from '../anim/keys';
 import { lookAt, perform } from '../anim/actor';
 import { BOTS } from '../content/bots';
 import { Solver } from '../ui/Solver';
@@ -18,7 +18,7 @@ import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
 import { sfx, say, canSpeak } from '../core/sound';
 import { useMe, SHAPE, update, reward, log, today, holdNotes, type Profile } from '../state/store';
-import { feel, hit, jump, mark, party, starAt } from '../anim/joy';
+import { feel, HIT, hit, jump, mark, party, slam, starAt } from '../anim/joy';
 import { lift } from '../anim/turn';
 
 interface Part { name?: string; lessons: Lesson[] }
@@ -167,9 +167,20 @@ function Promotion({ i, good, children }: { i: number; good: number; children: C
       <i class="curtain" /><i class="curtain b" /><i class="pelmet" /></div>
     <h1 class="late">{title}</h1><p class="late">{good} of {TOTAL} right.</p><div class="row center">{children}</div></main>;
 }
+/** A name that can be written letter by letter. Scripts that join their letters stay in one piece. */
+const Written = ({ name }: { name: string }) => <><span class="sr">{name}</span><span aria-hidden="true">{name.normalize('NFC').split(' ').map((w, i) => <>{i ? ' ' : ''}<span class="word">{(/^[\u0020-\u052f\u1e00-\u1fff]+$/.test(w) ? [...w] : [w]).map((c) => <i>{c}</i>)}</span></>)}</span></>;
 export function Certificate({ id }: { id: string }) {
-  const p = useMe(), i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], when = r && p.tests[r.id];
+  const p = useMe(), i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], when = r && p.tests[r.id], ref = useRef<HTMLElement>(null);
+  // The paper swings on its nail, the name is written, and then the seal comes down on it with all its weight.
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el || calm()) return; const q = (c: string) => el.querySelector(c), L = [...el.querySelectorAll('h1 i')], t0 = 480, each = Math.min(75, 620 / L.length), down = t0 + L.length * each + 330;
+    glide(el, (k) => ({ rotate: `${(-5 * (1 - k)).toFixed(2)}deg`, translate: `0 ${(-22 * (1 - k)).toFixed(1)}px` }), { hz: 1.7, z: 0.3 }); glide(q('svg'), (k) => ({ scale: String(+(0.4 + 0.6 * k).toFixed(3)) }), { hz: 3, z: 0.36, delay: 170 });
+    L.forEach((e, n) => pose(e, [{ transform: 'translateY(.5em) scale(.2, .5)', opacity: 0, easing: 'cubic-bezier(.2, .7, .4, 1)' }, { transform: 'translateY(-.24em) scale(.94, 1.14)', opacity: 1, offset: 0.45, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { transform: 'scale(1.14, .82)', offset: 0.74, easing: 'ease-in-out' }, { transform: 'none', opacity: 1 }], 340, { delay: t0 + n * each, fill: 'backwards' }));
+    const seal = q('.seal')!; slam(seal, down - HIT, 3.6, -46); const at = setTimeout(() => {
+      sfx('star'); feel('big'); mark(middle(seal), 52, true); glide(el, (k) => ({ scale: String(+(1 - 0.026 * (1 - k)).toFixed(4)), rotate: `${(0.9 * (1 - k)).toFixed(2)}deg` }), { hz: 4.2, z: 0.26, early: false }); hit([...el.children].filter((e) => e !== seal), 6, middle(seal)); jump(q('.cert-foot svg'), 20, 260, 2);
+    }, down); return () => clearTimeout(at);
+  }, [id]);
   if (!when) return <main class="page"><Top title="Certificate" back="#/learn" /><p>Pass the test to get this certificate.</p></main>;
   return <main class="page"><Top title="Certificate" back="#/learn"><Btn icon="print" onClick={() => print()}>Print</Btn></Top>
-    <article class="cert" style={{ '--c': r.color }}><NestEgg i={i} size={110} /><small>Little Rookery</small><h2>{r.name}</h2><p>This certificate is proudly given to</p><h1>{p.name}</h1><p>for learning: {r.about.toLowerCase()}.</p><div class="cert-foot"><span>{new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><Bird outfit={p.outfit} size={84} /><span>Pip, head of the nest</span></div><svg class="seal" viewBox="0 0 80 80" aria-hidden="true"><path d="M26 46L16 78l12-5 7 7 8-28zM54 46l10 32-12-5-7 7-8-28z" fill={mix(r.color, 70)} /><circle cx="40" cy="32" r="28" fill="var(--c)" stroke="#fff" stroke-width="3" stroke-dasharray="6 4" /><path d="M26 20h6v4h5v-4h6v4h5v-4h6v11q0 4-4 4H30q-4 0-4-4zM31 37h18l3 9H28z" fill="#fff" /></svg></article></main>;
+    <article ref={ref} class="cert" style={{ '--c': r.color }}><NestEgg i={i} size={110} /><small>Little Rookery</small><h2>{r.name}</h2><p>This certificate is proudly given to</p><h1><Written name={p.name} /></h1><p>for learning: {r.about.toLowerCase()}.</p><div class="cert-foot"><span>{new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><Bird outfit={p.outfit} size={84} /><span>Pip, head of the nest</span></div><svg class="seal" viewBox="0 0 80 80" aria-hidden="true"><path d="M26 46L16 78l12-5 7 7 8-28zM54 46l10 32-12-5-7 7-8-28z" fill={mix(r.color, 70)} /><circle cx="40" cy="32" r="28" fill="var(--c)" stroke="#fff" stroke-width="3" stroke-dasharray="6 4" /><path d="M26 20h6v4h5v-4h6v4h5v-4h6v11q0 4-4 4H30q-4 0-4-4zM31 37h18l3 9H28z" fill="#fff" /></svg></article></main>;
 }
