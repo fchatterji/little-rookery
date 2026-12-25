@@ -88,12 +88,13 @@ export class BoardFx {
   /** Tells whether the child has a piece in the hand. */
   settle(live: boolean, held: boolean, up: number | null) {
     if (!this.v) return; const wake = live && !this.v.live; this.v = { ...this.v, live, busy: held }; if (wake) this.breathe();
-    if (up === this.lifted) return; const old = this.lifted; this.lifted = up; if (still() || this.v.quiet) return;
+    if (up === this.lifted) return; const old = this.lifted, no = this.denied; this.denied = null; this.lifted = up; if (still() || this.v.quiet) return;
     // It jumps up under the finger, and is put down with a small bump.
     const a = old === null ? null : this.seen.get(old), b = up === null ? null : this.seen.get(up);
-    if (a && !busy(a.el) && !this.held(a.key)) this.rise(a, UP, pose(), 260);
+    if (a && a.key !== no && !busy(a.el) && !this.held(a.key)) this.rise(a, UP, pose(), 260);
     if (b && !busy(b.el)) this.rise(b, this.stand(b.el) ?? pose(), UP, 420);
   }
+  /** Who is just saying no, and comes down in its own way. */ private denied: number | null = null;
   private held = (key: number) => this.hand?.key === key;
   private rise(w: Seen, from: Pose, to: Pose, ms: number) {
     const b = this.body(w.el), up = to === UP, y = new Spring(from.y, up ? 4.6 : 6, up ? 0.38 : 0.8, to.y), z = new Spring(from.h, up ? 4.2 : 5, 0.36, to.h), r = new Spring(from.r, 3.6, 0.3, 0); if (up) { z.kick(2.6); y.kick(-60); r.kick(any([-70, 70])); } else z.kick(-2);
@@ -146,7 +147,10 @@ export class BoardFx {
   /** "I cannot go there", with a shake of the head. A piece that cannot go anywhere pulls and pulls, but its foot sticks to the board. */
   no(key: number, stuck: boolean) {
     const w = this.seen.get(key); feel('no'); if (!w || still()) return; const b = this.body(w.el), up = this.lifted === key; halt(b);
-    if (!stuck) { run(b, poses(420, (t) => ({ ...pose(up ? UP.y : 0, shake(t), up ? UP.w : 1), x: shake(t) * 0.5 })), { duration: 420 }); return; }
+    // It shakes its head up there first, and comes down in the middle of it.
+    if (!stuck) {
+      this.denied = key; run(b, poses(560, (t) => { const k = up ? 1 - seg(t, 130, 300) ** 2 : 0, d = up && t > 300 ? -0.1 * Math.exp((300 - t) / 70) * Math.cos((t - 300) / 26) : 0; return pose(UP.y * k, shake(t) * 1.25, 1 + (UP.w - 1) * k - d * 0.7, 1 + (UP.h - 1) * k + d, shake(t) * 0.6); }), { duration: 560 }); return;
+    }
     const pull = (t: number) => seg(t, 70, 170) * (1 - seg(t, 200, 235)) + 1.25 * seg(t, 250, 380) * (1 - seg(t, 520, 548));
     run(b, frames(act([0, 0], { all: 980, stretch: (t) => 0.27 * pull(t) - 0.12 * seg(t, 0, 60) * (1 - seg(t, 60, 100)), turn: (t) => pull(t) * Math.sin(t / 10) * 2.6, thuds: [[230, 3], [545, 10]], jelly: [4.6, 0.2] })), { duration: 980 });
   }

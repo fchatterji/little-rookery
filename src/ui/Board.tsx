@@ -89,7 +89,7 @@ export function Board(q: BoardProps) {
   // Before the next touch can come in. An effect after painting would take away what a fast child has just picked up.
   const at0 = useRef(q.fen); useLayoutEffect(() => { if (at0.current === q.fen) return; at0.current = q.fen; setSel(null); setPromo(null); letGo(false); }, [q.fen]);
   useLayoutEffect(() => { if (can === null) { setSel(null); letGo(false); } }, [can]);
-  useLayoutEffect(() => { lifted.current = sel === null ? null : keyOf(sel); fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo, lifted.current); });
+  useLayoutEffect(() => { lifted.current = sel === null || !targets.length ? null : keyOf(sel); /* one that cannot move sticks to the board */ fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo, lifted.current); });
   useLayoutEffect(() => { if (q.arrows?.length && !q.quiet) fx.current!.arrows(); }, [q.arrows?.join()]);
   useLayoutEffect(() => { if (q.show) fx.current!.show(); }, [q.show]);
   useLayoutEffect(() => { if (q.solved) fx.current!.won(q.last?.slice(2, 4) ?? null, q.solved === 'clean'); }, [q.solved]);
@@ -190,7 +190,7 @@ export function Board(q: BoardProps) {
         })}
         <div class="low" ref={low} />
         {list.map((o) => { const [x, y] = xy(o.s === pf ? pt : o.s); return (
-          <div key={o.key} data-k={o.key} class={`pc ${o.s === held ? 'held' : ''} ${o.s === sel ? 'up' : ''} ${o.s === pt ? 'under' : ''}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i class="sh" /><div class="bd"><Piece key={o.p} p={o.p} set={set} bare /></div></div>); })}
+          <div key={o.key} data-k={o.key} class={`pc ${o.s === held ? 'held' : ''} ${o.s === sel && targets.length ? 'up' : ''} ${o.s === pt ? 'under' : ''}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i class="sh" /><div class="bd"><Piece key={o.p} p={o.p} set={set} bare /></div></div>); })}
         {!!q.arrows?.length && <div class="arrows" aria-hidden="true">{q.arrows.map((a, i) => <Arrow key={a + flip} from={xy(sqOf(a))} to={xy(sqOf(a.slice(2)))} kind={a.slice(5)} i={i} />)}</div>}
         <div class="high" ref={high} />
         {promo && (
