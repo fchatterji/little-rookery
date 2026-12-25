@@ -216,6 +216,9 @@ export class BoardFx {
   /** Stars come up one by one when a task starts. */
   private arrive(v: View) { v.stars.forEach((s, i) => { const e = this.root.querySelector(`[data-sq="${s}"] .star`); if (e) run(e, [{ transform: 'scale(0) rotate(-90deg)' }, { transform: 'scale(1.28,1.18) rotate(12deg)', offset: 0.5 }, { transform: 'scale(.92,1.04) rotate(-5deg)', offset: 0.74 }, { transform: 'none' }], { duration: 460, delay: 160 + i * 80, fill: 'backwards', easing: 'ease-out' }); }); }
 
+  /** A piece flies beyond the edge. It must not go behind what stands around the board. */
+  private out(ms: number) { this.root.style.zIndex = '4'; clearTimeout(this.outside); this.outside = window.setTimeout(() => (this.root.style.zIndex = ''), ms + 60); }
+  private outside = 0;
   private ghost(w: Seen, to = this.low) { const c = w.el.cloneNode(true) as HTMLElement; c.className = 'pc ghost'; c.removeAttribute('data-k'); c.removeAttribute('style'); c.style.transform = place(w.at); for (const e of [...c.children] as HTMLElement[]) e.removeAttribute('style'); to.append(c); return c; }
   private fade(w: Seen, delay = 0) { const c = this.ghost(w); run(c, [{ opacity: 1 }, { opacity: 0 }], { duration: still() ? 90 : 170, delay, fill: 'both' }, () => c.remove()); }
   /** It pops like a bubble: pressed together, and gone. */
@@ -224,7 +227,7 @@ export class BoardFx {
   /** A piece that did not belong there goes back to the hand it came from. */
   private home(w: Seen, hand: Place, quiet: boolean) {
     const h = hand.getBoundingClientRect(), r = this.root.getBoundingClientRect(), q = r.width / 8; if (quiet || !h.width) { this.fade(w); return; }
-    const c = this.ghost(w, this.high), to: XY = [(h.left + h.width / 2 - r.left) / q - 0.5, (h.top + h.height / 2 - r.top) / q - 0.5], t = snap(w.at, to, pose(-6), 0, w.p & 7, false);
+    this.out(700); const c = this.ghost(w, this.high), to: XY = [(h.left + h.width / 2 - r.left) / q - 0.5, (h.top + h.height / 2 - r.top) / q - 0.5], t = snap(w.at, to, pose(-6), 0, w.p & 7, false);
     run(c, t.path.slice(0, Math.ceil((t.path.length * t.land) / t.all)), { duration: t.land + 90, fill: 'forwards' }, () => c.remove()); run(this.body(c), [{ transform: say(pose()) }, { transform: say(pose(-26, -8, 1.12)), offset: 0.4 }, { transform: say(pose(0, 0, h.width / q)) }], { duration: t.land + 90, fill: 'forwards' });
   }
 
@@ -252,7 +255,7 @@ export class BoardFx {
     for (const n of born) {
       const h = hand && !step && born.length === 1 ? hand.getBoundingClientRect() : null, r = h?.width ? this.root.getBoundingClientRect() : null, k = n.p & 7;
       if (r && !quiet) {
-        const q = r.width / 8, from: XY = [(h!.left + h!.width / 2 - r.left) / q - 0.5, (h!.top + h!.height / 2 - r.top) / q - 0.5], far = Math.hypot(n.at[0] - from[0], n.at[1] - from[1]), t = trip(k, from, n.at, far < 1 ? { own: true, drop: { pose: pose(-10, 0, h!.width / q), swing: 0 } } : { own: true, plain: true, start: pose(0, 0, h!.width / q) }); land = down = t.land; kind = k; main = n; this.play1(n.el, t); this.ground(n, t, [0, 1], true, false);
+        this.out(700); const q = r.width / 8, from: XY = [(h!.left + h!.width / 2 - r.left) / q - 0.5, (h!.top + h!.height / 2 - r.top) / q - 0.5], far = Math.hypot(n.at[0] - from[0], n.at[1] - from[1]), t = trip(k, from, n.at, far < 1 ? { own: true, drop: { pose: pose(-10, 0, h!.width / q), swing: 0 } } : { own: true, plain: true, start: pose(0, 0, h!.width / q) }); land = down = t.land; kind = k; main = n; this.play1(n.el, t); this.ground(n, t, [0, 1], true, false);
       } else if (quiet) run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
       else { const f = fall(k, 60, moved.length ? Math.max(60, land * 0.6) : 0), s = f.land - Math.sqrt(60) * 21; if (!moved.length) { land = down = f.land; kind = k; main = n; if (!v.quiet && !step) this.puff(n.at, 4, f.land); } run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 70, delay: s, fill: 'backwards' }); run(this.body(n.el), f.body, { duration: f.all }); }
     }
@@ -313,7 +316,7 @@ export class BoardFx {
     const box = v.tray?.(w.p) ?? null, h = box?.getBoundingClientRect(), r = h?.width ? this.root.getBoundingClientRect() : null, q = r ? r.width / 8 : 1, d: XY = h && r ? [(h.left + h.width / 2 - r.left) / q - 0.5 - w.at[0], (h.top + h.height / 2 - r.top) / q - 0.5 - w.at[1]] : [0, 0];
     const c = this.ghost(w), x = victim(how, w.p, hit, hold, dir, h?.width ? { d, size: h.width / q } : undefined);
     run(this.body(c), x.body, { duration: x.all, fill: 'forwards' }, () => c.remove()); if (x.gone) run(this.body(c), x.gone, { duration: x.all, fill: 'forwards' }); run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 70, delay: hit + hold, fill: 'forwards' });
-    if (box && h?.width) { halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: x.all }); run(box, [{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.86,1.2)', offset: 0.35 }, { transform: 'scale(1.07,.94)', offset: 0.68 }, { transform: 'none' }], { duration: 300, delay: x.all, easing: 'ease-out' }); this.boxed = x.all; }
+    if (box && h?.width) { this.out(x.all); halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: x.all }); run(box, [{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.86,1.2)', offset: 0.35 }, { transform: 'scale(1.07,.94)', offset: 0.68 }, { transform: 'none' }], { duration: 300, delay: x.all, easing: 'ease-out' }); this.boxed = x.all; }
   }
   /** Taken in passing: a ring shows the square where the pawn stood, because nobody has gone there. */
   private passed(prey: Seen, by: Seen, t: number) { const e = make('b-ping amber', this.low); e.style.transform = place(prey.at); const i = make('', e); run(i, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1, offset: 0.75 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 900, delay: Math.max(0, t - 120), fill: 'both' }, () => e.remove()); this.puff(prey.at, 4, t + 10); }
