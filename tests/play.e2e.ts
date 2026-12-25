@@ -226,7 +226,8 @@ jobs.players = async () => {
   const q = await c.newPage(); await q.goto(URL_); await q.locator('h1', { hasText: 'Who is playing?' }).waitFor(); if (await q.locator('.who button').count() !== 4) throw Error('not everybody is there'); await c.close();
 };
 jobs.days = async () => {
-  const c = await b.newContext({ serviceWorkers: 'block' }); const p = await c.newPage(); p.setDefaultTimeout(9000); await p.clock.install({ time: new Date(2026, 2, 28, 23, 50) }); const day = { sec: 9, puzzles: 5, lessons: 1, games: 0, training: 0 };
+  // A day has five million pictures. This is about dates, so nobody moves here.
+  const c = await b.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' }); const p = await c.newPage(); p.setDefaultTimeout(9000); await p.clock.install({ time: new Date(2026, 2, 28, 23, 50) }); const day = { sec: 9, puzzles: 5, lessons: 1, games: 0, training: 0 };
   await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ days: { '2026-03-27': day, '2026-03-28': day } })); await p.goto(URL_);
   await p.locator('.facts', { hasText: '2 days' }).waitFor(); await p.getByRole('button', { name: 'Hatch it' }).click(); await p.getByRole('button', { name: 'Save them' }).click(); await p.getByText('Hatched!').waitFor();
   await p.clock.runFor(15 * 60000); await p.getByText('Do 2 more').waitFor(); await p.locator('.facts', { hasText: '2 days' }).waitFor(); await p.clock.runFor(24 * 3600000); if (await p.locator('.facts', { hasText: 'day' }).count()) throw Error('streak should have ended'); await c.close();

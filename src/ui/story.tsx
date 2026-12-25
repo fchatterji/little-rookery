@@ -58,7 +58,7 @@ function Player({ who, l, i, at, of }: { who: string; l: Line; /** The number of
     };
     return beats([[wait, () => { b.to({ x: 0, y: 5, r: 0, s: -0.07 }); lookAt(el, null); }], [wait + 0.12, () => { b.to({ y: 0, s: 0 }); act(); }], ...[0.95, 1.5, 2.15].map((t, k): [number, () => void] => [wait + t, () => b.kick({ r: (k % 2 ? -1 : 1) * 34, s: 0.5 })])]);
   }, [i]);
-  return <span ref={ref} class="player"><Actor who={who} mood={on ? l.mood : undefined} talk={on} /></span>;
+  return <span ref={ref} class="teller"><Actor who={who} mood={on ? l.mood : undefined} talk={on} /></span>;
 }
 type Telling = { w: number; scene: Scene; lit?: number; end?: string; done?: () => void; /** What to do when the scene is over: buttons that stand under its last line. */ after?: ComponentChildren };
 /** The buttons under a line: back, on, and to the end. */

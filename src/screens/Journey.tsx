@@ -12,7 +12,8 @@ import { Ambience, airOf } from '../anim/ambience';
 import { airIn } from '../ui/lantern';
 import { Body, useTurn } from '../anim/acting';
 import { lookAt, perform } from '../anim/actor';
-import { mid } from '../anim/particles';
+import { calm } from '../anim/loop';
+import { burst, mid } from '../anim/particles';
 import { LanternLit } from '../ui/lantern';
 import { Critter } from '../ui/critters';
 import { Piece } from '../ui/pieces';
@@ -59,6 +60,8 @@ function Host({ id }: { id: string }) {
   useTurn(() => ref.current, () => { const el = ref.current!, k = Math.floor(Math.random() * 3), bird = document.querySelector('.traveller'); if (k === 0) { lookAt(el, mid(bird), 2200); perform(el, 'wave'); b.current!.to({ r: -9 }); setTimeout(() => b.current?.to({ r: 0 }), 1300); return 1.8; } if (k === 1) { b.current!.hop(15, 0.32, undefined, () => b.current?.hop(9, 0.26)); return 1.2; } perform(el, 'habit'); b.current!.to({ x: 5, r: 6 }); setTimeout(() => b.current?.to({ x: 0, r: 0 }), 1500); return 1.9; });
   return <span ref={ref} class="host" aria-hidden="true"><Critter kind={botById(id).animal} bare size="100%" /></span>;
 }
+/** A place that still sleeps turns over when it is touched, and sleeps on. */
+const stir = (e: PointerEvent) => { if (calm()) return; for (const a of document.querySelectorAll('.spot.dim .spot-art')) { const r = a.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue; a.animate([{ transform: 'none' }, { transform: 'scale(1.08, .88)', offset: 0.14 }, { transform: 'rotate(-5deg) scale(.96, 1.06)', offset: 0.34 }, { transform: 'rotate(4deg)', offset: 0.56 }, { transform: 'rotate(-2deg)', offset: 0.78 }, { transform: 'none' }], { duration: 760, easing: 'ease-in-out' }); burst(mid(a, 0.5, 0.95), { kind: 'dust', n: 4, speed: 80, dir: -90, fan: 190, size: 12 }); sfx('tap'); } };
 const TALL = [[24, 86], [72, 74], [28, 60], [73, 46], [27, 32], [66, 17]], WIDE = [[9, 72], [25, 38], [42, 70], [58, 34], [75, 66], [91, 32]], hello = new Set<string>();
 export function World({ w }: { w: number }) {
   const p = useMe(), W = WORLDS[w]; const [intro, setIntro] = useState(() => p.worlds[w] === 0 && !hello.has(p.id + w));
@@ -68,7 +71,7 @@ export function World({ w }: { w: number }) {
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><Btn kind="plain" icon="learn" label="Hear the story of this world" href={`#/story/${w}`} /><span class="count">{Math.min(6, cur)} / 6</span></Top>
-      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} air={airIn(w, cur)} seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
+      <div class="scene" onPointerDown={stir}><Backdrop w={w} class="scene-bg" lit={n / 30} air={airIn(w, cur)} seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
         <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const on = i < cur, now = i === cur, k = now ? n % 5 : on ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${on ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!on && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${on ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>

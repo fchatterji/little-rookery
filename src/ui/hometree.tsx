@@ -141,18 +141,18 @@ const sq = (c: number, r: number) => { const rr = r + 0.5; return { x: 38 - rr *
 export function Table({ kind, mood }: { kind: string; mood?: 'think' }) {
   const ref = useRef<HTMLDivElement>(null), at = useRef([[4, 0], [1, 2]]), P = [14, 1], q = (c: string) => ref.current?.querySelector<HTMLElement>(c);
   const man = useRef<Body | null>(null), who = useRef<Body | null>(null), turn = useRef(0);
-  useLayoutEffect(() => { who.current = new Body(q('.sitter')!); return () => who.current?.free(); }, []);
+  useLayoutEffect(() => { who.current = new Body(q('.gate-sits')!); return () => who.current?.free(); }, []);
   useTurn(() => ref.current, () => {
     const i = turn.current++ % 2, e = q(`.man-${i}`)!, u = ref.current!.clientWidth / 200, f = who.current!, b = new Body(e); man.current?.free(); man.current = b; const [c, r] = at.current[i], to = i ? [[1, 2], [2, 1], [3, 2]] : [[4, 0], [3, 1], [2, 0]], n = to[(to.findIndex((x) => x[0] === c && x[1] === r) + 1) % 3], A = sq(c, r), Z = sq(n[0], n[1]), side = Math.sign(A.x - 100);
     beats([[0, () => { lookAt(f.el, e, 1500); f.to({ r: side * 4, y: 3 * u }); }], [0.55, () => { perform(f.el, 'reach', { at: e }); f.to({ r: side * 7, y: 6 * u, s: -0.03 }); }],
       [0.8, () => { at.current[i] = n; b.hop(24 * u, 0.4, (Z.x - A.x) * u, () => { b.set({ x: 0, y: 0 }); e.style.left = `${Z.x / 2}%`; e.style.top = `${Z.y / 1.72}%`; f.kick({ y: 40 * u }); burst(mid(e, 0.5, 1), { kind: 'dust', n: 4, speed: 34, size: 9, life: 0.4 }); }); beats([[0.11, () => b.to({ y: (Z.y - A.y) * u })]]); f.to({ r: Math.sign(Z.x - 100) * 4 }); }],
       [1.55, () => { f.to({ r: 0, y: 0, s: 0 }); lookAt(f.el, null); perform(f.el, 'nod'); }], [1.75, () => f.hop(5 * u, 0.26)], [2.3, () => f.to({ r: -5 })], [2.9, () => f.to({ r: 0 })]]); return 3.1;
   }, 1.1, [kind]);
-  return <div class="art table-art" ref={ref} aria-hidden="true" onPointerDown={() => { const f = who.current; if (f) { f.hop(ref.current!.clientWidth * 0.07, 0.36); perform(f.el, 'wave'); } }}><span class="sitter"><Critter kind={kind} bare size="100%" mood={mood} /></span><svg viewBox="0 0 200 172"><g {...O}><path d="M58 138h84l10 34H48z" fill="#94653f" /><path d="M76 142l-4 28M100 142v28M124 142l4 28" stroke="#6f4a2e" stroke-width="2.400" /><path d="M38 112h124l24 28H14z" fill="#fdf3d3" /></g>
+  return <div class="art table-art" ref={ref} aria-hidden="true" onPointerDown={() => { const f = who.current; if (f) { f.hop(ref.current!.clientWidth * 0.07, 0.36); perform(f.el, 'wave'); } }}><span class="gate-sits"><Critter kind={kind} bare size="100%" mood={mood} /></span><svg viewBox="0 0 200 172"><g {...O}><path d="M58 138h84l10 34H48z" fill="#94653f" /><path d="M76 142l-4 28M100 142v28M124 142l4 28" stroke="#6f4a2e" stroke-width="2.400" /><path d="M38 112h124l24 28H14z" fill="#fdf3d3" /></g>
     <g fill="#6d9a57">{[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3, 4, 5].filter((c) => (r + c) % 2).map((c) => { const y0 = 112 + r * 7, x = (cc: number, rr: number) => 38 - rr * 6 + (cc * (124 + rr * 12)) / 6; return <path d={`M${x(c, r)} ${y0}L${x(c + 1, r)} ${y0}L${x(c + 1, r + 1)} ${y0 + 7}L${x(c, r + 1)} ${y0 + 7}z`} />; }))}</g><path d="M38 112h124l24 28H14zM14 140v5h172v-5" fill="none" {...O} /></svg>
     {([[4, 0, 0, 40], [9, 5, 0, 36]] as const).map(([p, c, r, s]) => <Man key={p} p={p} at={sq(c, r)} s={s} />)}{P.map((p, i) => <Man key={p} p={p} at={sq(at.current[i][0], at.current[i][1])} s={i ? 38 : 40} c={`man-${i}`} />)}</div>;
 }
-const Man = ({ p, at, s, c = '' }: { p: number; at: { x: number; y: number }; s: number; c?: string }) => <span class={`man ${c}`} style={{ left: `${at.x / 2}%`, top: `${at.y / 1.72}%`, width: `${s / 2}%`, marginLeft: `${-s / 4}%`, marginTop: `${-s * 0.47}%` }}><svg viewBox="0 0 45 45"><Piece p={p} set="storybook" /></svg></span>;
+const Man = ({ p, at, s, c = '' }: { p: number; at: { x: number; y: number }; s: number; c?: string }) => <span class={`gate-man ${c}`} style={{ left: `${at.x / 2}%`, top: `${at.y / 1.72}%`, width: `${s / 2}%`, marginLeft: `${-s / 4}%`, marginTop: `${-s * 0.47}%` }}><svg viewBox="0 0 45 45"><Piece p={p} set="storybook" /></svg></span>;
 
 /** The small theatre: a stage on a branch. The curtain is closed, but somebody behind it cannot wait. */
 export function Playhouse() {
