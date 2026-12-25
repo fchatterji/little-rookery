@@ -6,6 +6,7 @@ import { botById } from '../content/bots';
 import { Board } from '../ui/Board';
 import { cheer, still } from '../ui/boardfx';
 import { Piece } from '../ui/pieces';
+import { things } from '../ui/things';
 import { Btn, Pip, Bar, Loading, Trouble, useLoad, rich } from '../ui/common';
 import { Critter } from '../ui/critters';
 import { Solver, moveSound } from '../ui/Solver';
@@ -18,6 +19,8 @@ import { demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK, answerMs } from '../core
 import { sfx, sayList } from '../core/sound';
 import { me as player } from '../state/store';
 
+/** A board without a piece on it. */
+const bare = (fen: string) => !/[a-z]/i.test(fen.split(' ')[0]);
 const OOPS = ['Not that one. Try again!', 'Good idea, but not here.', 'Hmm, look once more.'];
 /** Pip, or the friend who tells this step. */
 function Talk({ s, ...q }: { s: Step } & Parameters<typeof Pip>[0]) { return <Pip {...q} who={s.who ? <Critter kind={botById(s.who).animal} size="100%" /> : undefined} />; }
@@ -51,7 +54,7 @@ export function Say({ s, next, back }: Omit<V<'say'>, 'slip'>) {
     return () => T.forEach(clearTimeout);
   }, [n]);
   const moved = last !== null;
-  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} />}<div class="side"><Talk s={s} text={s.text} /><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></div></div>;
+  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} build={bare(fen) && !s.marks && !s.arrows} />}<div class="side"><Talk s={s} text={s.text} /><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></div></div>;
 }
 function Quiz({ s, next, slip }: V<'quiz'>) {
   const order = useMemo(() => s.options.map((o, i) => ({ o, i, r: Math.random() })).sort((a, b) => a.r - b.r), []);
@@ -71,7 +74,9 @@ function Tap({ s, next, slip }: V<'tap'>) {
     else { slip(); setBad(q); sfx('oops'); setMsg(s.hint ?? OOPS[0]); setTimeout(() => setBad(null), 700); }
   };
   const marks: Record<string, 'good' | 'bad' | 'look'> = { ...s.marks }; if (show) ans.forEach((a) => (marks[a] = 'look')); got.forEach((a) => (marks[a] = 'good')); if (bad) marks[bad] = 'bad';
-  return <div class="duo step"><Board fen={s.fen} onTap={tap} marks={marks} flip={s.flip} /><div class="side"><Talk s={s} text={ok ? msg : msg || s.text} mood={ok ? 'cheer' : bad ? 'oops' : 'think'} />{!ok && msg && <p key="q" class="q">{rich(s.text)}</p>}
+  // On an empty board there is something to find: lamps, a friend at home, treasures.
+  const lit = Object.keys(s.marks ?? {}), found = bare(s.fen) ? things(ans, got, { friend: s.who && botById(s.who).animal, lamps: lit.length === ans.length && ans.every((a) => lit.includes(a)), hunt: ans.length > 1 }) : undefined;
+  return <div class="duo step"><Board fen={s.fen} onTap={tap} marks={marks} flip={s.flip} things={found} /><div class="side"><Talk s={s} text={ok ? msg : msg || s.text} mood={ok ? 'cheer' : bad ? 'oops' : 'think'} />{!ok && msg && <p key="q" class="q">{rich(s.text)}</p>}
     {ans.length > 1 && <p class="found"><b key={got.length} class="tick-up">{got.length}</b> of {ans.length} found</p>}<div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" onClick={() => { slip(); if (msg === s.hint || !s.hint) setShow(true); else setMsg(s.hint); }}>Hint</Btn>}</div></div></div>;
 }
 const StarPic = ({ on }: { on?: boolean }) => <svg viewBox="0 0 24 24" class={on ? 'on' : ''}><path d="M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z" /></svg>;
