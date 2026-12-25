@@ -104,9 +104,10 @@ function layers(children: ComponentChildren): ComponentChildren {
   const walk = (all: ComponentChildren) => { for (const v of toChildArray(all)) { const n = v as VNode<Moving>, is = (f: unknown) => n.type === f; if (is(S) || is(Fragment)) walk(n.props.children); else if (is(Puff)) walk((Puff as (p: unknown) => ComponentChildren)(n.props)); else if (is(M)) { flush(); out.push(<span {...how(n.props)}>{layers(n.props.children)}</span>); } else still.push(v); } };
   walk(children); flush(); return out;
 }
+const px = (n: number | string) => (typeof n === 'number' ? n + 'px' : n);
 export function Spot({ w, i, lit, size = 96 }: { w: number; i: number; lit: boolean; size?: number | string }) {
   const ref = useSeen<HTMLSpanElement>(), art = useMemo(() => layers(WORLDS[w].spots[i].art()), [w, i]);
-  return <span ref={ref} style={{ width: size, height: size }} class={`spot-art ${lit ? 'lit' : ''}`} aria-hidden="true">{art}</span>;
+  return <span ref={ref} style={{ width: px(size), height: px(size) }} class={`spot-art ${lit ? 'lit' : ''}`} aria-hidden="true">{art}</span>;
 }
 /** The tall painted background of a world. As a background of a page (`scene-bg`) it is alive: things move in it, and it gets lighter when lanterns are lit. */
 export function Backdrop({ w, class: cls = '', lit = 0, live = cls.includes('scene-bg') }: { w: number; class?: string; lit?: number; live?: boolean }) {

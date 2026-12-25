@@ -24,7 +24,7 @@
 
 /* ---- the map ---- */
 .world-card .new { position: absolute; top: 12px; left: 12px; background: var(--gold); color: #3b2703; font: 800 .86rem/1 var(--head); padding: 7px 11px 5px; border-radius: 99px; } .world-card.here-now { box-shadow: 0 0 0 4px var(--gold); }
-.tale-card { margin-bottom: 14px; } .spot .dare { position: absolute; right: -6px; top: -4px; border-radius: 50%; box-shadow: 0 0 0 3px var(--gold); line-height: 0; background: #fff; }
+.tale-card { margin-bottom: 14px; }
 .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .tasks li { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 16px; padding: 8px 14px 8px 8px; font-weight: 700; } .tasks b { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #3b2703; display: grid; place-items: center; font: 800 1.05rem/1 var(--head); flex: none; }
 
 .not-yet > .rig { width: min(170px, 24dvh); height: auto; }
