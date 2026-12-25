@@ -27,7 +27,7 @@ Left out on purpose: live play, friends, clubs, chat, leaderboards (social); pay
 
 ## Quality bar
 - No accounts, no tracking. After the first visit no network is needed, only a look for a new version. Progress stays on the device, with a backup to a file. A damaged save falls back to a spare copy.
-- Several child profiles per device.
+- A profile for every child on the device (up to eight), each with its own bird, progress, settings and daily play time. The app asks who is playing when it opens or after half an hour away, and a button at the top of the home screen lets another child take over. Grown-ups see all children side by side.
 - Usable from 320 px phones to desktop, touch and mouse and keyboard; tap-tap and drag. Safari from 15.4 on (iPad, iPhone), and cheap tablets: on a slow one the pictures hold still, so that the board stays quick.
 - A child who taps twice, taps too early, uses two fingers or leaves in the middle loses nothing and skips nothing.
 - Text at a child's reading level, with read-aloud. Reduced motion respected, and a calm mode in the settings. Right and wrong are never shown by colour alone. Never punishes: no lost stars.
