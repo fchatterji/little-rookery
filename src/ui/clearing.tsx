@@ -61,7 +61,7 @@ export function Wood({ next, away, shy }: { /** Who fits best. */ next: string; 
     el.addEventListener('pointermove', see, { passive: true }); el.addEventListener('pointerdown', see, { passive: true }); return () => { clearTimeout(back); el.removeEventListener('pointermove', see); el.removeEventListener('pointerdown', see); };
   }, []);
   // Who is far away from the screen need not be drawn.
-  useEffect(() => { const o = new IntersectionObserver((E) => E.forEach((e) => e.target.classList.toggle('unseen', !e.isIntersecting)), { rootMargin: '160px 0px' }); ref.current!.querySelectorAll('.rows14').forEach((e) => o.observe(e)); return () => o.disconnect(); }, [R]);
+  useEffect(() => { const o = new IntersectionObserver((E) => E.forEach((e) => e.target.classList.toggle('unseen', !e.isIntersecting)), { rootMargin: '160px 0px' }); for (const e of ref.current!.closest('main')!.querySelectorAll('.rows14, .glade-in, .lodge > div')) o.observe(e); return () => o.disconnect(); }, [R]);
   const goal = BOTS.findIndex((b) => b.id === next) + 1;
   return <section class="wood" ref={ref} aria-label="All friends"><Trail look="grass" lit={best} sig={R.join()} spark={() => ref.current?.querySelector(`[data-stop="${goal}"]`)} /><i class="way-spot start" data-stop="0" />
     {R.map((m, r) => <div key={r} class={`rows14 n${m} ${r % 2 ? 'back' : ''}`} style={{ '--n': m }}>{BOTS.slice(n, (n += m)).map((b) => <Pal key={b.id} b={b} stop={b.level} next={b.id === next} away={b.id === away} tale={b.id === shy || (!!p.friends[b.id] && !!p.bots[b.id] && news(p, b.id) >= 0)} />)}</div>)}<Bushes n={R.length} /></section>;
