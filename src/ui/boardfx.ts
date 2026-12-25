@@ -119,6 +119,7 @@ export class BoardFx {
   hold(key: number, at: XY, box: DOMRect, touch: boolean) {
     const w = this.seen.get(key), el = this.el(key); if (!el || !w) return; const p = this.where(el) ?? w.at, now = this.stand(el) ?? (this.lifted === key ? UP : pose()); halt(el); halt(this.body(el)); halt(el.children[0]); this.drop = null; this.hand?.stop();
     const big = touch ? 0.42 : 0.26, L = clamp((now.h - 1) / big, 0, 1), h: Hand = { key, el, at, box, big, rise: touch ? 26 : 9, dx: new Spring(p[0] - at[0], 5.5, 0.72, 0), dy: new Spring(p[1] - at[1], 5.5, 0.72, 0), lift: new Spring(L, 4.4, 0.42, 1), swing: new Spring(now.r, 2.5, 0.2, 0), long: new Spring(0, 4.6, 0.3), v: [0, 0], was: at, told: at, calm: 0, stop: () => {} };
+    if (!still()) this.stare(el, 40, 420);
     if (still()) { h.dx.set(0); h.dy.set(0); h.lift.set(1); } this.hand = h; this.draw(h); h.stop = still() ? () => {} : clock((dt) => this.swing(h, dt));
   }
   drag(at: XY) { const h = this.hand; if (!h) return; h.at = at; h.calm = 0; if (still()) { this.draw(h); this.carried(h); } }
@@ -164,9 +165,11 @@ export class BoardFx {
     const pull = (t: number) => seg(t, 70, 170) * (1 - seg(t, 200, 235)) + 1.25 * seg(t, 250, 380) * (1 - seg(t, 520, 548));
     run(b, frames(act([0, 0], { all: 980, stretch: (t) => 0.27 * pull(t) - 0.12 * seg(t, 0, 60) * (1 - seg(t, 60, 100)), turn: (t) => pull(t) * Math.sin(t / 10) * 2.6, thuds: [[230, 3], [545, 10]], jelly: [4.6, 0.2] })), { duration: 980 });
   }
+  /** Whoever has eyes opens them wide, for so long or until somebody stops it. */
+  private stare(el: Element, delay: number, ms: number) { el.querySelectorAll('.eye').forEach((e) => { run(e, [{ transform: 'none' }, { transform: 'scale(1.75)' }], { duration: 90, delay, fill: ms ? 'none' : 'forwards', easing: OUT }); if (ms) run(e, [{ transform: 'scale(1.75)' }, { transform: 'scale(1.75)', offset: 0.8 }, { transform: 'none' }], { duration: ms, delay: delay + 90 }); }); }
   /** The finger holds a piece over this one: it is afraid. */
   scare(key: number | null) {
-    const el = key === null || still() ? null : this.el(key), b = el && this.body(el); if (this.afraid === b) return; if (this.afraid) halt(this.afraid); this.afraid = b; if (!b || busy(b)) return;
+    const el = key === null || still() ? null : this.el(key), b = el && this.body(el); if (this.afraid === b) return; if (this.afraid) { halt(this.afraid); this.afraid.querySelectorAll('.eye').forEach(halt); } this.afraid = b; if (!b || busy(b)) return; this.stare(b, 0, 0);
     run(b, poses(150, (t) => pose(0, 0, 1, 1, 0)), { duration: 1 }); run(b, poses(110, (t) => ({ ...pose(0, 1.6 * Math.sin((t / 110) * Math.PI * 2), 1.06, 0.9), x: 1.4 * Math.sin((t / 55) * Math.PI * 2) })), { duration: 110, iterations: Infinity });
   }
 
@@ -320,7 +323,7 @@ export class BoardFx {
   private fling(w: Seen, how: How, dir: XY, hit: number, hold: number, v: View) {
     const box = v.tray?.(w.p) ?? null, h = box?.getBoundingClientRect(), r = h?.width ? this.root.getBoundingClientRect() : null, q = r ? r.width / 8 : 1, d: XY = h && r ? [(h.left + h.width / 2 - r.left) / q - 0.5 - w.at[0], (h.top + h.height / 2 - r.top) / q - 0.5 - w.at[1]] : [0, 0];
     const c = this.ghost(w), x = victim(how, w.p, hit, hold, dir, h?.width ? { d, size: h.width / q } : undefined);
-    run(this.body(c), x.body, { duration: x.all, fill: 'forwards' }, () => c.remove()); if (x.gone) run(this.body(c), x.gone, { duration: x.all, fill: 'forwards' }); run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 70, delay: hit + hold, fill: 'forwards' });
+    this.stare(c, Math.max(0, hit - 190), 0); run(this.body(c), x.body, { duration: x.all, fill: 'forwards' }, () => c.remove()); if (x.gone) run(this.body(c), x.gone, { duration: x.all, fill: 'forwards' }); run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 70, delay: hit + hold, fill: 'forwards' });
     if (box && h?.width) { this.out(x.all); halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: x.all }); run(box, [{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.86,1.2)', offset: 0.35 }, { transform: 'scale(1.07,.94)', offset: 0.68 }, { transform: 'none' }], { duration: 300, delay: x.all, easing: 'ease-out' }); this.boxed = x.all; }
   }
   /** Taken in passing: a ring shows the square where the pawn stood, because nobody has gone there. */
@@ -358,7 +361,7 @@ export class BoardFx {
   /** The king notices a check: he jumps up, and trembles towards the one he is afraid of. */
   private shiver(v: View, king: number, t: number) {
     const foe = (1 - v.pos.turn) as Color, k = this.on(king); if (!k) return; let hit = 0, side = 1; for (const a of v.pos.attackers(king, foe)) { const [x, y] = v.xy(a); side = Math.sign(k.at[0] - x) || 1; hit = Math.max(hit, 60 + Math.hypot(x - k.at[0], y - k.at[1]) * 8); this.beam(v, a, king, 'alarm', t, 0); }
-    this.ring(k.at, '', t + hit); const all = 820; run(this.body(k.el), frames(act([0, 0], { all, z: (u) => 24 * arc(u, 50, 215), stretch: (u) => -0.12 * seg(u, 0, 45) * (1 - seg(u, 45, 80)) - 0.07 * seg(u, 240, 320) * (1 - seg(u, 620, 760)), turn: (u) => side * 8 * seg(u, 230, 310) * (1 - seg(u, 620, 780)) + Math.sin(u / 11) * 2.4 * seg(u, 240, 300) * (1 - seg(u, 560, 700)), thuds: [[215, 8]] })), { duration: all, delay: t + hit });
+    this.ring(k.at, '', t + hit); this.stare(k.el, t + hit, 640); const all = 820; run(this.body(k.el), frames(act([0, 0], { all, z: (u) => 24 * arc(u, 50, 215), stretch: (u) => -0.12 * seg(u, 0, 45) * (1 - seg(u, 45, 80)) - 0.07 * seg(u, 240, 320) * (1 - seg(u, 620, 760)), turn: (u) => side * 8 * seg(u, 230, 310) * (1 - seg(u, 620, 780)) + Math.sin(u / 11) * 2.4 * seg(u, 240, 300) * (1 - seg(u, 560, 700)), thuds: [[215, 8]] })), { duration: all, delay: t + hit });
   }
   /** Checkmate: the light goes down, who gives check and who guards each way out is shown, and then the king falls. In a stalemate the ways out are shut too, but he stays on his feet. */
   private caught(v: View, king: number, mate: boolean, t: number, quiet: boolean, by: Seen | null) {
@@ -368,7 +371,7 @@ export class BoardFx {
       const night = make('b-hush', this.low); this.scene.push(night); fine(run(night, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: t, fill: 'both', easing: 'ease-out' })); fine(run(night, [{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: t + FALL + 500, fill: 'forwards' }));
       for (const w of [k, ...hunters.map((a) => this.on(a))]) w?.el.classList.add('b-lit'); this.ring(k.at, '', t + 60, 1.2);
     }
-    for (const a of hunters) this.beam(v, a, king, 'alarm', quiet ? 0 : t, 0.75);
+    if (mate && !quiet) this.stare(k.el, t, FALL - 200); for (const a of hunters) this.beam(v, a, king, 'alarm', quiet ? 0 : t, 0.75);
     const proud = new Set<number>(), slot = Math.min(75, 300 / Math.max(1, shut.length)); let i = 0;
     for (const [q, a] of shut) {
       const guard = this.on(a), hail = (d: number) => { if (quiet || !guard || proud.has(a) || busy(this.body(guard.el))) return; proud.add(a); const h = hop(11, 5); run(this.body(guard.el), h.body, { duration: h.all, delay: d - 60 }); };
