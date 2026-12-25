@@ -73,3 +73,5 @@
 /* Calm mode and reduced motion: things are simply there. */
 .calm .board *, .calm .board *::before { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .board *, .board *::before { animation: none !important; transition: none !important; } }
+/* A taken piece may fly over the edge of the page. The page must not become wider for that moment, or show a scroll bar. */
+@supports (overflow: clip) { .app { overflow-x: clip; } @media (min-width: 900px) { .app { overflow: clip; } } }
