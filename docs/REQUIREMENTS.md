@@ -7,7 +7,7 @@ It covers the same *kinds* of features as ChessKid. Name, characters, art, world
 
 | ChessKid feature (public pages, Dec 2026) | Little Rookery |
 |---|---|
-| Lessons in levels Pawn to King: video, quiz, activities, test | 116 lessons in 7 ranks from Egg to Grand Rook. Each lesson mixes demos on the board, hands-on tasks, quizzes, games told move by move, and practice. A wrong answer says why. Every lesson leaves a page in a notebook, a warm-up asks about older ones, and a rank test unlocks a printable certificate. |
+| Lessons in levels Pawn to King: video, quiz, activities, test | 142 lessons in 7 ranks from Egg to Grand Rook. Each lesson mixes demos on the board, hands-on tasks, quizzes, games told move by move, and practice. A wrong answer says why. Every lesson leaves a page in a notebook, a warm-up asks about older ones, and a rank test unlocks a printable certificate. |
 | Puzzle Worlds: solve puzzles to unlock landmarks in themed worlds | "Lantern Journey": 12 illustrated worlds with a story, 6 landmarks each, 5 puzzles per landmark, with a riddle in each and a challenge at the end. Landmarks light up as you solve. |
 | Puzzle library, themes, rating | Adaptive rated puzzles (about 16,600), themes, twelve kinds of riddles, retry of missed puzzles, daily puzzle. After each move the game says why it works or what goes wrong. |
 | Puzzle Duel (vs a random kid) | Puzzle race against a bot, plus a 3-strikes survival run |
