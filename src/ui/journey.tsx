@@ -3,10 +3,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Bird } from './critters';
 import { act } from './motion';
 import { calm, run } from '../anim/loop';
-import { clamp, drift, ease, lerp } from '../anim/spring';
+import { clamp, ease, lerp } from '../anim/spring';
 import { burst, mid, type Pt } from '../anim/particles';
 import { perform } from '../anim/actor';
-import { air, awake, sfx, wood } from '../core/sound';
+import { awake, sfx, wood } from '../core/sound';
 import { me, type Profile } from '../state/store';
 
 type Way = number[][];
@@ -56,23 +56,6 @@ export function Journey({ w, P, at, bird }: { w: number; /** The places, in perc
   </>;
 }
 
-/** The balloon with the child's bird. It hangs over the world where the child is. When the road has gone on, it flies there, the page goes along, and the world wakes up when it comes near. */
-export function Balloon({ at, fresh, bird }: { /** The number of the card. */ at: number; /** The world is new, so it comes from the one before. */ fresh: boolean; bird: Profile['outfit'] }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current!, box = el.parentElement!, cards = () => box.querySelectorAll<HTMLElement>('.world-card'), key = me().id + 'map', was = stood.get(key) ?? (fresh ? at - 1 : at), S = el.offsetWidth; stood.set(key, at);
-    const over = (i: number): Pt => { const c = cards()[i]; return c ? { x: c.offsetLeft + c.offsetWidth - S - 14, y: c.offsetTop - S * 0.38 } : { x: 0, y: 0 }; }, put = (p: Pt, r = 0, s = 1) => { el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(3)})`; };
-    const size = new ResizeObserver(() => { if (!off) put(over(at)); }); let off: (() => void) | null = null; const goal = cards()[at]; put(over(at)); size.observe(box); if (calm() || was === at || !goal || !cards()[was]) return () => size.disconnect();
-    const a = over(was), b = over(at), far = Math.hypot(b.x - a.x, b.y - a.y), secs = clamp(far / 170, 2.1, 5), side = b.x > a.x + 60 ? 0 : -Math.min(150, box.clientWidth * 0.36); let t = -0.7, free = false; const mine = () => { free = true; };
-    const end = () => { off?.(); off = null; put(over(at)); goal.classList.remove('asleep'); goal.classList.add('woken'); burst(mid(goal, 0.25, 0.5), { kind: ['spark', 'star'], n: 14, speed: 300, size: 16 }); sfx('star'); perform(el, 'cheer'); ['wheel', 'touchmove'].forEach((e) => removeEventListener(e, mine)); };
-    goal.classList.add('asleep'); put(a); ['wheel', 'touchmove'].forEach((e) => addEventListener(e, mine, { passive: true })); hear(() => air(0.5, 1.1, 300, 900, 0.09, 0.8, 0.5));
-    off = run((dt) => {
-      t += dt; if (t < 0) { put({ x: a.x, y: a.y + 7 * Math.sin((t + 0.7) * 2.24 * Math.PI) }); if (!free && t > -0.3) follow(el.getBoundingClientRect().top + S / 2); return true; } const u = t / secs; if (u >= 1) { end(); return false; }
-      const e = ease.inOut(u), q = 4 * e * (1 - e), p = { x: lerp(a.x, b.x, e) + side * q + drift(t, 5) * 9, y: lerp(a.y, b.y, e) - 26 * q + Math.sin(t * 2.4) * 5 }; put(p, clamp((b.x - a.x) * 0.02 + side * 0.06 * Math.cos(e * Math.PI), -10, 10) * Math.sin(u * Math.PI), 1 + 0.3 * q);
-      if (!free) follow(el.getBoundingClientRect().top + S / 2); return true;
-    });
-    return () => { off?.(); off = null; size.disconnect(); goal.classList.remove('asleep'); ['wheel', 'touchmove'].forEach((e) => removeEventListener(e, mine)); };
-  }, [at]);
-  return <span ref={ref} class="balloon" aria-hidden="true"><span class="in-basket"><svg viewBox="0 0 100 130"><path {...K} d="M36 74l8 24M64 74l-8 24M43 78l3 20M57 78l-3 20" fill="none" stroke-width="2" /><path {...K} d="M50 4c28 0 42 17 42 37 0 17-15 28-27 37H35C23 69 8 58 8 41 8 21 22 4 50 4z" fill="#ef6351" /><path d="M50 4c9 0 27 12 27 37 0 17-8 28-14 37H37c-6-9-14-20-14-37C23 16 41 4 50 4z" fill="#ffd166" /><path {...K} d="M50 4c7 4 13 18 13 37 0 17-3 28-6 37H43c-3-9-6-20-6-37C37 22 43 8 50 4z" fill="#fff6e3" stroke-width="1.800" /><path d="M22 20q-7 9-6 21" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7" /></svg><i class="burner" />
-    <span class="pilot"><Bird outfit={bird} round={false} size="100%" mood="happy" /></span><svg viewBox="0 0 100 130"><path {...K} d="M33 107h34l-4 19q-13 4-26 0z" fill="#b87439" /><path d="M35 114h30M37 120h26" stroke="#7a4d26" stroke-width="2" /><path {...K} d="M31 107h38" stroke-width="5" stroke="#8a5a2c" /></svg></span></span>;
-}
+/** The balloon with the child's bird in its basket. Where it flies is in screens/Atlas.tsx. */
+export const Gondola = ({ bird }: { bird: Profile['outfit'] }) => <span class="in-basket"><svg viewBox="0 0 100 130"><path {...K} d="M36 74l8 24M64 74l-8 24M43 78l3 20M57 78l-3 20" fill="none" stroke-width="2" /><path {...K} d="M50 4c28 0 42 17 42 37 0 17-15 28-27 37H35C23 69 8 58 8 41 8 21 22 4 50 4z" fill="#ef6351" /><path d="M50 4c9 0 27 12 27 37 0 17-8 28-14 37H37c-6-9-14-20-14-37C23 16 41 4 50 4z" fill="#ffd166" /><path {...K} d="M50 4c7 4 13 18 13 37 0 17-3 28-6 37H43c-3-9-6-20-6-37C37 22 43 8 50 4z" fill="#fff6e3" stroke-width="1.800" /><path d="M22 20q-7 9-6 21" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7" /></svg><i class="burner" />
+    <span class="pilot"><Bird outfit={bird} round={false} size="100%" mood="happy" /></span><svg viewBox="0 0 100 130"><path {...K} d="M33 107h34l-4 19q-13 4-26 0z" fill="#b87439" /><path d="M35 114h30M37 120h26" stroke="#7a4d26" stroke-width="2" /><path {...K} d="M31 107h38" stroke-width="5" stroke="#8a5a2c" /></svg></span>;
