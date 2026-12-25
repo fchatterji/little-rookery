@@ -8,7 +8,7 @@ import { Spring, clamp, lerp } from '../anim/spring';
 import { burst, mid, send, type Burst, type Pt } from '../anim/particles';
 import { feel } from '../anim/haptics';
 import { on as listen, tell, type Deeds } from '../anim/bus';
-import { HOW, THUD, about, act, arc, castle, fall, frames, hop, march, place, pose, poses, say, seg, shake, snap, spin, trip, victim, type How, type Pose, type Trip, type XY } from './moves';
+import { HOW, THUD, about, act, arc, castle, fall, film, frames, hop, march, place, pose, poses, say, seg, shake, slide, snap, spin, trip, victim, type How, type Pose, type Trip, type XY } from './moves';
 
 type Ref<T> = { current: T | null };
 /** Somewhere on the screen. */
@@ -189,13 +189,18 @@ export class BoardFx {
     // What was let go on a new place is there now, and so is what a hand still holds while the board changes.
     if (any && this.drop) { const e = this.el(this.drop.key); if (e) this.free(e); }
     if (turned || (any && (v.fresh || (first && !old.size)))) {
-      if (!v.fresh) for (const m of moved) run(m.n.el, [{ transform: place(m.w.at) }, { transform: place(m.n.at) }], { duration: quiet ? 120 : 420, easing: 'cubic-bezier(.5,0,.2,1)' });
+      if (!v.fresh) for (const m of moved) { halt(m.n.el); if (quiet) run(m.n.el, [{ transform: place(m.w.at) }, { transform: place(m.n.at) }], { duration: 120 }); else this.turn(m.w, m.n); }
       gone.forEach((g, i) => this.vanish(g, quiet ? 0 : i * 9)); this.setUp(v.fresh ? [...born, ...moved.map((m) => m.n)] : born, quiet, first, v);
     } else if (any) land = this.play(v, was, moved, born, gone, grown, quiet);
     if (first) { if (!quiet && !v.quiet) { this.arrive(v); this.marked({ ...v, marks: {} }, v, 260, true); } } else this.marked(was!, v, land);
     if (any) this.drop = null; if (!v.quiet) this.breathe();
   }
 
+  /** The board is turned: everybody walks half a circle around the middle, and nobody steps over the edge. */
+  private turn(w: Seen, n: Seen) {
+    const x = w.at[0] - 3.5, y = w.at[1] - 3.5, T = 560, far = Math.hypot(x, y), away = Math.max(0, far - 3.6) / far, side = Math.sign(y || x); run(n.el, film(T, (t) => { const a = slide(t / T, 0.45, 0.55) * Math.PI, k = 1 - away * Math.sin(a); return { transform: place([3.5 + (x * Math.cos(a) - y * Math.sin(a)) * k, 3.5 + (x * Math.sin(a) + y * Math.cos(a)) * k]) }; }), { duration: T });
+    run(this.body(n.el), frames(act([0, 0], { all: T + 260, turn: (t) => side * 9 * arc(t, 0, T), z: (t) => 5 * Math.abs(Math.sin((t / T) * Math.PI * 3)) * (t < T ? 1 : 0), thuds: [[T, 4]] })), { duration: T + 260 });
+  }
   /** Pieces come onto an empty board: two armies march in, or the pieces of a puzzle fall down like out of a box. */
   private setUp(born: Seen[], quiet: boolean, first: boolean, v: View) {
     if (quiet) { born.forEach((n) => run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 })); return; }
