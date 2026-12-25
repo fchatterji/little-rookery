@@ -1,5 +1,5 @@
-import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { render, type ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import './style.css';
 import './styles/board.css';
 import './styles/lessons.css';
@@ -10,14 +10,16 @@ import './styles/motion.css';
 import './styles/characters.css';
 import './styles/scenes.css';
 import './styles/pages.css';
-import { useRoute, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
-import { Icon } from './ui/icons';
+import { useRoute, wayTo, rowTo, GROUP, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
+import { Tabs } from './ui/tabs';
+import { hold, turn, visit } from './anim/turn';
+import { startPress } from './anim/press';
 import { Bird, Critter } from './ui/critters';
 import { Home, Purse, Logo } from './screens/Home';
 import { Who, Newcomer } from './screens/Players';
 import './content/worlds2'; // Home shows the world a child is in, and it can be one of these
 import { loadSteps } from './content/lessons';
-import { part, loadParts } from './ui/parts';
+import { part, loadParts, type Part } from './ui/parts';
 import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast, asking, secondsLeft, type Profile } from './state/store';
 import { waiting } from './content/gifts';
 import { earnedNow } from './content/badges';
@@ -34,6 +36,9 @@ const Puzzles = P('Puzzles'), Worlds = P('Worlds'), World = P('World'), WorldSto
 const Play = G('Play'), Setup = G('Setup'), Game = G('Game'), Games = G('Games'), Review = G('Review'), OwnPuzzles = G('OwnPuzzles'), Friend = G('Friend'), Openings = O('Openings');
 const Train = T('Train'), Gym = T('Gym'), Vision = T('Vision'), Words = T('Words'), FreeBoard = T('FreeBoard');
 const H = part(() => import('./screens/Theatre')), Shows = H('Shows'), Show = H('Show');
+/** What each page needs before it can be shown. */
+const NEED: Record<string, Part> = { learn: L, test: L, certificate: L, lesson: S, notebook: S, warmup: S, puzzles: P, worlds: P, world: P, story: P, riddles: P, riddle: P, practice: P, themes: P, daily: P, missed: P, race: P, survival: P, play: G, friend: G, setup: G, game: G, games: G, review: G, replay: G, again: G, openings: O, train: T, gym: T, vision: T, words: T, board: T, shows: H, show: H, me: M, shop: M, badges: M, grownups: M };
+const need = (r: string[]) => { const x = NEED[r[0]]; return x && !x.here() ? x.load() : null; };
 const Me = M('Me'), Shop = M('Shop'), Badges = M('Badges'), Grownups = M('Grownups'), Treasures = part(() => import('./ui/treasure'))('Treasures');
 /** Pages where nothing is going on, so that a treasure can come. */
 const quiet = (r: string[], p: Profile) => [undefined, 'worlds', 'me', 'shop', 'play', 'puzzles', 'learn'].includes(r[0]) || (r[0] === 'world' && r[2] === undefined && p.worlds[+r[1]] >= 30);
@@ -82,8 +87,6 @@ function Screen({ r }: { r: string[] }) {
     default: return <main class="page finish"><h1>This path leads nowhere</h1><Btn href="#/">Fly home</Btn></main>;
   }
 }
-const TABS = [['', 'Home', 'home'], ['learn', 'Lessons', 'learn'], ['puzzles', 'Puzzles', 'puzzle'], ['play', 'Play', 'play'], ['train', 'Training', 'gym']] as const;
-const GROUP: Record<string, string> = { shows: '', show: '', lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', friend: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', again: 'play', openings: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
 const FOCUS = new Set(['lesson', 'warmup', 'game', 'practice', 'riddle', 'daily', 'missed', 'race', 'survival', 'test', 'gym', 'vision', 'review', 'replay', 'board', 'again', 'show']);
 
 /** Counts minutes while the app is on screen, and gently stops when the daily limit is reached. */
@@ -95,26 +98,27 @@ function useClock() {
     return () => clearInterval(t);
   }, []);
 }
+/** The page that is there, and for a moment the one before it: see anim/turn.ts. */
+function Pages({ at, focus, children }: { at: string[]; focus: boolean; children: ComponentChildren }) {
+  const key = at.join('/'), was = useRef<string[] | null>(null);
+  useLayoutEffect(() => { const a = was.current; was.current = at; visit(at[0] ?? ''); if (!a) return; turn(wayTo(a, at), a.join('/'), key, rowTo(a, at)); dispatchEvent(new Event('page-here')); }, [key]);
+  return <div class="pages"><div key={key} class={`pg ${focus ? 'focus' : ''}`}><div class="pgi"><Safe>{children}</Safe></div></div></div>;
+}
 function App() {
-  const s = useStore(), r = useRoute(), p = me(), { update: fresh } = useInstall(); useClock();
+  const s = useStore(), r = useRoute(need), p = me(), { update: fresh } = useInstall(), last = useRef(''); useClock();
   useEffect(() => { document.documentElement.classList.toggle('calm', !!p?.set.calm); }, [p?.set.calm]);
-  if (r[0] === 'grownups') return <Grownups />;
-  if (r[0] === 'new' && s.profiles.length) return <Newcomer />;
-  if (!p || asking() || r[0] === 'who') return <Who asked={!!p && !asking()} />;
-  const tab = GROUP[r[0]] ?? r[0] ?? '', focus = FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined) || (r[0] === 'openings' && r[1] !== undefined);
-  const over = secondsLeft(p) <= 0;
+  /** Pages without the row of tabs: nobody is playing yet. */
+  const bare = r[0] === 'grownups' ? <Grownups /> : r[0] === 'new' && s.profiles.length ? <Newcomer /> : !p || asking() || r[0] === 'who' ? <Who asked={!!p && !asking()} /> : null;
+  const at = !bare || r[0] === 'grownups' || r[0] === 'new' ? r : ['who'];
+  if (last.current && last.current !== '/' + at.join('/')) hold(); last.current = '/' + at.join('/');
+  const tab = GROUP[r[0]] ?? r[0] ?? '', focus = !bare && (FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined) || (r[0] === 'openings' && r[1] !== undefined)), over = !bare && secondsLeft(p) <= 0;
   return (
-    <div class={`app ${focus ? 'focus' : ''}`}>
-      <nav class="tabs" aria-label="Main">
-        <a class="brand" href="#/"><Logo /><b>Little Rookery</b></a>
-        {TABS.map(([to, n, ic]) => <a key={to} href={'#/' + to} class={tab === to ? 'on' : ''} aria-current={tab === to ? 'page' : undefined}><Icon n={ic} size={28} /><span>{n}</span></a>)}
-        <a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a>
-        <div class="nav-purse"><Purse p={p} nav /></div>
-      </nav>
-      <Safe key={r.join('/')}><Screen key={r[0]} r={r} /></Safe>
-      {over ? <Break /> : waiting(p).length > 0 && quiet(r, p) && <Treasures />}
-      {fresh && !focus && <div class="fresh" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
-      {!storageOk && <div class="fresh" role="alert">This browser is not saving progress. Private windows often block it.</div>}
+    <div class={`app ${focus ? 'focus' : ''} ${bare ? 'bare' : ''}`}>
+      {!bare && <Tabs tab={tab} before={<a class="brand" href="#/"><Logo /><b>Little Rookery</b></a>} after={<><a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a><div class="nav-purse"><Purse p={p} nav /></div></>} />}
+      <Pages at={at} focus={focus}>{bare ?? <Screen r={r} />}</Pages>
+      {!bare && (over ? <Break /> : waiting(p).length > 0 && quiet(r, p) && <Treasures />)}
+      {!bare && fresh && !focus && <div class="fresh" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
+      {!bare && !storageOk && <div class="fresh" role="alert">This browser is not saving progress. Private windows often block it.</div>}
     </div>
   );
 }
@@ -127,6 +131,9 @@ if (!CSS.supports('width', '1cqw')) void import('./older');
 keepFocus();
 oneTap();
 startMotion();
+startPress();
+// The part a page needs is fetched as soon as a finger comes down on the way to it.
+document.addEventListener('pointerdown', (e) => { const h = (e.target as Element).closest?.('a[href^="#/"]')?.getAttribute('href'); if (h) void need(h.slice(2).split('/'))?.catch(() => {}); }, { passive: true });
 // The copy for offline use comes last, so that it does not hold up what the child is waiting for.
 void Promise.race([loadParts(), new Promise((f) => setTimeout(f, 8000))]).then(() => { startPwa(); easeOff(); });
 // Asks the browser not to clear the progress away. Firefox would show a question, so there only the installed app asks.

@@ -49,7 +49,7 @@ export function NewPlayer({ first, onDone }: { first?: boolean; onDone: () => vo
   const [air, setAir] = useState(!calm()); useEffect(() => { const t = setTimeout(() => setAir(false), 950); return () => clearTimeout(t); }, []);
   const know = `Nice to meet you, ${name.trim()}! How much chess do you know?`, ask = () => sayList(know, LEVELS.map(([t]) => t), setLit);
   const bird = { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' };
-  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice), min = getSave().profiles.map((x) => x.limit); if (min.length && min.every(Boolean)) p.limit = Math.min(...min); updateSave((s) => { s.profiles.push(p); }); choose(p.id); void keepStorage(); sfx('win'); location.hash = first && !rank ? '/lesson/board' : '/'; onDone(); };
+  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice), min = getSave().profiles.map((x) => x.limit); if (min.length && min.every(Boolean)) p.limit = Math.min(...min); location.hash = first && !rank ? '/lesson/board' : '/'; updateSave((s) => { s.profiles.push(p); }); choose(p.id); void keepStorage(); sfx('win'); onDone(); };
   return (
     <main class="welcome"><Backdrop w={0} class="scene-bg" lit={1} />
       <div class="welcome-box">{step === 0 && <div class="peekers" aria-hidden="true">{['frog', 'fox', 'owl', 'puppy'].map((x) => <span key={x}><Critter kind={x} size="100%" bare /></span>)}</div>}<div class="welcome-card">

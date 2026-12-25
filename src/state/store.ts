@@ -133,7 +133,9 @@ export const me = (): Profile => save.profiles.find((p) => p.id === save.active)
 export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; const l = level(p.stars).level, had = new Set(Object.keys(p.lessons)); f(p); const n = level(p.stars).level;
   for (const k in p.lessons) if (!had.has(k)) p.learned[k] = today(); if (p.days[today()]) p.days[today()].at = [p.rating, p.solved, p.tried];
   if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
-export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
+/** True while a page is on its way out. It stays as it is then: the new page shows what is new. Set by useRoute. */
+export const leaving = { now: () => false };
+export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => { if (!leaving.now()) set((n) => n + 1); }; subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
 export function useMe(): Profile { useStore(); return me(); }
 
 
