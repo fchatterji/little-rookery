@@ -60,16 +60,16 @@ export function Wood({ next, away, shy }: { /** Who fits best. */ next: string; 
     };
     el.addEventListener('pointermove', see, { passive: true }); el.addEventListener('pointerdown', see, { passive: true }); return () => { clearTimeout(back); el.removeEventListener('pointermove', see); el.removeEventListener('pointerdown', see); };
   }, []);
+  // Who is far away from the screen need not be drawn.
+  useEffect(() => { const o = new IntersectionObserver((E) => E.forEach((e) => e.target.classList.toggle('unseen', !e.isIntersecting)), { rootMargin: '160px 0px' }); ref.current!.querySelectorAll('.rows14').forEach((e) => o.observe(e)); return () => o.disconnect(); }, [R]);
   const goal = BOTS.findIndex((b) => b.id === next) + 1;
   return <section class="wood" ref={ref} aria-label="All friends"><Trail look="grass" lit={best} sig={R.join()} spark={() => ref.current?.querySelector(`[data-stop="${goal}"]`)} /><i class="way-spot start" data-stop="0" />
     {R.map((m, r) => <div key={r} class={`rows14 n${m} ${r % 2 ? 'back' : ''}`} style={{ '--n': m }}>{BOTS.slice(n, (n += m)).map((b) => <Pal key={b.id} b={b} stop={b.level} next={b.id === next} away={b.id === away} tale={b.id === shy || (!!p.friends[b.id] && !!p.bots[b.id] && news(p, b.id) >= 0)} />)}</div>)}<Bushes n={R.length} /></section>;
 }
 /** Trees and bushes at both sides, further up the wood is darker. */
 function Bushes({ n }: { n: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (calm()) return; const T = new Map<Element, () => void>(), o = new IntersectionObserver((E) => { for (const { target: e, isIntersecting: on } of E) if (on && !T.has(e)) T.set(e, blow(e, (w, now) => `rotate(${(w * 4 + Math.sin(now * 0.7 + (e as HTMLElement).offsetTop)).toFixed(2)}deg)`, { hz: 0.8, z: 0.22 })); else if (!on) { T.get(e)?.(); T.delete(e); } }); ref.current!.querySelectorAll('.bush').forEach((e) => o.observe(e)); return () => { o.disconnect(); T.forEach((f) => f()); }; }, [n]);
   const G = ['#7cc06a', '#68b160', '#549d5c', '#3f8863', '#3a7068', '#475a78'], L = ['#a5dc8c', '#93d082', '#7dc27d', '#62ac84', '#5b9389', '#6b7ca0'];
-  return <div class="bushes" ref={ref} aria-hidden="true">{Array.from({ length: n * 2 + 1 }, (_, i) => { const k = Math.min(5, Math.round((i / (n * 2)) * 5)); return <span key={i} class={`bush ${i % 2 ? 'r' : 'l'}`} style={{ top: `${((i + 0.1) / (n * 2 + 1)) * 100}%` }}><svg viewBox="0 0 120 130"><path d="M52 80h16l4 46H48z" fill="#7a5232" /><g fill={G[k]}><circle cx="60" cy="42" r="38" /><circle cx="30" cy="66" r="26" /><circle cx="92" cy="66" r="26" /></g><g fill={L[k]} opacity=".7"><circle cx="50" cy="30" r="13" /><circle cx="26" cy="60" r="8" /><circle cx="86" cy="58" r="9" /></g></svg></span>; })}</div>;
+  return <div class="bushes" aria-hidden="true">{Array.from({ length: n * 2 + 1 }, (_, i) => { const k = Math.min(5, Math.round((i / (n * 2)) * 5)); return <span key={i} class={`bush ${i % 2 ? 'r' : 'l'}`} style={{ top: `${((i + 0.1) / (n * 2 + 1)) * 100}%` }}><svg viewBox="0 0 120 130"><path d="M52 80h16l4 46H48z" fill="#7a5232" /><g fill={G[k]}><circle cx="60" cy="42" r="38" /><circle cx="30" cy="66" r="26" /><circle cx="92" cy="66" r="26" /></g><g fill={L[k]} opacity=".7"><circle cx="50" cy="30" r="13" /><circle cx="26" cy="60" r="8" /><circle cx="86" cy="58" r="9" /></g></svg></span>; })}</div>;
 }
 
 // ---- the one who waits at the table ----
@@ -86,6 +86,7 @@ export function Glade({ b, line, kind, children }: { b: Bot; line?: string; /** 
     if (k === 1 && kind === 'asks') { beats([[0, () => { g.to({ s: 0.05 }); perform(el, 'point', { at: sign }); lookAt(el, sign, 1300); }], [0.55, () => glide(sign, (q) => ({ rotate: `${(1.7 * (1 - q)).toFixed(2)}deg` }), { hz: 3, z: 0.2, early: false })], [1.5, () => { g.to({ s: 0 }); perform(el, 'nod'); }]]); return 2.4; }
     void perform(el, kind === 'thinks' ? 'scratch' : 'habit'); return 2.6;
   }, 1.5, [b.id, kind]);
+  useEffect(() => { if (!calm()) return blow(ref.current!.querySelector('.canopy')!, (w, now) => `rotate(${(w * 1.2 + Math.sin(now * 0.6) * 0.4).toFixed(2)}deg)`, { hz: 0.7, z: 0.2 }); }, []);
   const poke = () => { sfx('tap'); hush(2.5); body.current?.hop(who.current!.offsetWidth * 0.12, 0.36); perform(who.current, 'poke'); burst(mid(who.current, 0.5, 0.2), { kind: 'heart', n: 2, speed: 90, dir: -90, fan: 80, size: 18 }); };
   return <section class="glade" ref={ref}><Scenery /><div class="glade-in"><div class="inviter">{line && <p class="inviter-says" aria-live="polite">{line}</p>}<div class="inviter-clip"><button type="button" class="inviter-who" ref={who} aria-label={`Say hi to ${b.name}`} onClick={poke}><Critter kind={b.animal} bare size="100%" talk={talk} mood={kind === 'thinks' ? 'think' : 'happy'} /></button></div>
     <Stump /><div class="men" aria-hidden="true">{MEN.map(([pc, x, y, s], i) => <span key={i} style={{ left: `${(x - s / 2) / 3.2}%`, bottom: `${(128 - y) / 1.28}%`, width: `${s / 3.2}%` }}><Piece p={pc} set={p.pieces} /></span>)}</div></div>{children}</div></section>;
