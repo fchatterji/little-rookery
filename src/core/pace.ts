@@ -70,7 +70,7 @@ const race = (p: Profile): Next => ({ text: `Pawn race with ${suggested(p).name}
 export function nextUp(p: Profile, lesson?: string): Next | null {
   if (lesson === 'pawn' && pawnsFirst(p)) return race(p);
   if (lesson === 'setup' && !BOTS.some((b) => chessWins(p, b.id))) return { text: `Play ${suggested(p, false).name}`, to: `/setup/${suggested(p, false).id}` };
-  if (eggReady(p)) return { text: 'Hatch your egg', to: '/' };
+  if (eggReady(p)) return { text: 'Hatch your egg', to: '/hatch' };
   if (p.egg === today()) return null;
   const need = GOALS.filter((g) => goalCount(p, g.key) < g.need).map((g) => g.key), l = nextLesson(p), t = nextTest(p);
   // Until all pieces are known, the way leads through the lessons, with a pawn race as a change after two of them.
