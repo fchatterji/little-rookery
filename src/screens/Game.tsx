@@ -189,7 +189,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const pipText = tip?.text ?? (inCheck ? `Check! The ${['', 'pawn', 'knight', 'bishop', 'rook', 'queen'][c.b[who[0]] & 7]} looks at your king. ${checks.current[theirs] > 3 ? 'What can you do?' : 'Step away, block, or take it.'}` : busy ? '' : !moves.current.length || (moves.current.length === 1 && mine) ? M.tip : '');
   return (
     <main class="page game playing"><Top title={<>{dare ? <DareTag d={dare} w={way!} onOpen={() => setInfo(true)} /> : named ? <OpeningTag o={named} fresh={!end && !(named.id in p.opens)} /> : M.id === 'chess' ? `You and ${b.name}` : M.name}{M.id === 'threecheck' && <span class="count">{dare ? <span class="sr">Checks</span> : 'Checks'} {checks.current[mine]} : {checks.current[theirs]}</span>}</>} back={dare ? `#/friend/${b.id}` : '#/play'} />
-      <div class="duo match">
+      <div class={`duo match ${s.coach && !end && pipText ? 'said' : ''}`}>
         <div class="table">
           <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{busy && !over.current && tip?.kind !== 'warn' && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
             <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && busy && !end && !over.current && tip?.kind !== 'warn' ? 'think' : looks[0]} talk={chat} onPoke={() => speak('poke')} /></div>

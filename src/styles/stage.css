@@ -13,7 +13,7 @@
 }
 /* One small button stands below the helper, so that the words get the whole height. */
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {
-  .here.few { --acts: 58px; display: grid; grid-template-columns: minmax(98px, 33%) minmax(0, 1fr); gap: 0 12px; align-items: end; } .here.few:has(.found) { --acts: 84px; } .here.few > .pip { display: contents; } .here.few .pip-face { grid-area: 1 / 1; width: 100%; max-width: 136px; justify-self: center; margin-bottom: var(--acts); position: sticky; bottom: calc(var(--acts) + 10px); } .here.few .bubble { grid-area: 1 / 2; } .here.few > .acts { grid-area: 1 / 1; display: grid; gap: 6px; position: sticky; bottom: max(10px, var(--safe-b, 0px)); z-index: 2; } .here.few .btn { flex: 1; padding-inline: 8px; } .here.few .found { text-align: center; font-size: .98rem; }
+  .here.few { --acts: 58px; display: grid; grid-template-columns: minmax(98px, 33%) minmax(0, 1fr); gap: 0 12px; align-items: end; } .here.few:has(.found) { --acts: 78px; } .here.few > .pip { display: contents; } .here.few .pip-face { grid-area: 1 / 1; width: 100%; max-width: var(--few, 136px); justify-self: center; margin-bottom: var(--acts); position: sticky; bottom: calc(var(--acts) + 10px); } .here.few .bubble { grid-area: 1 / 2; } .here.few > .acts { grid-area: 1 / 1; display: grid; gap: 6px; position: sticky; bottom: max(10px, var(--safe-b, 0px)); z-index: 2; } .here.few .btn { flex: 1; padding-inline: 8px; } .here.few .found { text-align: center; font-size: clamp(.8rem, 4.1vw, .98rem); white-space: nowrap; }
 }
 .handed { display: flex; align-items: center; gap: 10px; } .handed > :not(.row) { flex: 1; } .handed > .row { flex: none; max-width: 60%; justify-content: flex-end; }
 @media (max-width: 380px) { .here { --face: 88px; gap: 9px; } .here > .pip { gap: 11px; } } @media (max-width: 340px) { .here { --face: 68px; } .here > .pip { gap: 9px; } .here .bubble { padding: 9px 12px; } }
@@ -37,7 +37,7 @@
 /* Two short answers and the button for a hint share a line on a short phone. */
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) { .asked { display: flex; gap: 10px; align-items: center; } .asked .options { flex: 1; width: auto; } .asked > .row .btn { width: 52px; padding-inline: 14px; } .asked > .row .btn span { font-size: 0; } }
 /* Without a board there is room for a real visit. */
-.duo.solo > .side.here { --face: clamp(112px, 100dvh - 470px, 270px); display: flex; } .solo > .here > .pip { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; } .duo.solo > .here .pip-face { margin: 0; align-self: center; width: var(--face); } .solo > .here .bubble { flex: none; width: 100%; } .solo > .here .bubble::before { left: calc(50% - 11px); top: auto; bottom: -11px; border: 11px solid transparent; border-top-color: #fff; border-bottom: 0; } .solo > .here > .acts { display: contents; }
+.duo.solo > .side.here { --face: clamp(112px, 100dvh - 470px, 270px); display: flex; } .solo > .here > .pip { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; } .duo.solo > .here .pip-face { margin: 0; align-self: center; width: var(--face); } .solo > .here .bubble { flex: none; width: 100%; } .solo > .here .bubble::before { left: calc(50% - 11px); top: auto; bottom: -11px; border: 11px solid transparent; border-top-color: #fff; border-bottom: 0; } .solo > .here > .acts { display: contents; } .duo.solo > .side.here:has(.tasks) { --face: clamp(96px, 100dvh - 634px, 270px); }
 /* ---- a game: less room below the board, because the friend sits above it ---- */
 @media (max-width: 719px) and (max-aspect-ratio: 53/100) { .match > .side.here { --face: clamp(112px, 100dvh - 100vw - 332px, 170px); gap: 12px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .side.here.alone { --face: clamp(112px, 100dvh - 100vw - 296px, 190px); } }
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {
@@ -46,7 +46,11 @@
   .match .tools { flex-wrap: nowrap; } .match .tools > .btn:first-child { flex: 1; } .match .tools > .btn.soft ~ .btn:not(.gold) span { font-size: 0; margin-left: -8px; }
 }
 @media (max-width: 380px) and (max-height: 700px) and (orientation: portrait) { .match > .side.here.side { --face: 84px; gap: 6px 11px; } .match > .here .bubble { font-size: .98rem; line-height: 1.3; padding: 8px 12px; min-height: 50px; } } @media (max-width: 340px) and (orientation: portrait) { .match > .side.here.side { --face: 68px; } }
+/* On a short phone the words need the line with the moves, as long as they are there. */
+@media (max-width: 719px) and (max-height: 700px) and (orientation: portrait) { .match.said .me { display: none; } }
 @media (max-width: 380px) { .playing { --sit: 122px; } .playing .them { height: 72px; } .talk .says { font-size: .93rem; } }
 @media (min-width: 540px) and (max-height: 520px) and (max-width: 899px) { .playing { --sit: 112px; } .playing .them { height: 42px; } .talk .says { min-height: 2.4em; font-size: .9rem; } .playing .top h1 { margin-left: auto; max-width: 52%; } }
 @media (min-width: 900px) and (orientation: landscape) { .playing { --sit: 178px; } }
 @media (min-width: 700px) and (min-height: 860px) and (orientation: portrait) { .playing { --sit: 200px; } .them .talk { font-size: 1.15rem; } .talk .says { font-size: 1.12rem; } }
+/* The smallest phones: every line counts. */
+@media (max-width: 340px) and (orientation: portrait) { .playing .top h1 { font-size: 1rem; } .playing .them { height: 61px; } .them .talk { padding: 3px 10px 4px; } .talk .says { font-size: .9rem; line-height: 1.18; min-height: 2.36em; } .playing .me { margin-top: -5px; } .match > .side.here.side { gap: 4px 10px; } .match > .side.here .bubble { font-size: .92rem; line-height: 1.22; padding: 5px 11px; } .match > .here:not(.warn, .mute) .bubble { margin-bottom: 49px; } }
