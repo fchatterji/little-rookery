@@ -93,10 +93,10 @@ export function Home() {
       {(time === 'night' || time === 'dusk') && <div class="flies" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</div>}
       <div class="home-land">
         <header class="hello"><h1>{hello}, {p.name}!</h1><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
-        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><Twigs />
+        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><Twigs lining={p.outfit.nest} />
           <button type="button" class={`nest-bird ${hi ? 'lands' : ''}`} aria-label="My bird" onClick={() => note(HEY[Math.floor(Math.random() * HEY.length)])}><Bird outfit={p.outfit} round={false} size="100%" mood={doze ? 'sleep' : grew > 0 && bubble ? 'cheer' : 'happy'} talk={!!bubble} move={air ? 'fly' : undefined} /></button>
           {bubble && <span class="chirp" role="status">{bubble}</span>}
-          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <EggPic n={dn} />}</div><Twigs front level={lv.level} was={grew} />
+          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <EggPic n={dn} />}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} />
           <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <span class="tag warm" role="img" aria-label={`Egg: ${Math.min(2, dn)} of 2 done`}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</span>}</div>
         </section>
         <nav class="places" aria-label="Where to go">

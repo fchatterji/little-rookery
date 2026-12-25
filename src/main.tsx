@@ -14,7 +14,8 @@ import { Home, Who, Purse, Logo } from './screens/Home';
 import './content/worlds2'; // Home shows the world a child is in, and it can be one of these
 import { loadSteps } from './content/lessons';
 import { part, loadParts } from './ui/parts';
-import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast } from './state/store';
+import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast, type Profile } from './state/store';
+import { waiting } from './content/gifts';
 import { earnedNow } from './content/badges';
 import { startPwa, useInstall, applyUpdate, standalone } from './pwa';
 import { startMotion, easeOff } from './ui/motion';
@@ -26,9 +27,11 @@ const L = part(() => import('./screens/Learn')), P = part(() => import('./screen
 const S = part(() => Promise.all([import('./screens/Learn'), loadSteps()]).then((x) => x[0])); // these show what is in a lesson
 const Learn = L('Learn'), RankTest = L('RankTest'), Certificate = L('Certificate'), LessonPlayer = S('LessonPlayer'), Notebook = S('Notebook'), WarmUp = S('WarmUp');
 const Puzzles = P('Puzzles'), Worlds = P('Worlds'), World = P('World'), WorldStop = P('WorldStop'), Story = P('Story'), Chapter = P('Chapter'), Practice = P('Practice'), Themes = P('Themes'), Riddles = P('Riddles'), RiddleRun = P('RiddleRun'), Daily = P('Daily'), Missed = P('Missed'), Race = P('Race'), Survival = P('Survival');
-const Play = G('Play'), Setup = G('Setup'), Game = G('Game'), Games = G('Games'), Review = G('Review'), OwnPuzzles = G('OwnPuzzles'), Openings = O('Openings');
+const Play = G('Play'), Setup = G('Setup'), Game = G('Game'), Games = G('Games'), Review = G('Review'), OwnPuzzles = G('OwnPuzzles'), Friend = G('Friend'), Openings = O('Openings');
 const Train = T('Train'), Gym = T('Gym'), Vision = T('Vision'), Words = T('Words'), FreeBoard = T('FreeBoard');
-const Me = M('Me'), Shop = M('Shop'), Badges = M('Badges'), Grownups = M('Grownups');
+const Me = M('Me'), Shop = M('Shop'), Badges = M('Badges'), Grownups = M('Grownups'), Treasures = part(() => import('./ui/treasure'))('Treasures');
+/** Pages where nothing is going on, so that a treasure can come. */
+const quiet = (r: string[], p: Profile) => [undefined, 'worlds', 'me', 'shop', 'play', 'puzzles', 'learn'].includes(r[0]) || (r[0] === 'world' && r[2] === undefined && p.worlds[+r[1]] >= 30);
 
 function Screen({ r }: { r: string[] }) {
   const [a, b, c] = r;
@@ -53,6 +56,7 @@ function Screen({ r }: { r: string[] }) {
     case 'race': return <Race />;
     case 'survival': return <Survival />;
     case 'play': return <Play />;
+    case 'friend': return <Friend key={b + c} id={b} tale={c} />;
     case 'setup': return <Setup key={b + c} bot={b} mode={c} />;
     case 'game': return <Game />;
     case 'games': return <Games />;
@@ -72,7 +76,7 @@ function Screen({ r }: { r: string[] }) {
   }
 }
 const TABS = [['', 'Home', 'home'], ['learn', 'Lessons', 'learn'], ['puzzles', 'Puzzles', 'puzzle'], ['play', 'Play', 'play'], ['train', 'Training', 'gym']] as const;
-const GROUP: Record<string, string> = { lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', again: 'play', openings: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
+const GROUP: Record<string, string> = { lesson: 'learn', notebook: 'learn', warmup: 'learn', test: 'learn', certificate: 'learn', worlds: 'puzzles', world: 'puzzles', story: 'puzzles', riddles: 'puzzles', riddle: 'puzzles', practice: 'puzzles', themes: 'puzzles', daily: 'puzzles', missed: 'puzzles', race: 'puzzles', survival: 'puzzles', setup: 'play', friend: 'play', game: 'play', games: 'play', review: 'play', replay: 'play', board: 'play', again: 'play', openings: 'play', gym: 'train', vision: 'train', words: 'train', shop: 'me', badges: 'me' };
 const FOCUS = new Set(['lesson', 'warmup', 'game', 'practice', 'riddle', 'daily', 'missed', 'race', 'survival', 'test', 'gym', 'vision', 'review', 'replay', 'board', 'again']);
 
 /** Counts minutes while the app is on screen, and gently stops when the daily limit is reached. */
@@ -100,7 +104,7 @@ function App() {
         <div class="nav-purse"><Purse p={p} nav /></div>
       </nav>
       <Safe key={r.join('/')}><Screen key={r[0]} r={r} /></Safe>
-      {over && <Break />}
+      {over ? <Break /> : waiting(p).length > 0 && quiet(r, p) && <Treasures />}
       {fresh && !focus && <div class="fresh" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
       {!storageOk && <div class="fresh" role="alert">This browser is not saving progress. Private windows often block it.</div>}
     </div>
