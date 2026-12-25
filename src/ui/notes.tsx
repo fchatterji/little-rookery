@@ -31,14 +31,14 @@ function Note({ x, class: cls, wait = 0, children }: { x: Toast; class: string; 
   }, [x.id]);
   return <div ref={ref} class={`toast ${cls}`} style={wait ? `--wait:${wait}ms` : undefined}>{children}</div>;
 }
-/** The purse comes down, and what was earned flies into it from where the child tapped last. It gives way under each star that falls in, and counts it. */
+/** The purse comes down, and what was earned flies into it: from the big stars of a lesson, or from where the child tapped last. It gives way under each star that falls in, and counts it. */
 function Earned({ x }: { x: Toast }) {
   const p = me(), s = x.stars ?? 0, g = x.gems ?? 0, [quiet] = useState(calm), box = useRef<HTMLSpanElement>(null), [got, setGot] = useState(quiet ? [s, g] : [0, 0]), base = useRef([p.stars - s, p.gems - g]).current;
   useEffect(() => {
-    if (quiet || !(s || g)) return; const from = { ...tapped() }, to = (k: string) => () => middle(box.current?.querySelector(k + ' .icon')), all = [s, g];
+    if (quiet || !(s || g)) return; const big = middle(document.querySelector('main.finish .stars.land .on')), from = big ?? { ...tapped() }, to = (k: string) => () => middle(box.current?.querySelector(k + ' .icon')), all = [s, g];
     const land = (i: number, k: number, of: number) => { const e = box.current?.querySelector(i ? '.g' : '.s'); setGot((v) => v.map((n, j) => (j === i ? Math.max(n, Math.round((all[i] * k) / of)) : n))); plop(e?.querySelector('.icon'), k + 3); plop(box.current?.parentElement, k / 3); feel('slide'); if (k === of) { mark(middle(e?.querySelector('.icon')), 20); if (!i || !s) sfx('star'); } };
     const nav = document.querySelector('.nav-purse'); // on a wide screen the purse of the menu counts too
-    if (s) void fly('star', s, from, to('.s'), (k, of) => land(0, k, of), 320); if (g) void fly('gem', g, { x: from.x + 14, y: from.y }, to('.g'), (k, of) => land(1, k, of), s ? 480 : 320); if (nav) nav.classList.add('gets');
+    if (s) void fly('star', s, from, to('.s'), (k, of) => land(0, k, of), 320); if (g) void fly('gem', g, (big && middle(document.querySelector('main.finish .cheer-spot'))) ?? { x: from.x + 14, y: from.y }, to('.g'), (k, of) => land(1, k, of), s ? 480 : 320); if (nav) nav.classList.add('gets');
     const t = setTimeout(() => setGot(all), 2100); return () => { clearTimeout(t); nav?.classList.remove('gets'); };
   }, []);
   const plus = [s && `${s} star${s > 1 ? 's' : ''}`, g && `${g} gem${g > 1 ? 's' : ''}`].filter(Boolean).join(' and ');

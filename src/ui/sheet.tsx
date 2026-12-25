@@ -22,7 +22,7 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
     document.addEventListener('keydown', k); return () => { document.removeEventListener('keydown', k); prev?.focus?.({ preventScroll: true }); };
   }, []);
   useLayoutEffect(() => {
-    const el = ref.current!, v = el.parentElement!, far = Math.min(innerHeight * 0.6, 460); let moves: (Animation | null)[] = []; appeared(); born.current = calm() ? 0 : performance.now();
+    const el = ref.current!, v = el.parentElement!, far = Math.min(innerHeight * 0.6, 460); let moves: (Animation | null)[] = []; appeared(); born.current = calm() ? 0 : performance.now(); const page = v.closest('main'); page?.setAttribute('data-sheet', '');
     if (!calm()) {
       moves = [glide(el, (k) => ({ translate: `0 ${(far * (1 - k)).toFixed(1)}px`, scale: `${(1 - 0.07 * (1 - k)).toFixed(4)} ${(1 + 0.12 * (1 - k)).toFixed(4)}` }), { hz: 2.9, z: 0.6 })];
       cascade(el);
@@ -45,7 +45,7 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
     const md = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !e.button && !(e.target as Element).closest('button, a, label')) down(e.clientX, e.clientY, e.target as Element); }, mm = (e: PointerEvent) => { if (e.pointerType === 'mouse' && from) move(e.clientX, e.clientY); }, mu = (e: PointerEvent) => { if (e.pointerType === 'mouse') up(); };
     el.addEventListener('touchstart', ts, { passive: true }); el.addEventListener('touchmove', tm, { passive: false }); el.addEventListener('touchend', te); el.addEventListener('touchcancel', te); el.addEventListener('pointerdown', md); addEventListener('pointermove', mm); addEventListener('pointerup', mu);
     return () => {
-      removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); if (calm() || !v.isConnected || v.closest('.pg-old')) return;
+      setTimeout(() => page?.querySelector('.veil') || page?.removeAttribute('data-sheet')); removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); if (calm() || !v.isConnected || v.closest('.pg-old')) return;
       // On its way out a picture of the sheet stays for a moment. It cannot be touched and holds nothing up.
       const g = copy(v as HTMLElement), s = g.firstElementChild as HTMLElement, p = pulled.current; g.className = 'veil gone'; s.className = 'sheet-gone' + (wide ? ' wide' : ''); s.style.translate = s.style.rotate = ''; g.setAttribute('aria-hidden', 'true'); g.inert = true; g.querySelectorAll('[role],[id]').forEach((e) => { e.removeAttribute('role'); e.removeAttribute('id'); }); document.body.append(g); g.scrollTop = v.scrollTop;
       // A little up first, when nobody has pulled it, and then down and away.
