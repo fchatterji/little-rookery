@@ -8,14 +8,14 @@ import { cheer, still } from '../ui/boardfx';
 import { Piece } from '../ui/pieces';
 import { things } from '../ui/things';
 import { Btn, Bar, Loading, Trouble, useLoad } from '../ui/common';
-import { Side } from '../ui/stage';
+import { Side, useLanded } from '../ui/stage';
 import { Solver, moveSound } from '../ui/Solver';
 import { Chess, START, gameEnd, mTo, mPromo, sqOf, pieceFromChar, type Color } from '../core/chess';
 import { tapAnswer, placeAnswer, placed, readGame } from '../core/steps';
 import { whyNot } from '../core/explain';
 import { think } from '../core/brain';
 import { lessonSetFor } from '../core/library';
-import { demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK, answerMs } from '../core/pace';
+import { demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK, LAND, answerMs } from '../core/pace';
 import { sfx, sayList } from '../core/sound';
 import { me as player } from '../state/store';
 
@@ -52,7 +52,7 @@ export function Say({ s, next, back }: Omit<V<'say'>, 'slip'>) {
     return () => T.forEach(clearTimeout);
   }, [n]);
   const moved = last !== null;
-  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} build={bare(fen) && !s.marks && !s.arrows} />}<Side who={s.who} text={s.text}><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></Side></div>;
+  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} build={bare(fen) && !s.marks && !s.arrows} />}<Side at={moved ? undefined : s.arrows?.[0]?.slice(2, 4) || Object.keys(s.marks ?? {})[0]} who={s.who} text={s.text}><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></Side></div>;
 }
 function Quiz({ s, next, slip }: V<'quiz'>) {
   const order = useMemo(() => s.options.map((o, i) => ({ o, i, r: Math.random() })).sort((a, b) => a.r - b.r), []);
@@ -73,7 +73,7 @@ function Tap({ s, next, slip }: V<'tap'>) {
   const marks: Record<string, 'good' | 'bad' | 'look'> = { ...s.marks }; if (show) ans.forEach((a) => (marks[a] = 'look')); got.forEach((a) => (marks[a] = 'good')); if (bad) marks[bad] = 'bad';
   // On an empty board there is something to find: lamps, a friend at home, treasures.
   const lit = Object.keys(s.marks ?? {}), found = bare(s.fen) ? things(ans, got, { friend: s.who && botById(s.who).animal, lamps: lit.length === ans.length && ans.every((a) => lit.includes(a)), hunt: ans.length > 1 }) : undefined;
-  return <div class="duo step"><Board fen={s.fen} onTap={tap} marks={marks} flip={s.flip} things={found} /><Side few={!ok} who={s.who} text={ok ? msg : msg || s.text} q={!ok && !!msg && s.text} mood={ok ? 'cheer' : bad ? 'oops' : 'think'}>
+  return <div class="duo step"><Board fen={s.fen} onTap={tap} marks={marks} flip={s.flip} things={found} /><Side at={show && !ok ? ans.find((a) => !got.includes(a)) : undefined} few={!ok} who={s.who} text={ok ? msg : msg || s.text} q={!ok && !!msg && s.text} mood={ok ? 'cheer' : bad ? 'oops' : 'think'}>
     {ans.length > 1 && <p class="found"><b key={got.length} class="tick-up">{got.length}</b> of {ans.length} found</p>}<div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" onClick={() => { slip(); if (msg === s.hint || !s.hint) setShow(true); else setMsg(s.hint); }}>Hint</Btn>}</div></Side></div>;
 }
 const StarPic = ({ on }: { on?: boolean }) => <svg viewBox="0 0 24 24" class={on ? 'on' : ''}><path d="M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z" /></svg>;
@@ -81,7 +81,7 @@ function Collect({ s, next, slip }: V<'collect' | 'take'>) {
   const stars0 = s.t === 'collect' ? s.stars : [], rocks = s.t === 'collect' ? s.rocks ?? [] : [];
   const [fen, setFen] = useState(s.fen), [stars, setStars] = useState(stars0), [n, setN] = useState(0), [last, setLast] = useState<string | null>(null), [msg, setMsg] = useState('');
   const jar = useRef<HTMLElement>(null), got = stars0.length - stars.length;
-  const left = s.t === 'collect' ? stars.length : (fen.split(' ')[0].match(/[pnbrq]/g) ?? []).length; const ok = left === 0;
+  const left = s.t === 'collect' ? stars.length : (fen.split(' ')[0].match(/[pnbrq]/g) ?? []).length; const ok = left === 0, told = useLanded(ok);
   const reset = () => { setFen(s.fen); setStars(stars0); setN(0); setLast(null); setMsg(''); };
   const move = (u: string) => {
     const g = new Chess(fen); if (!g.play(u)) return; const to = u.slice(2, 4), cap = g.stack[0].cap;
@@ -94,28 +94,30 @@ function Collect({ s, next, slip }: V<'collect' | 'take'>) {
     // stuck pawn
     if (remain && !new Chess(f).legal().length) { setMsg('Oh, stuck! Start again and try another way.'); slip(); }
   };
-  return <div class="duo step"><Board fen={fen} can={ok ? null : 0} onMove={move} stars={stars} rocks={rocks} last={last} jar={jar} /><Side who={s.who} text={msg || s.text} q={!ok && !!msg && s.text} mood={ok ? 'cheer' : 'happy'}><div class={ok ? 'acts' : 'handed'}><div>{stars0.length > 0 && <p class="jar" role="img" aria-label={`${got} of ${stars0.length} stars collected`}>{stars0.map((_, k) => <span key={k} ref={k === got - 1 ? jar : undefined}><StarPic />{k < got && <StarPic on />}</span>)}</p>}<p class="found">Moves: <b key={n} class="tick-up">{n}</b> {ok ? '' : <span class="muted">(best is {s.par})</span>}</p></div>
-    <div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : <>{s.hint && <Btn kind="soft" icon="hint" onClick={() => setMsg(s.hint!)}>Hint</Btn>}</>}{n > 0 && <Btn kind="soft" icon="again" onClick={reset}>{ok && n > s.par ? 'Try for the best' : 'Start again'}</Btn>}</div></div></Side></div>;
+  return <div class="duo step"><Board fen={fen} can={ok ? null : 0} onMove={move} stars={stars} rocks={rocks} last={last} jar={jar} /><Side who={s.who} text={(!ok || told) && msg || s.text} q={!ok && !!msg && s.text} mood={ok ? 'cheer' : 'happy'}><div class={told ? 'acts' : 'handed'}><div>{stars0.length > 0 && <p class="jar" role="img" aria-label={`${got} of ${stars0.length} stars collected`}>{stars0.map((_, k) => <span key={k} ref={k === got - 1 ? jar : undefined}><StarPic />{k < got && <StarPic on />}</span>)}</p>}<p class="found">Moves: <b key={n} class="tick-up">{n}</b> {ok ? '' : <span class="muted">(best is {s.par})</span>}</p></div>
+    <div class="row">{told ? <Btn big onClick={next}>Next</Btn> : <>{s.hint && <Btn kind="soft" icon="hint" onClick={() => ok || setMsg(s.hint!)}>Hint</Btn>}</>}{n > 0 && <Btn kind="soft" icon="again" onClick={reset}>{told && n > s.par ? 'Try for the best' : 'Start again'}</Btn>}</div></div></Side></div>;
 }
 function Find({ s, next, slip }: V<'move' | 'line' | 'mate'>) {
   const me = (s.fen.split(' ')[1] === 'b' ? 1 : 0) as Color; const g = useRef(new Chess(s.fen));
-  const [fen, setFen] = useState(s.fen), [k, setK] = useState(0), [ph, setPh] = useState<'think' | 'wait' | 'done'>('think'), [last, setLast] = useState<string | null>(null), [msg, setMsg] = useState(''), [bad, setBad] = useState<string | null>(null), [arrow, setArrow] = useState<string[]>([]); const misses = useRef(0);
+  const [fen, setFen] = useState(s.fen), [k, setK] = useState(0), [ph, setPh] = useState<'think' | 'wait' | 'done'>('think'), [last, setLast] = useState<string | null>(null), [msg, setMsg] = useState(''), [bad, setBad] = useState<string | null>(null), [arrow, setArrow] = useState<string[]>([]); const misses = useRef(0), told = useLanded(ph === 'done');
   const T = useRef<number[]>([]); useEffect(() => () => T.current.forEach(clearTimeout), []); const later = (f: () => void, ms: number) => T.current.push(window.setTimeout(f, ms));
   const answer = () => { if (s.t === 'move') return s.ok[0]; if (s.t === 'line') return s.moves[k]; const c = g.current; const m = c.legal().find((x) => { c.make(x); const e = gameEnd(c)?.reason === 'checkmate'; c.undo(); return e; })!; return c.uci(m); };
-  const win = (u: string) => { setPh('done'); setLast(u); setMsg(s.praise || 'Yes, that is it!'); later(() => sfx('good'), 130); };
+  const win = (u: string) => { setPh('done'); setLast(u); later(() => setMsg(s.praise || 'Yes, that is it!'), LAND); later(() => sfx('good'), 130); };
   const move = (u: string) => {
     const c = g.current, at = c.stack.length, before = last; if (!c.play(u)) return; moveSound(c); const e = gameEnd(c); setFen(c.fen()); setArrow([]);
     const right = s.t === 'move' ? s.ok.includes(u) : s.t === 'line' ? u === s.moves[k] || e?.reason === 'checkmate' : e?.reason === 'checkmate';
     if (right) { if (s.t === 'line' && k + 1 < s.moves.length && !e) { setLast(u); setPh('wait'); setMsg('Good! Keep going.'); later(() => { const r = s.moves[k + 1]; c.play(r); moveSound(c); setFen(c.fen()); setLast(r); if (k + 2 >= s.moves.length) win(r); else { setK(k + 2); setPh('think'); } }, REPLY); } else win(u); return; }
     misses.current++; slip(); setPh('wait'); setBad(u.slice(2, 4)); later(() => sfx('oops'), 120);
-    c.undo(); const why: Slip | null = e?.reason === 'stalemate' ? 'Careful, that is stalemate! Nobody wins.' : s.bad?.[u] ?? ((s.t === 'move' && s.no) || whyNot(c, u)), say = typeof why === 'string' ? why : why?.say; c.play(u);
-    setMsg(say || OOPS[(misses.current - 1) % 3]);
     const back = () => { while (c.stack.length > at) c.undo(); setFen(c.fen()); setBad(null); setLast(before); setPh('think'); if (misses.current >= 3) setArrow([answer().slice(0, 4)]); };
-    // Show on the board what the other side would do, and leave time to read why.
-    if (why && typeof why !== 'string') later(() => { if (!c.play(why.reply)) return back(); moveSound(c); setBad(null); setFen(c.fen()); setLast(why.reply); later(back, answerMs(why.say)); }, LOOK); else later(back, LOOK);
+    later(() => {
+      c.undo(); const why: Slip | null = e?.reason === 'stalemate' ? 'Careful, that is stalemate! Nobody wins.' : s.bad?.[u] ?? ((s.t === 'move' && s.no) || whyNot(c, u)), say = typeof why === 'string' ? why : why?.say; c.play(u);
+      setMsg(say || OOPS[(misses.current - 1) % 3]);
+      // Show on the board what the other side would do, and leave time to read why.
+      if (why && typeof why !== 'string') later(() => { if (!c.play(why.reply)) return back(); moveSound(c); setBad(null); setFen(c.fen()); setLast(why.reply); later(back, answerMs(why.say)); }, LOOK - LAND); else later(back, LOOK - LAND);
+    }, LAND);
   };
-  const hint = () => { if (s.hint && msg !== s.hint) setMsg(s.hint); else { slip(); setArrow([answer().slice(0, 4)]); setMsg('Here is a clue.'); } };
-  return <div class="duo step"><Board fen={fen} flip={s.flip ?? me === 1} can={ph === 'think' ? me : null} onMove={move} last={last} marks={bad ? { [bad]: 'bad' } : ph === 'done' && last ? { [last.slice(2, 4)]: 'good' } : undefined} arrows={arrow} /><Side few={ph !== 'done'} who={s.who} text={msg || s.text} q={ph !== 'done' && !!msg && s.text} mood={ph === 'done' ? 'cheer' : bad ? 'oops' : 'think'}><div class="row">{ph === 'done' ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" disabled={ph !== 'think'} onClick={hint}>Hint</Btn>}</div></Side></div>;
+  const hint = () => { if (ph !== 'think') return; if (s.hint && msg !== s.hint) setMsg(s.hint); else { slip(); setArrow([answer().slice(0, 4)]); setMsg('Here is a clue.'); } };
+  return <div class="duo step"><Board fen={fen} flip={s.flip ?? me === 1} can={ph === 'think' ? me : null} onMove={move} last={last} marks={bad ? { [bad]: 'bad' } : ph === 'done' && last ? { [last.slice(2, 4)]: 'good' } : undefined} arrows={arrow} /><Side at={arrow[0]?.slice(2, 4)} few={!told} who={s.who} text={msg || s.text} q={!told && !!msg && msg !== s.praise && s.text} mood={ph === 'done' ? 'cheer' : bad ? 'oops' : 'think'}><div class="row">{told ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" disabled={ph === 'wait'} onClick={hint}>Hint</Btn>}</div></Side></div>;
 }
 function Drill({ s, next, slip }: V<'drill'>) {
   const [ps, bad, again] = useLoad(() => lessonSetFor(s), []); const [i, setI] = useState(-1), [ok, setOk] = useState(false);
@@ -128,7 +130,7 @@ export function PlayOut({ s, next, slip, onWin, note }: Omit<V<'play'>, 'back'> 
   const me = (s.fen.split(' ')[1] === 'b' ? 1 : 0) as Color; const g = useRef(new Chess(s.fen));
   const [fen, setFen] = useState(s.fen), [last, setLast] = useState<string | null>(null), [ph, setPh] = useState<'me' | 'them' | 'won' | 'lost'>('me'), [msg, setMsg] = useState(''), [arrow, setArrow] = useState<string[]>([]), [n, setN] = useState(0); const alive = useRef(true); const run = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const end = (won: boolean, text: string, moves: number) => { setPh(won ? 'won' : 'lost'); setMsg(text); setTimeout(() => sfx(won ? 'win' : 'oops'), 150); if (won) onWin?.(moves); else slip(); };
+  const end = (won: boolean, text: string, moves: number) => { const r = run.current; setPh('them'); setTimeout(() => { if (won) onWin?.(moves); else slip(); if (!alive.current || r !== run.current) return; setPh(won ? 'won' : 'lost'); setMsg(text); sfx(won ? 'win' : 'oops'); }, LAND); };
   const reset = () => { run.current++; g.current = new Chess(s.fen); setFen(s.fen); setLast(null); setPh('me'); setMsg(''); setN(0); setArrow([]); };
   const judge = (count: number, mineMoved: boolean): boolean => {
     const c = g.current, e = gameEnd(c), lm = c.stack[c.stack.length - 1];
@@ -151,7 +153,7 @@ export function PlayOut({ s, next, slip, onWin, note }: Omit<V<'play'>, 'back'> 
   };
   const back = () => { run.current++; const c = g.current; c.undo(); if (c.turn !== me) c.undo(); setFen(c.fen()); setLast(null); setMsg(''); setArrow([]); setN(n - 1); setPh('me'); };
   const hint = async () => { const r = run.current, f = fen; const L = await think(fen, { ms: 600 }); if (alive.current && r === run.current && f === g.current.fen() && L[0]) { setArrow([L[0].move.slice(0, 4)]); setMsg(s.hint ?? 'Try this move.'); } };
-  return <div class="duo step"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow} /><Side who={s.who} text={msg || s.text} q={!!msg && ph !== 'won' && s.text} mood={ph === 'won' ? 'cheer' : ph === 'lost' ? 'oops' : 'think'}><p class="found">Moves: <b key={n} class="tick-up">{n}</b> <span class="muted">of {s.max}</span></p>{note}
+  return <div class="duo step"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow} /><Side at={arrow[0]?.slice(2, 4)} who={s.who} text={msg || s.text} q={!!msg && ph !== 'won' && s.text} mood={ph === 'won' ? 'cheer' : ph === 'lost' ? 'oops' : 'think'}><p class="found">Moves: <b key={n} class="tick-up">{n}</b> <span class="muted">of {s.max}</span></p>{note}
     <div class="row">{ph === 'won' ? <Btn big onClick={next}>Next</Btn> : <><Btn kind="soft" icon="hint" disabled={ph !== 'me'} onClick={hint}>Hint</Btn>{n > 0 && n < s.max && <Btn kind="soft" icon="undo" disabled={ph === 'them'} onClick={back}>Take back</Btn>}{n > 0 && <Btn kind={ph === 'lost' ? 'main' : 'soft'} icon="again" onClick={reset}>Start again</Btn>}</>}</div></Side></div>;
 }
 
@@ -186,7 +188,7 @@ function Place({ s, next, slip }: V<'place'>) {
     setTimeout(() => { h.classList.remove('out'); const was = h.style.transform; h.style.transform = ''; if (was && !still() && !h.closest('.empty')) h.animate([{ transform: was }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,.9,.35,1.1)' }); });
   };
   const marks: Record<string, 'good' | 'bad' | 'look'> = {}; if (put) marks[put] = ok ? 'good' : 'bad'; else if (show) marks[ans[0]] = 'look';
-  return <div class="duo step"><Board fen={h ? h.fen() : s.fen} onTap={tap} marks={marks} flip={s.flip} hand={tray} /><Side who={s.who} text={msg || s.text} q={!!msg && !ok && s.text} read={msg ? undefined : `${s.text} ${HOW}`} mood={ok ? 'cheer' : put ? 'oops' : 'think'}>
+  return <div class="duo step"><Board fen={h ? h.fen() : s.fen} onTap={tap} marks={marks} flip={s.flip} hand={tray} /><Side at={show && !put ? ans[0] : undefined} who={s.who} text={msg || s.text} q={!!msg && !ok && s.text} read={msg ? undefined : `${s.text} ${HOW}`} mood={ok ? 'cheer' : put ? 'oops' : 'think'}>
     <div class={ok ? '' : 'handed'}>{!ok && <p key="tray" class={`tray ${put ? 'empty' : ''}`}><span class="hand" onPointerDown={pull} onPointerMove={carry} onPointerUp={drop} onPointerCancel={(e) => drop(e, false)}><span ref={hand}><Piece p={p} set={player()?.pieces ?? 'storybook'} /></span></span>{HOW}</p>}
     <div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : <Btn kind="soft" icon="hint" onClick={() => { slip(); if (s.hint && msg !== s.hint) setMsg(s.hint); else setShow(true); }}>Hint</Btn>}</div></div></Side></div>;
 }
@@ -203,17 +205,16 @@ function Told({ s, next, slip, back }: V<'game'>) {
     const c = new Chess(fens[i]), g = new Chess(fens[i]); if (!z || !g.play(u)) return; moveSound(g); setShow(false);
     if (u === z.u || (gameEnd(g)?.reason === 'checkmate' && i === ps.length - 1)) { setOk(true); setMsg(z.note ?? 'Yes, that is it!'); setI(i + 1); setHeard(i + 1); miss.current = 0; later(() => sfx('good'), 130); if (!z.note && i + 1 < ps.length) { setRun(true); later(() => on(i + 1), LOOK); } return; }
     miss.current++; slip(); setWrong({ fen: g.fen(), u }); later(() => sfx('oops'), 120); const again = () => { setWrong(null); if (miss.current >= 3) setShow(true); };
-    // Let the move be drawn first: finding out what is wrong with it can take a moment.
     later(() => {
       const why = z.bad?.[u] ?? whyNot(c, u, { want: z.u }), say = typeof why === 'string' ? why : why?.say ?? (miss.current > 1 && clue ? clue : 'You could play that. But listen to the question once more.'); setMsg(say);
-      if (why && typeof why !== 'string') later(() => { if (!g.play(why.reply)) return again(); moveSound(g); setWrong({ fen: g.fen(), u: why.reply }); later(again, answerMs(say)); }, LOOK); else later(again, LOOK + 300);
-    }, 40);
+      if (why && typeof why !== 'string') later(() => { if (!g.play(why.reply)) return again(); moveSound(g); setWrong({ fen: g.fen(), u: why.reply }); later(again, answerMs(say)); }, LOOK - LAND); else later(again, LOOK + 300 - LAND);
+    }, LAND);
   };
   const to = (d: number) => { let k = i + d; while (k > 0 && k < ps.length && !ps[k - 1].note && !ps[k].ask) k += d; k = Math.max(0, k); setOk(false); setMsg(''); setShow(false); setBegun(k > 0); setHeard(-1); setI(k); };
   // What was just told stays in the bubble. The question stands below it, and both are read out loud.
   const text = !begun ? s.text : msg || note || ask || '...', below = ask && text !== ask ? ask : undefined, last = wrong ? wrong.u : i ? ps[i - 1].u : null;
   return <div class="duo step"><Board fen={wrong?.fen ?? fens[i]} last={last} flip={s.flip} can={ask && !wrong ? me : null} onMove={move} marks={wrong ? { [wrong.u.slice(2, 4)]: 'bad' } : ok && last ? { [last.slice(2, 4)]: 'good' } : undefined} arrows={ask && show && !wrong ? [z!.u.slice(0, 4)] : undefined} />
-    <Side who={s.who} text={run && !ok ? '...' : text} q={below} read={below && !msg ? `${text} ${below}` : undefined} speak={!run || ok} mood={ok ? 'cheer' : wrong ? 'oops' : ask ? 'think' : 'happy'}>
+    <Side at={ask && show && !wrong ? z!.u.slice(2, 4) : undefined} who={s.who} text={run && !ok ? '...' : text} q={below} read={below && !msg ? `${text} ${below}` : undefined} speak={!run || ok} mood={ok ? 'cheer' : wrong ? 'oops' : ask ? 'think' : 'happy'}>
       <div class="told"><Bar v={i} max={ps.length} label="How far the game is" /><span class="muted tick-up" key={i}>{i ? `Move ${no(i)}: ${ps[i - 1].san}` : 'The start'}</span></div>
       <div class="row">{end ? <Btn big onClick={next}>Next</Btn> : ask ? <Btn kind="soft" icon="hint" disabled={!!wrong} onClick={() => { if (clue && msg !== clue) setMsg(clue); else { slip(); setShow(true); setMsg('Look at this arrow.'); } }}>Hint</Btn> : <Btn big disabled={run} onClick={() => on()}>{begun ? 'Go on' : 'Start the game'}</Btn>}{begun && !run && !wrong && <Btn kind="plain" onClick={() => to(-1)}>Step back</Btn>}{!begun && back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></Side></div>;
 }

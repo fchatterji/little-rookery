@@ -2,11 +2,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BOTS, botById } from '../content/bots';
 import { modeById } from '../content/variants';
-import { openingOf, openingById, isReal, toUci } from '../content/openings';
+import { openingOf, openingById, isReal, readBook, toUci } from '../content/openings';
 import type { Event } from '../content/voices';
 import { Board } from '../ui/Board';
 import { Btn, Top, Confetti, Sheet } from '../ui/common';
-import { Seat, Side } from '../ui/stage';
+import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking } from '../ui/stage';
 import { Icon } from '../ui/icons';
 import { Bird, type Mood as Look } from '../ui/critters';
 import { Perches, Loot } from '../ui/nest';
@@ -27,15 +27,16 @@ import { news } from '../content/friends';
 import { DareEnd, DareInfo, DareTag, beginDare } from '../ui/dare';
 import { sfx, autoSay, sayNext, hush, quiet } from '../core/sound';
 import { useMe, update, log, holdNotes, type SavedGame } from '../state/store';
-import { suggested, chessWins, pawnsFirst, eggReady } from '../core/pace';
+import { suggested, chessWins, pawnsFirst, eggReady, LAND } from '../core/pace';
 
 export const END: Record<string, string> = { checkmate: 'Checkmate', stalemate: 'Stalemate. No moves left', repetition: 'The same position came three times', fifty: 'Fifty moves without a capture', material: 'Not enough pieces to checkmate', hill: 'The king reached the hill', threecheck: 'Three checks', promotion: 'A pawn made it home', captured: 'All pawns are gone', blocked: 'Everyone is stuck', resign: 'You stopped the game', agreed: 'You both said: let us call it a draw' };
 
 /** Pieces a side has lost, compared with the starting position. `at` points at the newest one, where the board lets it land. */
+const counts = (b: ArrayLike<number>) => { const n = new Uint8Array(16); for (let i = 0; i < b.length; i++) n[b[i]]++; return n; };
 function Lost({ g, start, side, set, at }: { g: Chess; start: string; side: Color; set: string; at: { current: () => Element | null } }) {
   const box = useRef<HTMLSpanElement>(null), had = useRef<number[]>([]);
-  const s0 = new Chess(start); const out: number[] = []; let diff = 0, grown = 0;
-  for (const k of [5, 4, 3, 2, 1]) { const c = k + side * 8, o = k + (1 - side) * 8, n = (x: Chess, p: number) => x.b.reduce((t, y) => t + (y === p ? 1 : 0), 0), a = n(s0, c), b = n(g, c), d = n(g, o); grown += Math.max(0, b - a); for (let i = k === 1 ? grown : 0; i < a - b; i++) out.push(c); diff += WORTH[k] * (d - b); }
+  const s0 = useMemo(() => counts(new Chess(start).b), [start]), now = counts(g.b); const out: number[] = []; let diff = 0, grown = 0;
+  for (const k of [5, 4, 3, 2, 1]) { const c = k + side * 8, o = k + (1 - side) * 8, a = s0[c], b = now[c], d = now[o]; grown += Math.max(0, b - a); for (let i = k === 1 ? grown : 0; i < a - b; i++) out.push(c); diff += WORTH[k] * (d - b); }
   const i = out.length > had.current.length ? out.findIndex((x, k) => x !== had.current[k]) : -1; at.current = () => box.current?.children[i] ?? null; useLayoutEffect(() => { had.current = out; });
   return <span class="lost" ref={box}>{out.map((c, i) => <Piece key={i} p={c} set={set} />)}{diff > 0 && <small>+{diff}</small>}</span>;
 }
@@ -49,6 +50,8 @@ export function Game() {
   return <GameRun key={(fin ?? s)!.id + tab} s={(fin ?? s)!} onEnd={setFin} />;
 }
 
+/** How long before its move a hand reaches out, and how long a piece is on its way at most. */
+const REACH = 240, wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 type Marks = Record<string, 'good' | 'bad' | 'look'>;
 /** What Pip is doing right now. `more` is what he shows when the child asks. */
 interface Tip { kind: 'praise' | 'ask' | 'tell' | 'warn' | 'hint'; text: string; mood?: 'happy' | 'cheer' | 'think' | 'oops'; arrows?: string[]; marks?: Marks; more?: { text: string; arrows?: string[]; marks?: Marks }; /** A better move was there: the clue comes after the move is taken back. */ missed?: boolean }
@@ -58,7 +61,7 @@ const CHEER = ['Well seen!', 'Yes!', 'Lovely!', 'Clever!', 'Good eyes!', 'Super!
 function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => void }) {
   /** A challenge, and whether it is played like a small exercise: from its own position, so it does not count as a game won against the friend. */
   const dare = dareById(s.dare), small = !!dare?.start;
-  const p = useMe(), b = botById(s.bot), M = modeById(s.variant), mine = s.me as Color, theirs = (1 - s.me) as Color, usual = M.engine === 'chess'; const first = useMemo(() => replay(s), []); const g = useRef(first.g), checks = useRef(first.checks), moves = useRef([...s.moves]); const alive = useRef(true), turnId = useRef(0);
+  const p = useMe(), b = botById(s.bot), M = modeById(s.variant), mine = s.me as Color, theirs = (1 - s.me) as Color, usual = M.engine === 'chess'; const first = useMemo(() => replay(s), []); const g = useRef(first.g), checks = useRef(first.checks), moves = useRef([...s.moves]), sans = useRef(useMemo(() => { const x = new Chess(s.start); return s.moves.map((u) => { const m = x.find(u)!, t = x.san(m); x.make(m); return t; }); }, [])); const alive = useRef(true), turnId = useRef(0);
   const [, draw] = useState(0); const re = () => draw((n) => n + 1);
   const greet = useMemo(() => { const e: Event = s.moves.length ? 'back' : hello(p, b); return lineFor(b, e, { n: p.name }); }, []);
   const [busy, setBusy] = useState(false), [talk, setTalk] = useState(greet), [tip, setTip] = useState<Tip | null>(null), [step, setStep] = useState(0), [end, setEnd] = useState<GameEnd | null>(null), [ask, setAsk] = useState(false), [info, setInfo] = useState(false), [out, setOut] = useState<{ stars: number; gems: number; met: string[]; first: boolean; token?: boolean } | null>(null), [close, setClose] = useState(false);
@@ -68,10 +71,10 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   /** Two faces: the friend and the child's own bird. They answer to what happens on the board, then look at it again. */
   const [looks, setLooks] = useState<[Look, Look]>([lookOf(b, s.moves.length ? 'back' : 'hi'), 'happy']), rest = useRef(0), chat = useTalk(talk), taken = [useRef<() => Element | null>(() => null), useRef<() => Element | null>(() => null)];
   const feel = (f: (x: [Look, Look]) => [Look, Look], ms = 2800) => { clearTimeout(rest.current); setLooks(f); if (ms) rest.current = window.setTimeout(() => alive.current && setLooks(['happy', 'happy']), ms); };
-  const react = (d: Deed, own: boolean) => { const [x, y] = feeling(d), bird = (e: Event | null): Look => (!e ? 'happy' : e === 'gone' ? 'sad' : ['ouch', 'forked', 'checked'].includes(e) ? 'oops' : 'cheer'), [t, m] = own ? [x, y] : [y, x]; if (x || y) feel(() => [t ? lookOf(b, t) : 'happy', bird(m)]); };
+  const react = (d: Deed, own: boolean) => { const [x, y] = feeling(d), bird = (e: Event | null): Look => (!e ? 'happy' : e === 'gone' ? 'sad' : ['ouch', 'forked', 'checked'].includes(e) ? 'oops' : 'cheer'), [t, m] = own ? [x, y] : [y, x]; if (x || y) feel(() => [t ? lookOf(b, t) : 'happy', bird(m)]); if (t) friendFeels(t); if (m && (!s.coach || ['big', 'queen', 'fork'].includes(m))) helperFeels(m); };
   const fair = (l: Line) => (usual ? l : plain(l));
   const store = () => update((q) => { if (q.current?.id === s.id) { q.current.moves = [...moves.current]; q.current.helped = helped.current; } });
-  const speak = (e: Event, aloud = true, fill = {}) => { const t = lineFor(b, e, { n: p.name, ...fill }); setTalk(t); once.current.add(e); still.current = 0; if (e === 'idle') idles.current++; else if (e !== 'book' && e !== 'same') feel((x) => [lookOf(b, e), x[1]]); if (aloud) autoSay(t); return t; };
+  const speak = (e: Event, aloud = true, fill = {}) => { const t = lineFor(b, e, { n: p.name, ...fill }); setTalk(t); friendFeels(e); once.current.add(e); still.current = 0; if (e === 'idle') idles.current++; else if (e !== 'book' && e !== 'same') feel((x) => [lookOf(b, e), x[1]]); if (aloud) autoSay(t); return t; };
   const mood = () => { const a = points(g.current, mine); worst.current = Math.min(worst.current, a); return { still: still.current, idles: idles.current, once: once.current, ahead: a, worst: worst.current, left: g.current.b.reduce((n, x) => n + ((x & 7) > 1 && (x & 7) < 6 ? WORTH[x & 7] : 0), 0) }; };
 
   const finish = (e: GameEnd) => {
@@ -89,7 +92,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     // Time to look at the last position before the result covers it.
     setTimeout(() => alive.current && setClose(true), 1700);
   };
-  const applied = (u: string) => { const c = g.current; if (!c.play(u)) return null; moves.current.push(u); if (c.inCheck()) checks.current[1 - c.turn]++; moveSound(c); store(); re(); return gameEnd(c, M.engine, checks.current); };
+  const applied = (u: string) => { const c = g.current, m = c.find(u), t = m === undefined ? '' : c.san(m); if (!c.play(u)) return null; moves.current.push(u); sans.current.push(t); if (c.inCheck()) checks.current[1 - c.turn]++; moveSound(c); store(); re(); return gameEnd(c, M.engine, checks.current); };
 
   // While the child thinks, Pip looks too: for the best move, and for what the other side is up to.
   const mind = useRef<{ fen: string; a: Promise<Line[]>; had: Promise<Danger | null>; /** The move the hints lead to. One for all steps. */ best?: Promise<Line[]> } | null>(null);
@@ -108,30 +111,37 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
       asked.current = d; hushed.current = 0; setTip({ kind: 'ask', text: d.ask, mood: 'think', more: { text: d.tell, arrows: d.arrows, marks: d.marks } }); sayNext(d.ask);
     });
   };
-  const botTurn = async (answered = false) => {
-    const id = ++turnId.current; setBusy(true); const t = Date.now(); const h = moves.current.length; let u = '';
-    try { u = await botMove(s.start, moves.current, b, M.engine, checks.current); } catch { /* fall through */ }
+  const botTurn = async (answered = false, t = Date.now(), ready?: Promise<string>) => {
+    const id = ++turnId.current; setBusy(true); const h = moves.current.length; let u = '';
+    try { u = await (ready ?? botMove(s.start, moves.current, b, M.engine, checks.current)); } catch { /* fall through */ }
     if (!u) { const L = g.current.legal(); u = L.length ? g.current.uci(L[Math.floor(Math.random() * L.length)]) : ''; }
-    await new Promise((r) => setTimeout(r, Math.max(0, (550 + Math.random() * 500) * b.tempo + (answered ? 700 : 0) - (Date.now() - t)))); await quiet(2500); if (!alive.current || id !== turnId.current || h !== moves.current.length || !u) return;
-    const d = deed(g.current, u), e = applied(u); if (e) { finish(e); return; } still.current++; react(d, true);
+    const gone = () => !alive.current || id !== turnId.current || h !== moves.current.length || !u;
+    // The hand is on its way before the piece moves. That happens within the time to think, not after it.
+    await wait((550 + Math.random() * 500) * b.tempo + (answered ? 700 : 0) - REACH - (Date.now() - t)); await quiet(2500); if (gone()) return; thinking(false); reachFor(u.slice(0, 2), u.slice(2, 4)); await wait(REACH); if (gone()) return;
+    const was = new Chess(g.current.fen()); was.stack.push(...g.current.stack.slice(-1)); const e = applied(u); if (e) { finish(e); return; } still.current++; myTurn();
+    // What it means is found out when the piece has landed, so that nothing holds up its way.
+    await wait(LAND); if (!alive.current || h + 1 !== moves.current.length) return; const d = deed(was, u); react(d, true);
     const word = remark(d, true, mood()), ev = word && !stale(b, word) ? word : null, op = usual ? openingOf(moves.current, s.start) : null, n = moves.current.length;
     if (ev && (!answered || ['queen', 'big', 'fork', 'castle'].includes(ev))) speak(ev);
     else if (!answered && op && op.o.id === fav && isReal(op.o) && !once.current.has('same')) speak('same', true, { o: op.o.name });
     else if (!answered && s.start === START && n > 2 && n < 9 && !once.current.has('book') && Math.random() < 0.6 && (mine ? b.opens.w : b.opens.b).some((l) => { const L = toUci(l); return L.length >= n && moves.current.every((x, i) => L[i] === x); })) speak('book');
-    myTurn();
   };
   useEffect(() => { alive.current = true; if (s.result) return; const e = gameEnd(g.current, M.engine, checks.current); if (e) finish(e); else { autoSay(greet); if (g.current.turn !== mine) void botTurn(); else myTurn(); } return () => { alive.current = false; hush(); }; }, []);
   // A long think is a good thing. The friend says so once.
   useEffect(() => { if (busy || end || moves.current.length < 2 || once.current.has('long')) return; const t = setTimeout(() => { if (alive.current) speak('long'); }, 50000); return () => clearTimeout(t); }, [busy, end, moves.current.length]);
 
   const play = async (u: string) => {
-    if (busy || end || g.current.turn !== mine) return; const before = new Chess(g.current.fen()), d = deed(before, u), m = s.coach ? ponder() : null, told = tip?.kind === 'tell' || step > 0; setTip(null); setStep(0);
-    const e = applied(u); still.current++; hushed.current++; react(d, false); drift.current = d.took || d.promo || d.piece === 1 ? Math.min(0, drift.current) : drift.current + 1;
+    if (busy || end || g.current.turn !== mine) return; const t0 = Date.now(), before = new Chess(g.current.fen()), m = s.coach ? ponder() : null, told = tip?.kind === 'tell' || step > 0; setTip(null); setStep(0);
+    const e = applied(u); still.current++; hushed.current++;
     if (e?.reason === 'stalemate' && s.coach && points(g.current, mine) > 2) { const text = `Careful! Now ${b.name} has no move at all. That is stalemate, a draw. Want to look again?`; setBusy(true); setTip({ kind: 'warn', text, mood: 'oops', marks: { [u.slice(2, 4)]: 'bad' } }); autoSay(text); sfx('oops'); return; }
     if (e) { finish(e); return; }
+    // The others think while the piece is on its way. What the move means is worked out when it has landed.
+    const id = ++turnId.current, n = moves.current.length, look = m && think(g.current.fen(), { ms: 220, variant: M.engine, checks: [...checks.current] }), ready = m ? undefined : botMove(s.start, moves.current, b, M.engine, checks.current); ready?.catch(() => {}); setBusy(true);
+    await wait(LAND); if (!alive.current || id !== turnId.current || n !== moves.current.length) return;
+    const d = deed(before, u); react(d, false); drift.current = d.took || d.promo || d.piece === 1 ? Math.min(0, drift.current) : drift.current + 1;
     const word = remark(d, false, mood()), ev = word && !stale(b, word) ? word : null, line = ev ? speak(ev, !s.coach) : '';
     if (m) {
-      const id = ++turnId.current; setBusy(true); const after = new Chess(g.current.fen()), [A, B, had] = await Promise.all([m.a, think(after.fen(), { ms: 220, variant: M.engine, checks: [...checks.current] }), m.had]); if (!alive.current || id !== turnId.current) return;
+      const after = new Chess(g.current.fen()), [A, B, had] = await Promise.all([m.a, look!, m.had]); if (!alive.current || id !== turnId.current) return;
       const a = A[0], z = B[0], loss = a && z && a.move !== u ? winPct(a.score) - winPct(-z.score) : 0, S = a && z && a.move !== u ? slip(before, u, after, fair(a), fair(z), b.name) : null;
       // Far ahead, a lost queen hardly changes who wins, and neither does a checkmate that was not seen. A child should hear about both.
       const mate1 = !!S && a.mate === 1 && !(z.mate && z.mate < 0) && mates.current < 3, costly = !!S?.dear;
@@ -147,9 +157,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
       if (seen) { const t = 'We were here before. Three times the same position is a draw, so try something new!'; setTip({ kind: 'tell', text: t, mood: 'think' }); autoSay(t); }
       else if (praise) { hushed.current = 0; setTip({ kind: 'praise', text: praise, mood: 'cheer', arrows: rare > 4 ? W!.arrows : undefined }); autoSay(praise); } else if (line) autoSay(line);
     }
-    void botTurn(!!line);
+    void botTurn(!!line, m ? Date.now() - 150 : t0, ready);
   };
-  const back = (n: number, then?: Tip) => { turnId.current++; for (let i = 0; i < n && moves.current.length; i++) { const wasCheck = g.current.inCheck(); g.current.undo(); if (wasCheck) checks.current[g.current.turn]--; moves.current.pop(); } helped.current = true; if (tip?.kind === 'warn') noted.current.delete(about.current); /* Taken back, so the same slip later needs a word again. */ setBusy(false); setStep(0); asked.current = null; if (n > 1 && !once.current.has('undo')) speak('undo'); else setTalk('...'); /* What was said about a move that is gone is not true any more. */ setTip(then ?? { kind: 'tell', text: AGAIN[backs.current++ % AGAIN.length], mood: 'happy' }); store(); re(); if (s.coach) ponder(); };
+  const back = (n: number, then?: Tip) => { turnId.current++; for (let i = 0; i < n && moves.current.length; i++) { const wasCheck = g.current.inCheck(); g.current.undo(); if (wasCheck) checks.current[g.current.turn]--; moves.current.pop(); sans.current.pop(); } helped.current = true; if (tip?.kind === 'warn') noted.current.delete(about.current); /* Taken back, so the same slip later needs a word again. */ setBusy(false); setStep(0); asked.current = null; if (n > 1 && !once.current.has('undo')) speak('undo'); else setTalk('...'); /* What was said about a move that is gone is not true any more. */ setTip(then ?? { kind: 'tell', text: AGAIN[backs.current++ % AGAIN.length], mood: 'happy' }); store(); re(); if (s.coach) ponder(); };
   const keep = () => { waved.current++; setTip(null); const e = gameEnd(g.current, M.engine, checks.current); if (e) finish(e); else void botTurn(); };
   const show = () => { if (!tip?.more) return; if (tip.missed) { const m = tip.more; back(1, { kind: 'hint', text: m.text, mood: 'think', marks: m.marks }); setStep(2); autoSay(m.text); return; } if (tip.kind === 'ask' && !asked.current) setStep(2); setTip({ ...tip, kind: tip.kind === 'warn' ? 'warn' : 'tell', text: tip.more.text, arrows: tip.more.arrows, marks: tip.more.marks, more: undefined }); autoSay(tip.more.text); };
   const hint = async () => {
@@ -158,8 +168,10 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     const c = clues(g.current, fair(A[0]), had)[Math.min(2, step)]; if (step) { helped.current = true; store(); } hushed.current = 0; setStep(Math.min(3, step + 1)); setTip({ kind: 'hint', text: c.text, mood: 'think', arrows: c.arrows, marks: c.marks }); autoSay(c.text);
   };
 
-  const c = g.current, last = moves.current[moves.current.length - 1] ?? null; const sans = useMemo(() => { const x = new Chess(s.start); return moves.current.map((u) => { const m = x.find(u)!; const t = x.san(m); x.make(m); return t; }); }, [moves.current.length]);
-  const op = usual && moves.current.length ? openingOf(moves.current, s.start) : null, named = op && isReal(op.o) ? op.o : null;
+  const c = g.current, last = moves.current[moves.current.length - 1] ?? null;
+  // The name of the opening can wait until the piece has landed.
+  const [op, setOp] = useState<ReturnType<typeof openingOf>>(null); useEffect(() => { let on = true; const t = setTimeout(() => void readBook().then(() => on && setOp(usual ? openingOf(moves.current, s.start) : null)), 450); return () => { on = false; clearTimeout(t); }; }, [Math.min(15, moves.current.length)]);
+  const named = op && isReal(op.o) ? op.o : null;
   const inCheck = s.coach && !busy && !end && !tip && c.inCheck(), who = inCheck ? c.attackers(c.king[mine], theirs) : [];
   const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null, races = M.id === 'pawnrace' && pawnsFirst(p), sug = suggested(p);
   // After a win a new friend, after a loss an easier one.
@@ -167,7 +179,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const again = () => dare ? beginDare(dare, !!s.coach) : begin({ bot: b.id, mode: M.id, me: s.me, coach: !!s.coach });
   // On a small screen Pip's words can land below the edge, so bring them up.
   const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (tip && tip.kind !== 'praise') tips.current?.scrollIntoView({ block: 'nearest' }); }, [tip]);
-  const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.length]);
+  const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.current.length]);
+  const brooding = busy && !end && tip?.kind !== 'warn'; useEffect(() => { thinking(brooding); }, [brooding]); useEffect(() => { quietly(tip?.kind === 'warn' || tip?.kind === 'ask'); return () => quietly(false); }, [tip?.kind]);
   const way = useMemo(() => dare && track(dare, { ...s, moves: moves.current, result: res }), [moves.current.length, last, res]), tells = !!end && news(p, b.id) >= 0;
   const hill: Marks | undefined = M.id === 'hill' ? { d4: 'look', e4: 'look', d5: 'look', e5: 'look' } : undefined;
   const pipText = tip?.text ?? (inCheck ? `Check! The ${['', 'pawn', 'knight', 'bishop', 'rook', 'queen'][c.b[who[0]] & 7]} looks at your king. ${checks.current[theirs] > 3 ? 'What can you do?' : 'Step away, block, or take it.'}` : busy ? '' : !moves.current.length || (moves.current.length === 1 && mine) ? M.tip : '');
@@ -179,9 +192,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
             <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && busy && !end && tip?.kind !== 'warn' ? 'think' : looks[0]} talk={chat} onPoke={() => speak('poke')} /></div>
           <Board fen={c.fen()} flip={mine === 1} can={!busy && !end ? mine : null} onMove={play} last={last} arrows={tip?.arrows ?? (inCheck ? who.map((x) => sqName(x) + sqName(c.king[mine]) + ':bad') : [])} marks={tip?.marks ?? hill} tray={(x) => taken[x >> 3].current()} label={`Game against ${b.name}`} />
           <div class="player me">{s.coach && <Bird outfit={p.outfit} size={44} mood={looks[1]} />}<div class="talk"><span class="who-line"><b>{p.name}</b><em>{end ? '' : c.turn === mine && !busy ? 'Your turn' : ''}</em><Lost g={c} start={s.start} side={theirs} set={p.pieces} at={taken[theirs]} /></span>
-            <div class="moves" ref={listRef} aria-label="Moves">{sans.length ? sans.map((t, i) => <span key={i} class={i === sans.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div></div></div>
+            <div class="moves" ref={listRef} aria-label="Moves">{sans.current.length ? sans.current.map((t, i) => <span key={i} class={i === sans.current.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div></div></div>
         </div>
-        <Side box={tips} class={s.coach ? `coach ${tip?.kind ?? (pipText ? 'calm' : 'still')}` : 'alone'} who={s.coach ? '' : 'me'} text={s.coach && !end && pipText ? pipText : undefined} speak={false} mood={!s.coach ? looks[1] : end ? (res === 'loss' ? 'happy' : 'cheer') : tip?.mood ?? (inCheck ? 'oops' : busy ? 'think' : 'happy')}
+        <Side box={tips} class={s.coach ? `coach ${tip?.kind ?? (pipText ? 'calm' : 'still')}` : 'alone'} who={s.coach ? '' : 'me'} text={s.coach && !end && pipText ? pipText : undefined} speak={false} at={tip?.arrows?.[0]?.slice(2, 4) ?? (tip?.marks && Object.keys(tip.marks)[0])} mood={!s.coach ? looks[1] : end ? (res === 'loss' ? 'happy' : 'cheer') : tip?.mood ?? (inCheck ? 'oops' : busy ? 'think' : 'happy')}
           inside={tip?.kind === 'ask' && <div class="row"><Btn kind="soft" icon="eye" onClick={show}>Show me</Btn></div>}>
           {tip?.kind === 'warn' && !end ? <div class="row choice">{tip.more && <Btn kind="gold" icon="eye" onClick={show}>{tip.missed ? 'Give me a clue' : 'Show me'}</Btn>}<Btn icon="undo" onClick={() => back(1)}>Take it back</Btn><Btn kind="soft" onClick={keep}>Keep it</Btn></div>
             : <div class="row tools">{end ? <><Btn kind="gold" href={look ? `#/review/${s.id}` : '#/play'}>{look ? 'Look back with Pip' : 'Back to play'}</Btn><Btn kind="soft" onClick={again}>Play again</Btn></> : <>{s.coach && <><Btn kind="soft" icon="hint" disabled={busy || step > 2} onClick={hint}>{['Hint', 'More help', 'The move', 'Your move!'][step]}</Btn><Btn kind="soft" icon="undo" disabled={busy || moves.current.length < 2 || (mine === 1 && moves.current.length < 3)} onClick={() => back(2)}>Take back</Btn></>}<Btn kind="plain" icon="flag" onClick={() => setAsk(true)}>Stop</Btn></>}</div>}

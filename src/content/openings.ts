@@ -90,7 +90,10 @@ export const openingById = (id: string | undefined) => OPENINGS.find((x) => x.id
 export function toUci(line: string): string[] { const g = new Chess(START); return line.split(/\s+/).map((t) => { const m = g.findSan(t); if (m === undefined) throw new Error(`cannot play ${t} in "${line}"`); const u = g.uci(m); g.make(m); return u; }); }
 const key = (g: Chess) => g.fen().split(' ').slice(0, 3).join(' ');
 let table: Map<string, Opening> | null = null;
-function book() { if (!table) { table = new Map(); for (const x of OPENINGS) for (const l of x.lines) { const g = new Chess(START); for (const u of toUci(l)) g.play(u); if (!table.has(key(g))) table.set(key(g), x); } } return table; }
+const enter = (T: Map<string, Opening>, x: Opening, l: string) => { const g = new Chess(START); for (const u of toUci(l)) g.play(u); if (!T.has(key(g))) T.set(key(g), x); };
+function book() { if (!table) { table = new Map(); for (const x of OPENINGS) for (const l of x.lines) enter(table, x, l); } return table; }
+/** Reads the book ahead, line by line, so that nothing on the page has to wait for it when the first move is made. */
+export async function readBook() { if (table) return; const T = new Map<string, Opening>(); for (const x of OPENINGS) for (const l of x.lines) { enter(T, x, l); await new Promise((r) => setTimeout(r, 8)); } table ??= T; }
 /** The opening of a game: the last named position it went through. Another order of moves gives the same name. `at` counts the moves of both sides. */
 export function openingOf(moves: string[], start = START): { o: Opening; at: number } | null {
   if (start !== START) return null; const g = new Chess(start), T = book(); let hit: { o: Opening; at: number } | null = null;
