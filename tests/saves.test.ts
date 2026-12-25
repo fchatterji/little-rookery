@@ -40,6 +40,9 @@ for (const [v, shape] of [json('old-lessons'), json('old-lessons-2')].entries())
 ok(skipped < 12, 'steps that still exist are passed over, run scripts/places.ts', skipped);
 ok(S.movePlace({ id: 'gone', i: 2, slips: 0 }) === null, 'unknown lesson');
 
+// The play time that all children once shared goes to each of them. After that every child keeps its own.
+{ const kid = (o: object) => ({ id: 'k', name: 'Robin', stars: 1, outfit: { body: 'indigo' }, set: {}, ...o }); S.importSave(JSON.stringify({ v: 1, active: null, limit: 45, extra: {}, profiles: [kid({}), kid({ id: 'l', limit: 0 }), kid({ id: 'm', limit: 20 })] })); ok(S.getSave().profiles.map((p) => p.limit).join() === '45,0,20', 'play time', S.getSave().profiles.map((p) => p.limit)); }
+
 // Damaged or strange files still open, or are refused without touching the save.
 for (const x of ['{"v":2,"profiles":[]}', '{"v":1,"profiles":[]}', 'x']) { let threw = false; const before = S.exportSave(); try { S.importSave(x); } catch { threw = true; } ok(threw && S.exportSave() === before, 'took a bad file', x); }
 console.log(`saves: ${n} checks, ${moved} places moved, ${turned} steps replaced, problems ${bad}`); process.exit(bad ? 1 : 0);
