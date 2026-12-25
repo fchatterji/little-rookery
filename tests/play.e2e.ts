@@ -21,11 +21,11 @@ async function drive(p: Page, u: string) { for (const q of [u.slice(0, 2), u.sli
 const save = JSON.stringify({ v: 1, profiles: [{ id: 'test', name: 'Robin', stars: 0, outfit: { body: 'indigo' }, set: { sound: false, voice: false } }], active: 'test', limit: 0, extra: {}, installHint: true });
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 /** Most jobs run without movement, because that is quicker. MOTION=1 shows everything as a child sees it. */
-const still = process.env.MOTION ? 'no-preference' as const : 'reduce' as const;
+const still = process.env.MOTION ? 'no-preference' as const : 'reduce' as const, turning = process.env.MOTION ? 900 : 0; // a page takes a moment to come in
 /** What goes wrong on a page: errors that nobody caught, and those that the game caught and wrote down. */
 const listen = (p: Page) => { p.on('pageerror', (x) => bad.push('page error: ' + x.message)); p.on('console', (m) => { if (m.type() === 'error' && /^\w*Error\b/.test(m.text())) bad.push('caught error: ' + m.text().split('\n').slice(0, 2).join(' ')); }); };
 const open = async (sw: 'block' | 'allow' = 'block', motion: 'reduce' | 'no-preference' = still): Promise<[Page, BrowserContext]> => { const c = await b.newContext({ viewport: { width: 1100, height: 800 }, serviceWorkers: sw, reducedMotion: motion }); await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), save); const p = await c.newPage(); p.setDefaultTimeout(9000); listen(p); await p.goto(URL_); return [p, c]; };
-const at = (p: Page, h: string) => p.evaluate((x) => { location.hash = '#/' + x; }, h);
+const at = async (p: Page, h: string) => { await p.evaluate((x) => { location.hash = '#/' + x; }, h); if (turning) await p.waitForTimeout(turning); };
 const RID = ['riddles', 'worlds'].flatMap((f) => readFileSync(`public/data/${f}.txt`, 'utf8').trim().split('\n')).map(parseItem).filter(isRiddle) as Riddle[];
 /** The riddle on the screen, if there is one: known by its position and its question. */
 async function riddleOn(p: Page) { const [fens, text] = await p.evaluate(() => [[...document.querySelectorAll('.board')].map((x) => (x as HTMLElement).dataset.fen!), document.querySelector('main')!.textContent!] as const); return RID.find((r) => fens.includes(r.fen) && text.includes(build(r).text)); }
@@ -36,7 +36,7 @@ async function answer(p: Page, r: Riddle) {
   await p.locator('.side .btn.big').waitFor();
 }
 /** One puzzle or riddle, and on to the next. */
-async function one(p: Page) { await p.locator('.board').first().waitFor(); await p.waitForTimeout(150); const r = await riddleOn(p); if (r) await answer(p, r); else await solveUntil(p, '.side .btn.big', 12); await p.locator('.side .btn.big').click(); await p.waitForTimeout(300); return !!r; }
+async function one(p: Page) { await p.locator('.board').first().waitFor(); await p.waitForTimeout(150 + turning); const r = await riddleOn(p); if (r) await answer(p, r); else await solveUntil(p, '.side .btn.big', 12); await p.locator('.side .btn.big').click(); await p.waitForTimeout(300); return !!r; }
 const saved = (p: Page) => p.evaluate(() => new Promise<any>((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('little-rookery')!).profiles[0]), 500)));
 async function solveUntil(p: Page, stop: string, max: number) { for (let i = 0; i < max; i++) { await p.locator(`.board.live, ${stop}`).first().waitFor(); if (await p.locator(stop).count()) return; const u = key.get(short(await fenOf(p))); if (u) await drive(p, u); await p.waitForTimeout(450); } }
 
@@ -100,7 +100,7 @@ jobs.safety = async () => {
   await p.locator('.sheet', { hasText: 'Time for a break' }).waitFor(); await p.getByRole('button', { name: 'Bye for now' }).click(); await p.locator('.who').waitFor(); await p.getByRole('button', { name: 'Add a child' }).click(); await p.locator('.gate', { hasText: 'Please ask a grown-up' }).waitFor(); if (await p.locator('input.name').count()) throw Error('the limit can be dodged'); await c.close();
 };
 const seed = (o: object, active: string | null = 'test') => { const s = JSON.parse(save); Object.assign(s.profiles[0], o); s.active = active; return JSON.stringify(s); };
-const start = async (p: Page, s: string, h: string) => { await p.evaluate(([x, y]) => { dispatchEvent(new StorageEvent('storage', { key: 'little-rookery', newValue: x })); location.hash = '#/' + y; }, [s, h]); await p.waitForTimeout(150); };
+const start = async (p: Page, s: string, h: string) => { await p.evaluate(([x, y]) => { dispatchEvent(new StorageEvent('storage', { key: 'little-rookery', newValue: x })); location.hash = '#/' + y; }, [s, h]); await p.waitForTimeout(150 + turning); };
 const active = (p: Page) => p.evaluate(() => { const a = document.activeElement as HTMLElement; return `${a.tagName} ${a.className} ${a.getAttribute('aria-label') ?? a.innerText}`.replace(/\s+/g, ' '); });
 const game = (fen: string, coach = false) => ({ id: 'g', date: 1, bot: 'dot', variant: 'chess', start: fen, moves: [], me: 0, result: null, coach });
 /** Children tap twice, put a second finger on the board and hold a piece while something else happens. Here with all animations, which the other jobs switch off. */
@@ -166,7 +166,7 @@ jobs.openings = async () => { const [p, c] = await open(); await start(p, seed({
 // Every level of the board games is played with the right answers.
 for (const kind of Object.keys(LEVELS)) if (kind !== 'tour') jobs['rounds-' + kind] = async () => {
   const [p, c] = await open(); await at(p, 'vision/' + kind); for (let lv = 1; lv <= LEVELS[kind]; lv++) {
-    await at(p, 'train'); await at(p, 'vision/' + kind); await p.locator('.levels button').nth(lv - 1).click(); await btn(p, 'Start').click(); for (let k = 0; k < 6; k++) {
+    await at(p, 'train'); await at(p, 'vision/' + kind); await p.locator('.levels button').nth(lv - 1).click(); await btn(p, 'Start').click(); await p.waitForTimeout(turning); for (let k = 0; k < 6; k++) {
       await p.locator('.side .bubble p').first().waitFor(); const f = await fenOf(p), g = new Chess(f), text = await p.locator('.side .bubble p').first().innerText();
       if (await p.locator('.answers').count()) { const O = p.locator('.answers button'); for (let i = 0; i < 4 && !(await p.locator('.option.yes').count()); i++) await O.nth(i).click(); }
       else if (kind === 'memory') { await p.waitForTimeout(470); /* right where Next was: a second tap at once would count as a double tap, see oneTap in ui/common.tsx */ await btn(p, 'I know it').click(); for (let i = 0; i <= lv; i++) { const [, col, n] = /the (white|black) (\w+)/.exec(await p.locator('.side .bubble p').first().innerText())!, want = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].indexOf(n) + (col === 'black' ? 8 : 0); await p.locator(`[data-sq=${sqName([...g.b].indexOf(want))}]`).first().click({ force: true }); } }
@@ -222,7 +222,7 @@ jobs.stage = async () => {
 };
 /** A won game: the nests, the crown of a first win, and the stars and gems that were really earned. */
 jobs.won = async () => {
-  const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
+  const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); await p.waitForTimeout(turning * 6); /* they are counted out one by one */ const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
   if (stars !== s.stars || gems + 5 * Object.keys(s.badges).length !== s.gems) throw Error(`shown ${stars} and ${gems}, saved ${s.stars} and ${s.gems}`); await c.close();
 };
 /** With movement the figures are painted on canvases, see anim/ink.ts. On every page somebody has to be on them, also after a change of clothes. And the styles of a page come after the general ones. */
@@ -250,7 +250,7 @@ jobs.friend = async () => {
   await p.locator('.dare', { hasText: 'Seven spots' }).click(); await btn(p, 'Play it again').click(); await p.getByText('is not finished').waitFor(); await p.getByRole('link', { name: 'Finish the old one' }).click(); await p.locator('.dare-tag', { hasText: 'Queen in a bubble' }).click(); await p.locator('.needs li').nth(1).waitFor(); await btn(p, 'Keep playing').click();
   await drive(p, 'h5f7'); await p.locator('.dare-end.yes', { hasText: 'a drop of dew' }).waitFor(); await p.locator('.tells-link').click(); await p.locator('.tales .untold').click(); await btn(p, 'Skip').click(); await btn(p, 'Put it on').click(); await btn(p, 'Lovely!').click(); await p.locator('.keepsake.got').waitFor(); let s = await saved(p); if (!s.tokens.dot3 || s.outfit.hat !== 'feelers' || !s.owned.includes('hat:feelers')) throw Error('the token or the present is not there');
   await at(p, 'play'); await p.locator('.sheet', { hasText: 'Acorn cap' }).waitFor({ timeout: 15000 }); /* it lets two notes about badges finish first */ await btn(p, 'Later').click(); await p.waitForTimeout(400); s = await saved(p); if (!s.owned.includes('hat:acorn')) throw Error('the treasure is not kept'); await at(p, ''); await p.waitForTimeout(1500); if (await p.locator('.sheet').count()) throw Error('the treasure comes twice');
-  await at(p, 'friend/dot'); await p.locator('.dare', { hasText: 'Pip takes a nap' }).click(); await btn(p, 'Play it again').click(); await drive(p, 'e2e4'); await p.locator('.moves span').nth(1).waitFor(); if (await p.locator('.tools', { hasText: 'Hint' }).count()) throw Error('Pip does not sleep'); await c.close();
+  await at(p, 'friend/dot'); await p.locator('.dare', { hasText: 'Pip takes a nap' }).click(); await btn(p, 'Play it again').click(); await p.waitForTimeout(turning); await drive(p, 'e2e4'); await p.locator('.moves span').nth(1).waitFor(); if (await p.locator('.tools', { hasText: 'Hint' }).count()) throw Error('Pip does not sleep'); await c.close();
 };
 /** The report for the parents opens what it talks about, for the right child. */
 jobs.parents = async () => {
