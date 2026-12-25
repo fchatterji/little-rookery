@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from './Board';
 import { Btn } from './common';
-import { Side, useLanded, useWish } from './stage';
+import { guide, Side, useLanded, useWish } from './stage';
+import { calm } from '../anim/loop';
+import { perform } from '../anim/actor';
 import { Chess, gameEnd, mFrom, sqOf, type Color } from '../core/chess';
 import { sfx } from '../core/sound';
 import { THEMES } from '../content/themes';
@@ -64,7 +66,7 @@ export function Solver({ p, onDone, fast, once, title, side, noHint, who }: { /*
       else later(() => onDone({ ...tally.current }), once ? 650 : 380);
       return;
     }
-    const left = (p.moves.length - 1 - st.i) / 2; set({ fen: c.fen(), last: u, i: st.i, phase: 'wait' }); setMsg(left === 1 ? 'Yes! One more move.' : 'Yes! Keep going.');
+    const left = (p.moves.length - 1 - st.i) / 2; set({ fen: c.fen(), last: u, i: st.i, phase: 'wait' }); setMsg(left === 1 ? 'Yes! One more move.' : 'Yes! Keep going.'); if (!fast && !calm()) later(() => perform(guide(), 'nod'), LAND);
     later(() => { const r = p.moves[st.i + 1]; c.play(r); moveSound(c); set({ fen: c.fen(), last: r, i: st.i + 2, phase: 'think' }); }, once ? 500 : fast ? 300 : REPLY);
   };
   const wish = useWish(st.phase === 'think', () => hint());

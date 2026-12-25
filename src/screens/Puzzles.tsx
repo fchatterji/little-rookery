@@ -60,7 +60,7 @@ export function Practice({ theme: asked }: { theme?: string }) {
   return <main class="page game"><Top title={T ? T.name : z && isRiddle(z) ? KINDS[z.kind].name : 'Puzzle practice'} back={home}>{T && TRICK[theme!] && <Btn kind="plain" icon="eye" label="Show me the trick again" onClick={() => setLook(true)} />}<span class="count" title="Your puzzle score"><Icon n="target" size={18} /> {p.rating}</span></Top>
     <div class="lights big">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < did.length + (ok ? 1 : 0) ? 'on' : ''} />)}</div>
     {!z ? <Loading text="Looking for a good one..." /> : isRiddle(z) ? <RiddleView key={z.id} r={z} next={(clean) => { score(z, clean); on(clean); }} /> : <Solver p={z} onDone={(r) => end(r.mistakes + r.hints === 0)}
-      side={<>{run > 1 && <p class="found">{run} in a row!</p>}{ok && <><div class="row"><Btn big onClick={() => on(ok.clean)}>{did.length < 4 ? 'Next puzzle' : 'See my five'}</Btn></div><p class="delta">{ok.d > 0 ? <b class="up">+{ok.d}</b> : <span class="muted">It is in your Try again box.</span>} <span class="muted">Trick: {nameOf(z)}</span></p></>}</>} />}</main>;
+      side={<>{run > 1 && <p class="found">{run} in a row!</p>}{ok && <><div class="row"><Btn big onClick={() => on(ok.clean)}>{did.length < 4 ? 'Next puzzle' : 'See my five'}</Btn></div><p class="delta">{ok.d > 0 ? <><b class="up">+{ok.d}</b> <b>point{ok.d > 1 ? 's' : ''}.</b></> : <span class="muted">It is in your Try again box.</span>} <span class="muted">Trick: {nameOf(z)}</span></p></>}</>} />}</main>;
 }
 export function Themes() {
   const p = useMe(), col = ['#f5a524', '#ef6351', '#7d4fb0', '#2f9488'];
