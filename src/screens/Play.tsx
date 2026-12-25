@@ -17,6 +17,9 @@ import { useMe } from '../state/store';
 import { suggested, pawnsFirst } from '../core/pace';
 import { Card } from '../ui/small';
 import { Glade, Wood } from '../ui/clearing';
+import { FRIENDS } from '../content/friends';
+import { Backdrop } from '../content/worlds';
+import '../content/worlds2';
 import { Replace, onTable } from '../ui/dare';
 import { dareById } from '../content/dares';
 export { Game } from './Game';
@@ -27,10 +30,10 @@ const helps = (level: number) => level < 9;
 export function Play() {
   const p = useMe(), s = suggested(p), c = p.current, pawns = pawnsFirst(p), waiting = p.mine.filter((x) => !x.done).length, met = OPENINGS.filter((x) => x.id in p.opens).length;
   /** One friend the child has played with but never visited. More flags than this would only be noise. */
-  const last = p.games.find((g) => !p.friends[g.bot])?.bot, shy = last ? botById(last) : [...BOTS].reverse().find((b) => p.bots[b.id] && !p.friends[b.id]); const [line] = useState(() => s.voice[hello(p, s)][0].replace('{n}', p.name));
+  const last = p.games.find((g) => !p.friends[g.bot])?.bot, shy = last ? botById(last) : [...BOTS].reverse().find((b) => p.bots[b.id] && !p.friends[b.id]); const [line] = useState(() => s.voice[hello(p, s)][0].replace(/\{n\}/g, p.name));
   const foe = c ? botById(c.bot) : s;
   return (
-    <main class="page clearing"><Top title="Play" read />
+    <main class="page clearing outdoors"><Top title="Play" read />
       <Glade key={foe.id} b={foe} line={c ? undefined : line} kind={c ? 'thinks' : 'asks'}>
         {c ? <a class="sign next" href="#/game" onClick={() => sfx('tap')}><small>Game in progress</small><b>You against {foe.name}</b><i>{dareById(c.dare)?.name ?? modeById(c.variant).name}, move {Math.floor(c.moves.length / 2) + 1}</i><span class="btn gold big"><span>Carry on</span></span></a>
           : <div class="sign next"><small>{pawns ? 'A pawn race against' : 'Your next friend'}</small><b>{s.name}</b><div class="row"><Btn kind="gold" big onClick={() => begin({ bot: s.id, mode: pawns ? 'pawnrace' : 'chess', me: 0, coach: helps(s.level) })}>Play!</Btn><a class="other" href={`#/setup/${s.id}`} onClick={() => sfx('tap')}>Choose how</a></div></div>}
@@ -63,8 +66,8 @@ export function Setup({ bot, mode }: { bot: string; mode?: string }) {
   const p = useMe(), b = botById(bot), last = p.games.find((x) => x.bot === b.id); const [m, setM] = useState(modeById(mode ?? (pawnsFirst(p) ? 'pawnrace' : 'chess')).id), [side, setSide] = useState<'w' | 'b' | '?'>('w'), [coach, setCoach] = useState(last ? !!last.coach : helps(b.level)), [ask, setAsk] = useState(false), [pick, setPick] = useState(false); const [w, l, d] = p.bots[b.id] ?? [0, 0, 0], M = modeById(m);
   const start = () => begin({ bot: b.id, mode: m, me: side === 'w' ? 0 : side === 'b' ? 1 : Math.random() < 0.5 ? 0 : 1, coach });
   useEffect(() => friendFeels(last ? 'again' : 'hi'), []); const took = () => { sfx('tap'); friendFeels('picked'); };
-  return <main class="page setup" onPointerDown={(e) => { if (!(e.target as Element).closest('.seat')) lookAt(friend(), { x: e.clientX, y: e.clientY }, 1400); }}><Top title={b.name} back={`#/friend/${b.id}`} read />
-    <div class="meet them"><div class="talk"><p class="says">{INVITE[b.id]}</p></div><Seat id={b.id} name={b.name} mood="happy" talk={false} onPoke={() => friendFeels('poke')} /></div>
+  return <main class="page setup outdoors" onPointerDown={(e) => { if (!(e.target as Element).closest('.seat')) lookAt(friend(), { x: e.clientX, y: e.clientY }, 1400); }}><Top title={b.name} back={`#/friend/${b.id}`} read />
+    <div class="meet them"><div class="meet-view"><Backdrop w={FRIENDS[b.id].home[0]} class="view" lit={1} live /></div><div class="talk"><p class="says">{INVITE[b.id]}</p></div><Seat id={b.id} name={b.name} mood="happy" talk={false} onPoke={() => friendFeels('poke')} /></div>
     <button type="button" class="card modepick" style={{ '--c': M.color }} onClick={() => { sfx('tap'); setPick(true); }}><Mini fen={M.win.fen} /><span><b>{M.name}</b><small>{M.rule}</small></span><em>Change</em></button>
     <fieldset><legend>Your pieces</legend><div class="sides">{([['w', 'White', 6], ['?', 'Surprise', 0], ['b', 'Black', 14]] as const).map(([k, n, pc]) => <button type="button" key={k} class={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => { setSide(k); took(); }}>{pc ? <Piece p={pc} set={p.pieces} /> : <span class="half"><Piece p={6} set={p.pieces} /><Piece p={14} set={p.pieces} /></span>}{n}</button>)}</div></fieldset>
     <Toggle on={coach} set={(on) => { setCoach(on); friendFeels('picked'); }}><b>Pip helps me</b><small>He asks good questions, gives hints and warns you. Winning alone earns more stars.</small></Toggle>

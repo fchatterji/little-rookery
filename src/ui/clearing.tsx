@@ -26,10 +26,10 @@ const O = { stroke: '#22304a', 'stroke-width': 4, 'stroke-linejoin': 'round', 's
 
 // ---- one friend at home ----
 /** What it sits in, the friend, and what is in front of it. `Body` moves the friend, and whatever goes below the front is not seen. */
-export function AtHome({ id, body, children }: { id: string; body?: { current: Body | null }; children?: C }) {
-  const h = HOMES[id], [x, y, s] = h.at, ref = useRef<HTMLSpanElement>(null);
+export function AtHome({ id, body, talk, children }: { id: string; body?: { current: Body | null }; talk?: boolean; children?: C }) {
+  const h = HOMES[id], [x, y, s, cut = 150] = h.at, H = 85 + cut, S = s * 1.32, ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => { if (!body) return; body.current = new Body(ref.current!); return () => body.current?.free(); }, [id]);
-  return <span class={`at-home at-${id}`} aria-hidden="true"><svg viewBox="0 0 200 170">{h.back}</svg><span class="nook"><span class="who-body" ref={ref} style={{ left: `${(x - s / 2) / 2}%`, width: `${s / 2}%`, bottom: `${((155 - y) / 255) * 100}%` }}><Critter kind={botById(id).animal} bare size="100%" /></span></span><svg viewBox="0 0 200 170">{h.front}</svg>{children}</span>;
+  return <span class={`at-home at-${id}`} aria-hidden="true"><svg viewBox="0 0 200 170">{h.back}</svg><span class="nook" style={{ bottom: `${(170 - cut) / 1.7}%` }}><span class="who-body" ref={ref} style={{ left: `${(x + 50 - S / 2) / 3}%`, width: `${S / 3}%`, bottom: `${((cut - y) / H) * 100}%` }}><Critter kind={botById(id).animal} bare size="100%" talk={talk} /></span></span><svg viewBox="0 0 200 170">{h.front}</svg>{children}</span>;
 }
 /** Starts what the friend likes to do. Says how long it takes. */
 export const play = (box: Element | null | undefined, body: Body | null) => { const el = body?.el as HTMLElement | undefined; return box && el ? HOMES[(box.className.match(/at-(?!home)([a-z]+)/) ?? [])[1]]?.act({ el, b: body!, S: el.offsetWidth, box: box as HTMLElement, toy: box.querySelector('.h-toy') }) ?? 1 : 1; };
