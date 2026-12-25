@@ -4,7 +4,7 @@ import '../content/worlds2';
 import { THEMES } from '../content/themes';
 import { TRICK, GROUPS } from '../content/tricks';
 import { BOTS, botById } from '../content/bots';
-import { Btn, Cheer, Pip, Bar, Top, Stars, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
+import { Btn, Cheer, Pip, Bar, Top, Stars, Confetti, Loading, Trouble, Say, useLoad } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter, PIP, type Mood } from '../ui/critters';
 import { Conjurer, DayBack, Glade, Hollow, Journeying, Sitters, StageBack, TreeBack } from '../ui/glade';

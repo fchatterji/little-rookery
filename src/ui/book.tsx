@@ -9,9 +9,9 @@ import { air, awake, sfx } from '../core/sound';
 import { me } from '../state/store';
 
 type C = ComponentChildren;
-export interface Leaves { n: number; /** The picture on the left side, only in a wide book. */ left: (i: number) => C; /** The right side. In a small book it is the whole page. */ right: (i: number) => C; name: (i: number) => string; /** Pages that cannot be read yet. */ closed: (i: number) => boolean }
+export interface Leaves { n: number; /** The picture on the left side, only in a wide book. */ left: (i: number) => C; /** The right side. In a small book it is the whole page. */ right: (i: number) => C; name: (i: number) => string }
 const rustle = () => { if (me()?.set.sound !== false) awake(() => { air(0, 0.22, 1500, 3400, 0.05, 0.7, 0.3); air(0.24, 0.2, 2600, 1100, 0.045, 0.7, 0.2); }); };
-export function Book({ at, go, wide, n, left, right, name, closed }: Leaves & { at: number; go: (i: number) => void; wide: boolean }) {
+export function Book({ at, go, wide, n, left, right, name }: Leaves & { at: number; go: (i: number) => void; wide: boolean }) {
   // While a page turns, `turn` says from where to where. `a` is how far it is: 0 lies on the right, 1 on the left.
   const [turn, setTurn] = useState<{ from: number; to: number } | null>(null), box = useRef<HTMLDivElement>(null), leaf = useRef<HTMLDivElement>(null), a = useRef(0), off = useRef<() => void>(() => {}), hold = useRef<{ x: number; y: number; w: number; dir: number; id: number } | null>(null), live = useRef(turn); live.current = turn;
   const pose = () => { const L = leaf.current, k = a.current, s = Math.sin(k * Math.PI); if (!L) return; L.style.transform = `rotateY(${(-180 * k).toFixed(2)}deg) skewY(${(s * -3.2).toFixed(2)}deg)`; L.style.setProperty('--shade', (s * 0.42).toFixed(3)); box.current!.style.setProperty('--cast', (s * 0.4 + (1 - k) * 0.12).toFixed(3)); if (!wide) L.style.opacity = String(clamp((1 - k) * 5, 0, 1)); };

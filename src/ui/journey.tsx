@@ -3,10 +3,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Bird } from './critters';
 import { act } from './motion';
 import { calm, run } from '../anim/loop';
-import { clamp, drift, ease, lerp } from '../anim/spring';
+import { clamp, ease, lerp } from '../anim/spring';
 import { burst, mid, type Pt } from '../anim/particles';
 import { perform } from '../anim/actor';
-import { air, awake, sfx, wood } from '../core/sound';
+import { awake, sfx, wood } from '../core/sound';
 import { me, type Profile } from '../state/store';
 
 type Way = number[][];

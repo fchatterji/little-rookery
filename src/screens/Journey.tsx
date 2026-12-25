@@ -119,7 +119,7 @@ export function Story() {
     {shut && i === last + 1 && <Btn kind="gold" href={`#/world/${now}`}>Go to {WORLDS[now].name}</Btn>}</div></div>; };
   const s = told[at], aloud = closed(at) ? `Chapter ${at + 1}. What happens next?` : `Chapter ${at + 1}. ${name(at)}. ${nameOf(s[s.length - 1].lines[0].who)}: ${s[s.length - 1].lines[0].say}`;
   return <main class="page scene-page book-page"><Say text={aloud} /><Top title="The story so far" back="#/worlds">{canSpeak && <Btn kind="plain" icon="sound" label="Read this page to me" onClick={() => say(aloud)} />}</Top>
-    <Book n={12} at={at} go={go} wide={wide} left={picture} right={page} name={name} closed={closed} />
+    <Book n={12} at={at} go={go} wide={wide} left={picture} right={page} name={name} />
     <Marks n={12} at={at} go={go} name={name} closed={closed} face={(i) => (closed(i) ? <Icon n="lock" size={18} /> : <b>{i + 1}</b>)} /></main>;
 }
 export function Chapter({ w }: { w: number }) {

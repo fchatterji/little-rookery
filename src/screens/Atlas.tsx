@@ -31,8 +31,8 @@ const lit = (p: Profile, i: number) => Math.floor(p.worlds[ORDER[i]] / 5);
 /** How big one step of the drawing is on this screen, and how far the road swings. */
 function measure(W: number) { const u = Math.max(Math.min(W / 400, 1.5), W / 1200); return { W, u, k: clamp((W / u / 400) * 0.96, 1, 1.75) }; }
 const guess = () => measure(innerWidth - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav')) || 0));
-/** How far to scroll so that a land with its name and the balloon can be seen. */
-function view(B: HTMLElement, n: number, ways: Way[], u: number) { const i = Math.floor(n / 6), y = (ways[i].lamps[n % 6][1] + top(i)) * u, H = B.clientHeight; return clamp(clamp(top(i) * u - 62, y - H + 80, y - H * 0.4), 0, B.scrollHeight - H); }
+/** How far to scroll so that a land with its name and the balloon can be seen. On a phone that lies on its side the name comes first. */
+function view(B: HTMLElement, n: number, ways: Way[], u: number) { const i = Math.floor(n / 6), y = (ways[i].lamps[n % 6][1] + top(i)) * u, H = B.clientHeight, low = top(i) * u + 160 * u + 186; return clamp(H < 430 ? low - H : clamp(top(i) * u - 62, y - H + 80, y - H * 0.4), 0, B.scrollHeight - H); }
 /** Which lantern the balloon was at the last time, and how far each child had scrolled when it left. */
 const stood = new Map<string, number>(), left = new Map<string, number>();
 
@@ -98,7 +98,7 @@ function Flight({ box, at, from, ways, u, bird, save, woke, back, see }: { box: 
     const put = (q: { x: number; y: number }, up = 0, r = 0, s = 1) => { el.style.transform = `translate(${(q.x + mid0 - S / 2).toFixed(1)}px,${(q.y - H - up).toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(3)})`; sh.current!.style.transform = `translate(${(q.x + mid0 - S * 0.3 + up * 0.22).toFixed(1)}px,${(q.y - S * 0.07).toFixed(1)}px) scale(${(1 / (1 + up / 90)).toFixed(3)})`; };
     const goal = place(step(at)), rest = view(B, at, ways, u), fly = !flown.current && from !== at && !calm(); put(goal, 3);
     if (!flown.current) B.scrollTop = fly ? view(B, from, ways, u) : back !== undefined && Math.abs(back * B.scrollHeight - rest) < B.clientHeight * 2 ? back * B.scrollHeight : rest; flown.current = true;
-    let was = 0; const seen = () => { const y = goal.y - B.scrollTop, n = off ? 0 : y < 30 ? -1 : y - H > B.clientHeight - 20 ? 1 : 0; if (n !== was) see(was = n); }; B.addEventListener('scroll', seen, { passive: true }); seen(); if (!fly) { save(); return () => B.removeEventListener('scroll', seen); }
+    let was = 0; const seen = () => { const y = goal.y - B.scrollTop, n = off || Math.abs(B.scrollTop - rest) < 40 ? 0 : y < 30 ? -1 : y - H > B.clientHeight - 20 ? 1 : 0; if (n !== was) see(was = n); }; B.addEventListener('scroll', seen, { passive: true }); seen(); if (!fly) { save(); return () => B.removeEventListener('scroll', seen); }
     const a = step(from), b = step(at), far = Math.abs(b - a), secs = clamp(1.7 + far / 16, 2, 6.4), lift = Math.min(74, 22 + far * 1.1) * u; let t = -0.75, last = 0, up = false; const mine = () => { free = true; }; for (const e of ['wheel', 'touchmove']) B.addEventListener(e, mine, { passive: true });
     /** The balloon does not take every little bend. */
     const soft = (s: number, w: number) => { let x = 0, y = 0; for (let j = -4; j <= 4; j++) { const q = place(clamp(s + j * w, Math.min(a, b), Math.max(a, b))); x += q.x; y += q.y; } return { x: x / 9, y: y / 9 }; };
