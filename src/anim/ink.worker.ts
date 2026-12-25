@@ -1,0 +1,6 @@
+// Paints the characters, so that the page does not have to (see anim/ink.ts).
+import { Painters, type Ink } from './brush';
+const all = new Painters(), turn = new MessageChannel(); let due = false; const first: number[] = [];
+// When this one is behind, several pictures lie in the box already: then only the last one is painted.
+turn.port1.onmessage = () => { due = false; all.paint(); if (first.length) postMessage(first.splice(0)); };
+onmessage = (e: MessageEvent<Ink[]>) => { for (const o of e.data) { all.take(o); if (o.list) first.push(o.id); } if (!due) { due = true; turn.port2.postMessage(0); } };
