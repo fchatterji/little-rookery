@@ -19,6 +19,8 @@ const go = (p: any, s: number, what: string, off = false) => {
     if (Math.abs(p.airY - y) > 11 || Math.abs(p.s.x.x + p.g.X - x) > 34) { ok(false, what, 'jumps', p.airY - y, p.s.x.x + p.g.X - x, 'at', t); return; }
   } n++;
 };
+// Two pictures at the same moment, as some browsers send them, must not break the arms.
+{ const p: any = new Puppet(drawing() as any, 'bird'); p.be({ kind: 'bird' }); p.shown = true; go(p, 0.2, 'bird'); p.step(0); go(p, 0.2, 'bird after a picture without time'); }
 for (const k of kinds) for (const c of names) {
   const p: any = new Puppet(drawing() as any, k); p.be({ kind: k }); p.shown = true; go(p, 0.4, k); let over = false; const d = (OWN[k]?.[c as 'habit'] ?? CLIPS[c]).d; void p.play(c, { at: { x: 300, y: 200 } }).then(() => (over = true));
   go(p, d * 0.5, `${k} ${c}`, c === 'enter'); if (c === 'hop' || c === 'cheer' || c === 'poke') { void p.play('nod'); go(p, 1.4, `${k} ${c} and then nod`); } else go(p, d * 0.5 + 0.9, `${k} ${c}`);

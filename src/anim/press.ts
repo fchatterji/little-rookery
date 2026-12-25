@@ -34,6 +34,7 @@ export function startPress() {
   document.addEventListener('pointerdown', (e) => { const el = e.button > 0 ? null : (e.target as Element).closest?.<HTMLElement>(CAN); on = el && !el.closest('.board') ? { el, x: e.clientX, y: e.clientY } : null; }, { capture: true, passive: true });
   document.addEventListener('pointercancel', () => { on = null; }, { capture: true, passive: true });
   document.addEventListener('click', sure, { capture: true });
+  for (const x of ['keydown', 'change']) document.addEventListener(x, () => { last.t = -1e4; }, true); // something else came in between, so this is no double tap
   document.addEventListener('pointerdown', (e) => {
     if (e.button > 0 || calm()) return; const el = (e.target as Element).closest?.<HTMLElement>(CAN); if (!el || el.closest(NOT) || (el as HTMLButtonElement).disabled) return; up(false);
     const to = give(el, e.clientX); el.classList.add('dn'); down = { el, id: e.pointerId, t: performance.now(), to, a: HAS ? el.animate([look(to, 0.45), look(to, 1)], { duration: 60, easing: 'ease-out', fill: 'forwards' }) : null };

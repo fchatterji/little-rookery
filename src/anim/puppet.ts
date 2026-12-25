@@ -126,7 +126,7 @@ export class Puppet implements Actor {
   /** Everything at its end at once: the first picture, and calm mode. */
   settle() { this.goal(0, true); for (const c of CH) this.s[c].set(this.g[c]); this.joy = this.g.joy > 0.5; this.airY = 0; this.roll = this.spin = 0; this.vel = { x: 0, y: 0, r: 0 }; this.draw(true); }
   step(dt: number) {
-    if (this.held) return; this.t += dt; this.since += dt; this.goal(dt, false); const g = this.g, s = this.s, w = this.nature;
+    if (this.held || !(dt > 0)) return; this.t += dt; this.since += dt; this.goal(dt, false); const g = this.g, s = this.s, w = this.nature;
     // In the air: thrown up by a clip, or falling because another clip took over.
     if (this.falling > 0) { this.fallV -= G * dt; this.falling = Math.max(0, this.falling + this.fallV * dt); if (g.Y > this.falling) this.falling = 0; } const y = Math.max(g.Y, this.falling), before = this.airY; this.airY = y;
     if (before > 0.5 && y <= 0.01) { const v = Math.min(260, Math.max(60, -this.vel.y)); s.sq.kick(-v * 0.0125 * w.soft); s.hy.kick(v * 0.42); this.falling = 0; }
