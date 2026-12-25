@@ -32,7 +32,7 @@ export function Tabs({ tab, before, after }: { tab: string; before: ComponentChi
   const nav = useRef<HTMLElement>(null), glow = useRef<HTMLElement>(null), was = useRef<number[] | null>(null), first = useRef(true);
   /** The light runs ahead of itself: its front arrives first, its end is pulled after it. */
   const shine = (move: boolean) => {
-    const g = glow.current!, a = nav.current?.querySelector<HTMLElement>('a.on'); if (!a || !a.offsetWidth) { if (!a && was.current) { g.style.opacity = '0'; was.current = null; } return; }
+    const g = glow.current; if (!g) return; const a = nav.current?.querySelector<HTMLElement>('a.on'); if (!a || !a.offsetWidth) { if (!a && was.current) { g.style.opacity = '0'; was.current = null; } return; }
     const row = getComputedStyle(nav.current!).flexDirection === 'row', B = row ? [a.offsetLeft + a.offsetWidth / 2 - 29, a.offsetTop + 5, 58, 36] : [a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight], A = was.current; was.current = B;
     g.style.cssText = `width:${B[2]}px;height:${B[3]}px;transform:translate(${B[0]}px,${B[1]}px);opacity:1`; if (!move || !A || calm()) return;
     const d = [B[0] - A[0], B[1] - A[1]], far = Math.hypot(d[0], d[1]); if (far < 2) return; let last = 0;

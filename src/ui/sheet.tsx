@@ -7,6 +7,8 @@ import { glide } from '../anim/keys';
 import { cascade } from '../anim/joy';
 
 const KEEP = 'input, select, textarea, .board, .chips';
+/** Can something here be scrolled by a finger? If not, the finger must not scroll the page behind the sheet. */
+const rolls = (t: Element | null, top: Element) => { for (; t; t = t === top ? null : t.parentElement) if (t.matches('input, select, textarea') || ((t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) && /auto|scroll/.test(getComputedStyle(t).overflow))) return true; return false; };
 export function Sheet({ children, onClose, label, wide }: { children: ComponentChildren; onClose?: () => void; label: string; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null), shut = useRef(onClose), pulled = useRef({ y: 0, v: 0 }); shut.current = onClose;
   useEffect(() => {
@@ -28,12 +30,15 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
     const down = (x: number, py: number, t: Element) => { from = shut.current && v.scrollTop <= 0 && !t.closest(KEEP) ? { x, y: py, t: performance.now() } : null; on = false; y = speed = 0; lastY = py; lastT = performance.now(); };
     const move = (x: number, py: number) => {
       if (!from) return false; const dy = py - from.y, dx = x - from.x; if (!on) { if (Math.abs(dx) > 10 && Math.abs(dx) > dy) { from = null; return false; } if (dy < 9) { if (dy < -9) from = null; return false; } on = true; for (const a of moves) a?.cancel(); }
-      const now = performance.now(); speed = speed * 0.6 + ((py - lastY) / Math.max(1, now - lastT)) * 0.4; lastY = py; lastT = now; y = dy > 9 ? dy - 9 : (dy - 9) / 5; el.style.translate = `0 ${y.toFixed(1)}px`; el.style.rotate = `${(dx * 0.012).toFixed(2)}deg`; return true;
+      const now = performance.now(); const v1 = (py - lastY) / Math.max(1, now - lastT); speed = speed ? speed * 0.6 + v1 * 0.4 : v1; lastY = py; lastT = now; y = dy > 9 ? dy - 9 : (dy - 9) / 5; el.style.translate = `0 ${y.toFixed(1)}px`; el.style.rotate = `${(dx * 0.012).toFixed(2)}deg`; return true;
     };
     const up = () => {
       if (!from || !on) { from = null; return false; } from = null; on = false; if (y > 110 || (y > 24 && speed > 0.55)) { pulled.current = { y, v: speed }; shut.current?.(); return true; }
       const y0 = y, r0 = el.style.rotate; el.style.translate = el.style.rotate = ''; glide(el, (k) => ({ translate: `0 ${(y0 * (1 - k)).toFixed(1)}px`, rotate: `${(parseFloat(r0) * (1 - k)).toFixed(2)}deg` }), { hz: 3.4, z: 0.5 }); return true;
     };
+    let still = false;
+    const vs = (e: TouchEvent) => { still = !rolls(e.target as Element, v); }, vm = (e: TouchEvent) => { if (still && e.touches.length === 1 && e.cancelable) e.preventDefault(); };
+    v.addEventListener('touchstart', vs, { passive: true }); v.addEventListener('touchmove', vm, { passive: false });
     const ts = (e: TouchEvent) => { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY, e.target as Element); else from = null; }, tm = (e: TouchEvent) => { if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, te = () => { up(); };
     const md = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !e.button && !(e.target as Element).closest('button, a, label')) down(e.clientX, e.clientY, e.target as Element); }, mm = (e: PointerEvent) => { if (e.pointerType === 'mouse' && from) move(e.clientX, e.clientY); }, mu = (e: PointerEvent) => { if (e.pointerType === 'mouse') up(); };
     el.addEventListener('touchstart', ts, { passive: true }); el.addEventListener('touchmove', tm, { passive: false }); el.addEventListener('touchend', te); el.addEventListener('touchcancel', te); el.addEventListener('pointerdown', md); addEventListener('pointermove', mm); addEventListener('pointerup', mu);
