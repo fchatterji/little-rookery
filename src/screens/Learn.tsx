@@ -14,6 +14,7 @@ import { Solver } from '../ui/Solver';
 import { StepView } from './Steps';
 import { NestEgg, mix } from '../ui/small';
 import { Climb } from '../ui/climb';
+export { Notebook } from '../ui/notebook';
 import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
@@ -67,15 +68,9 @@ export function LessonPlayer({ id }: { id: string }) {
   );
 }
 
-/** One page of the notebook. */
-function PageCard({ page, title, to }: { page: Page; title: string; to?: string }) {
-  const inner = <><Board fen={page.fen} flip={page.flip} arrows={page.arrows} marks={page.marks} quiet coords={false} /><span><b>{title}</b><small>{page.text}</small></span></>;
-  return <div class="leaf">{to ? <a href={to} aria-label={`Lesson: ${title}`}>{inner}</a> : inner}{canSpeak && <button type="button" class="speak" aria-label={`Read aloud: ${title}`} onClick={() => say(`${title}. ${page.text}`)}><Icon n="sound" size={20} /></button>}</div>;
-}
-/** The pages of one rank at a time, the newest rank first: that is where a child looks something up. */
-export function Notebook() {
-  const p = useMe(), mine = RANKS.map((r) => ({ r, L: r.lessons.filter((l) => l.page && p.lessons[l.id]) })).filter((x) => x.L.length).reverse(), [k, setK] = useState(0), now = mine[k];
-  return <main class="page"><Top title="My notebook" back="#/learn" />{now ? <>{mine.length > 1 && <div class="chips" role="group" aria-label="Choose a rank">{mine.map(({ r, L }, j) => <button type="button" key={r.id} class={j === k ? 'on' : ''} aria-pressed={j === k} onClick={() => { setK(j); sfx('tap'); }}>{r.name} ({L.length})</button>)}</div>}<div key={k} class="leaves">{now.L.map((l) => <PageCard key={l.id} page={l.page!} title={l.name} to={`#/lesson/${l.id}`} />)}</div></> : <><Pip text="Your notebook is still empty. Each lesson you finish adds a page." mood="think" /><svg class="blank" viewBox="0 0 220 130" aria-hidden="true"><path d="M10 24q50-16 100 6 50-22 100-6v92q-50-14-100 8-50-22-100-8z" fill="#7d4fb0" /><path d="M18 18q46-14 92 6v92q-46-20-92-8z" fill="#fffdf4" /><path d="M202 18q-46-14-92 6v92q46-20 92-8z" fill="#fffdf4" /><g stroke="#cfe0ee" stroke-width="3" fill="none"><path d="M30 38q34-6 68 6M30 56q34-6 68 6M30 74q34-6 68 6M122 44q34-12 68-6M122 62q34-12 68-6M122 80q34-12 68-6" /></g><path class="leafing" d="M110 24q40-18 84-12v90q-44-6-84 14z" fill="#fff" stroke="#dde8f0" stroke-width="2" /></svg><div class="row center"><Btn href="#/learn">To the lessons</Btn></div></>}</main>;
+/** The new page of the notebook, at the end of a lesson. The notebook itself is ui/notebook.tsx. */
+function PageCard({ page, title }: { page: Page; title: string }) {
+  return <div class="leaf"><Board fen={page.fen} flip={page.flip} arrows={page.arrows} marks={page.marks} quiet coords={false} /><span><b>{title}</b><small>{page.text}</small></span>{canSpeak && <button type="button" class="speak" aria-label={`Read aloud: ${title}`} onClick={() => say(`${title}. ${page.text}`)}><Icon n="sound" size={20} /></button>}</div>;
 }
 /** Five questions from lessons that were finished a while ago. */
 export function WarmUp() {
@@ -84,7 +79,7 @@ export function WarmUp() {
   if (i >= set.length) return <main class="page finish"><Confetti n={slips.current ? 24 : 54} delay={420} /><Aloud text="Warm-up done! Your wings are ready." /><Cheer outfit={p.outfit} at={1100} /><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
   const { step, lesson } = set[i];
   const next = () => { if (i + 1 === set.length) { update((q) => { for (const x of set) q.warm[x.lesson.id] = today(); q.warmDay = today(); log(q, 'training'); reward(q, first.current ? 2 : 0, first.current ? 4 : 1, 'Warmed up!'); }); sfx('win'); lift(); } setI(i + 1); };
-  return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
+  return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><Bar v={i} max={set.length} label="Warm-up progress" /><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
 }
 
 const NEED = 6, TOTAL = 8, RULES = `Solve ${NEED} of ${TOTAL} puzzles on your first try, without hints. You can take the test as often as you like.`;
