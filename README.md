@@ -1,6 +1,6 @@
 # Little Rookery
 
-A chess learning game for kids: 114 lessons, a journey of puzzles through twelve worlds, riddles, fourteen characters to play against, training games, and every finished game told back as a story.
+A chess learning game for kids: 116 lessons, a journey of puzzles through twelve worlds, riddles, fourteen characters to play against, training games, and every finished game told back as a story.
 It installs like an app, works offline, has no ads, no accounts and no tracking. Progress stays on the device.
 
 ## Run it
