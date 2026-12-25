@@ -46,7 +46,7 @@ export function Home({ hatch: asked }: { /** The child has just tapped "Hatch yo
   const nest = useRef<HTMLDivElement>(null), rocker = useRef<HTMLDivElement>(null), [grew] = useState(() => grewSince(p, lv.level)), [bubble, setBubble] = useState(''), off = useRef(0); useNest(rocker);
   const note = (x: string, ms = 2000) => { setBubble(x); clearTimeout(off.current); off.current = window.setTimeout(() => setBubble(''), ms); };
   // Whoever tapped "Hatch your egg" elsewhere has said so already: the nest is seen for a moment, and then it begins.
-  useEffect(() => { if (!asked || !ready) return; const t = setTimeout(hatch, 1000); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (!asked || !ready) return; const t = setTimeout(hatch, 1600); return () => clearTimeout(t); }, []);
   /** The egg answers too. It hatches when it can, and else it knocks from inside, and the bird says what is missing. */
   const knock = () => {
     const el = nest.current!, egg = el.querySelector(out ? '.nest-egg .chick' : '.egg-in'), bird = el.querySelector('.nb'); if (ready) return hatch(); sfx(out ? 'lift' : 'move'); lookAt(bird, middle(egg), 1800);
