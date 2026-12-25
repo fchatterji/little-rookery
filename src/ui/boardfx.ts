@@ -26,16 +26,18 @@ export const still = calm;
 /** How a picked up piece stands on its square, see .pc.up in board.css. */
 const UP = pose(-11, 0, 1.12);
 const RISE = 'cubic-bezier(.15,.6,.4,1)', OUT = 'cubic-bezier(.16,.84,.34,1)';
-const acts = new WeakMap<Element, Animation[]>(), plan = new WeakMap<Animation, { f: Keyframe[]; ms: number; wait: number }>();
+const acts = new WeakMap<Element, Animation[]>(), plan = new WeakMap<Animation, { f: Keyframe[]; ms: number; wait: number }>(), moves = new WeakSet<Animation>();
 function run(el: Element, frames: Keyframe[], o: KeyframeAnimationOptions, end?: () => void) {
-  const a = el.animate(frames, o), list = acts.get(el) ?? []; list.push(a); if (!o.easing && frames[0].transform && frames[1].offset === undefined) plan.set(a, { f: frames, ms: +o.duration!, wait: o.delay ?? 0 }); acts.set(el, list);
+  const a = el.animate(frames, o), list = acts.get(el) ?? []; list.push(a); if (frames[0].transform) moves.add(a); if (!o.easing && frames[0].transform && frames[1].offset === undefined) plan.set(a, { f: frames, ms: +o.duration!, wait: o.delay ?? 0 }); acts.set(el, list);
   a.onfinish = a.oncancel = () => { const i = list.indexOf(a); if (i >= 0 && o.fill !== 'forwards' && o.fill !== 'both') list.splice(i, 1); end?.(); }; return a;
 }
 const halt = (el: Element) => { const l = acts.get(el); acts.delete(el); l?.forEach((a) => a.cancel()); };
 const busy = (el: Element) => !!acts.get(el)?.some((a) => a.playState === 'running' || a.pending);
 /** The numbers of a movement at this moment. They are read from its own keyframes, because the browser would have to work out the whole page to answer. */
 function stance(el: Element): number[] | undefined {
-  if (!busy(el)) return undefined; const a = [...acts.get(el)!].reverse().find((x) => x.playState === 'running' && plan.has(x));
+  if (!busy(el)) return undefined; const all = acts.get(el)!, a = [...all].reverse().find((x) => x.playState === 'running' && plan.has(x));
+  // A piece that only fades in has not moved: its style says already where it goes next, not where it is.
+  if (!a && !all.some((x) => x.playState === 'running' && moves.has(x))) return undefined;
   if (!a) { const w = (el as HTMLElement).offsetWidth || 1, m = new DOMMatrix(getComputedStyle(el).transform); return [(m.e / w) * 100, (m.f / w) * 100, (Math.atan2(m.b, m.a) * 180) / Math.PI, Math.hypot(m.a, m.b) || 1, Math.hypot(m.c, m.d) || 1]; }
   const { f, ms, wait } = plan.get(a)!, i = clamp(((+(a.currentTime ?? 0) - wait) / ms) * (f.length - 1), 0, f.length - 1), A = nums(f[Math.floor(i)]), B = nums(f[Math.ceil(i)]); return A.map((x, k) => lerp(x, B[k], i % 1));
 }
@@ -177,7 +179,15 @@ export class BoardFx {
   show() { const v = this.v; if (!v || this.scene.length || performance.now() < this.told || v.pos.king[v.pos.turn] < 0 || v.pos.legal().length) return; this.caught(v, v.pos.king[v.pos.turn], v.pos.inCheck(), 120, still(), null); }
 
   // ---- a new picture of the board ----
+  /** The position stands already. If showing the way to it fails, the pieces simply are where they belong, and the game goes on. */
   commit(v: View) {
+    try { this.change(v); } catch (e) {
+      console.error(e); this.v = v; this.drop = null; this.scene.forEach((x) => x.remove()); this.scene = []; this.finale = null; this.seen = new Map();
+      for (const o of v.list) { const el = this.el(o.key); if (!el) continue; for (const x of [el, ...el.children]) halt(x); this.free(el); this.seen.set(o.key, { key: o.key, s: o.s, p: o.p, at: v.xy(o.s), el, art: this.body(el).firstElementChild }); }
+      if (!v.quiet) stage = { fx: this, list: v.list, flip: v.flip };
+    }
+  }
+  private change(v: View) {
     const old = this.seen, was = this.v, first = !was, now = new Map<number, Seen>(), moved: { key: number; w: Seen; n: Seen }[] = [], born: Seen[] = [], grown: { w: Seen; n: Seen }[] = []; let gone: Seen[] = [];
     this.renew(); this.v = v;
     for (const o of v.list) {
