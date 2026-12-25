@@ -157,7 +157,7 @@ export class Puppet implements Actor {
   private goal(dt: number, still: boolean) {
     const g = this.g, w = this.nature, t = this.t, m = this.mood; Object.assign(g, REST); g.Y = g.X = g.roll = g.spin = g.air = g.hspin = g.ux = g.uy = g.ur = g.joy = 0;
     this.pose(g, m, t, still); if (!still) { this.live(g, dt, m); if (this.move) this.go(g, dt); if (this.words) this.speak(g, dt); }
-    if (this.clip) { const c = this.clip; c.t += dt * c.speed * (0.55 + 0.45 * w.q); if (c.t >= c.score.d) { this.clip = null; c.done(); this.busy(1.2); } else c.score.f(c.t, g, this, c.size); }
+    if (this.clip) { const c = this.clip; c.t += dt * c.speed * (0.55 + 0.45 * w.q); if (c.t >= c.score.d) { c.done(); this.busy(1.2); if (c.name === 'leave') { c.t = c.score.d - 0.01; c.score.f(c.t, g, this, c.size); /* and stays away */ } else this.clip = null; } else c.score.f(c.t, g, this, c.size); }
   }
   private pose(g: Pose, m: Mood, t: number, still: boolean) {
     const e = still ? 0 : 1; g.al = g.ar = this.nature.arms;
