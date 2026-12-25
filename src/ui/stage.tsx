@@ -38,9 +38,11 @@ let box: HTMLDivElement | undefined, holder: object | null = null, left = { at: 
 /** The drawing of the one who helps now. */
 export const guide = () => (holder && box?.isConnected ? box.querySelector('.figure:not(.out) .rig') : null);
 
+/** While somebody comes up or goes down, the ground hides what is below it. */
+let T = 0; const deep = (ms: number) => { box?.classList.add('moving'); clearTimeout(T); T = window.setTimeout(() => box?.classList.remove('moving'), ms); };
 function One({ f }: { f: Figure }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (f.fresh && !calm()) glide(ref.current!, 820, rise, f.id === 1 ? 260 : 170); }, []);
+  useLayoutEffect(() => { if (f.fresh && !calm()) { deep(1000); glide(ref.current!, 820, rise, 260); } }, []);
   useLayoutEffect(() => { if (f.out && !calm()) glide(ref.current!, 300, duck, 0, 'forwards'); }, [f.out]);
   return <div ref={ref} class={`figure ${f.out ? 'out' : ''}`}>{f.who && f.who !== 'me' ? <Critter kind={botById(f.who).animal} bare size="100%" mood={f.mood} talk={f.talk} {...WHOLE} /> : <Bird outfit={f.who ? me()!.outfit : PIP} round={false} size="100%" mood={f.mood} talk={f.talk} />}</div>;
 }
@@ -52,7 +54,7 @@ function Troupe() {
     const now = all.find((x) => !x.out); if (now && now.who === p.who) return now.mood === p.mood && now.talk === p.talk ? all : all.map((x) => (x === now ? { ...x, ...p } : x));
     if (now) setTimeout(() => set((x) => x.filter((y) => y.id !== now.id)), calm() ? 0 : 310); return [...all.filter((x) => x.out).slice(-1), ...(now ? [{ ...now, out: true, talk: false }] : []), { ...p, id: ids++, fresh: true }];
   });
-  again = () => { const el = box?.querySelector('.figure:not(.out)'); if (el && !calm()) glide(el, 820, rise, 240); };
+  again = () => { const el = box?.querySelector('.figure:not(.out)'); if (el && !calm()) { deep(1060); glide(el, 820, rise, 240); } };
   return <>{L.map((f) => <One key={f.id} f={f} />)}</>;
 }
 const Turf = ({ back }: { back?: boolean }) => <svg class={`turf ${back ? 'back' : ''}`} viewBox="0 0 200 46" aria-hidden="true">{back ? <path d="M6 40Q24 12 100 10t94 30q-90 12-188 0z" /> : <><path d="M10 38q22-9 40-6-3-9-8-13 10 3 13 12 2-10-1-17 9 7 8 17 26-4 52-1-3-9-9-13 11 2 14 13 2-9 0-15 8 6 7 16 20 0 44 7-80 14-160 0z" /></>}</svg>;
