@@ -1,0 +1,46 @@
+// Acting without a puppet: things and whole figures that hop, lean and duck as one body, and whose turn it is to do something.
+import { useEffect } from 'preact/hooks';
+import { calm, run } from './loop';
+import { Spring } from './spring';
+
+/** Does one thing after the other, on the shared clock. Times are in seconds. Returns a way to stop it. */
+export function beats(list: [number, () => void][]): () => void { let t = 0, i = 0; return run((dt) => { t += dt; while (i < list.length && t >= list[i][0]) list[i++][1](); return i < list.length; }); }
+
+export interface Pose { x?: number; y?: number; /** Degrees. */ r?: number; /** 0.1 is a tenth taller and thinner, -0.1 is pressed together. */ s?: number }
+/** A body that is moved as one piece by springs. It keeps its volume when it is pressed together or stretched. */
+export class Body {
+  x = new Spring(0, 2.6, 0.62); y = new Spring(0, 3.2, 0.55); r = new Spring(0, 2.4, 0.42); s = new Spring(0, 3.6, 0.3);
+  /** How high it is in the air during a hop, and how fast. */ private up = 0; private v = 0; private g = 0; private hit: (() => void) | undefined; private off: (() => void) | null = null; private stop: (() => void) | null = null;
+  constructor(public el: HTMLElement | SVGElement, private more = '') {}
+  private wake() { this.off ??= run((dt) => this.step(dt)); }
+  private step(dt: number) {
+    if (!this.el.isConnected) { this.off = null; return false; }
+    if (this.g) { this.v += this.g * dt; this.up += this.v * dt; if (this.up >= 0) { this.up = 0; this.g = 0; this.s.kick(-Math.min(5, this.v / 130)); const f = this.hit; this.hit = undefined; f?.(); } }
+    this.x.step(dt); this.y.step(dt); this.r.step(dt); this.s.step(dt); this.write();
+    if (this.g || !(this.x.rests(0.05) && this.y.rests(0.05) && this.r.rests(0.04) && this.s.rests(0.002))) return true; this.off = null; return false;
+  }
+  private write() { const h = 1 + Math.max(-0.4, Math.min(0.5, this.s.x + (this.g ? Math.min(0.12, Math.abs(this.v) / 2600) : 0))); this.el.style.transform = `translate(${this.x.x.toFixed(2)}px,${(this.y.x + this.up).toFixed(2)}px) rotate(${this.r.x.toFixed(2)}deg) scale(${(1 / Math.sqrt(h)).toFixed(4)},${h.toFixed(4)})${this.more}`; }
+  /** Goes there, in its own soft way. What is not named stays. */
+  to(p: Pose) { for (const k of ['x', 'y', 'r', 's'] as const) if (p[k] !== undefined) this[k].to = p[k]!; this.wake(); return this; }
+  kick(p: Pose) { for (const k of ['x', 'y', 'r', 's'] as const) if (p[k] !== undefined) this[k].kick(p[k]!); this.wake(); return this; }
+  set(p: Pose) { for (const k of ['x', 'y', 'r', 's'] as const) if (p[k] !== undefined) this[k].set(p[k]!); this.write(); return this; }
+  /** Bends down first, flies up `h` pixels and is back after `sec`. `x` is where it comes down. */
+  hop(h: number, sec = 0.42, x?: number, hit?: () => void) { if (calm()) return this; this.stop?.(); this.to({ s: -0.15 }); this.stop = beats([[0.11, () => { this.s.to = 0; this.s.kick(2.4); this.up = -0.01; this.v = (-4 * h) / sec; this.g = (8 * h) / sec / sec; this.hit = hit; if (x !== undefined) this.x.to = x; this.wake(); }]]); return this; }
+  free() { this.off?.(); this.stop?.(); this.off = null; }
+}
+
+// ---- whose turn it is ----
+interface Turn { el: Element; /** Starts it and says how many seconds it takes. */ play: () => number; last: number; often: number }
+const turns = new Set<Turn>(); let on = false, wait = 1.6, playing: Turn | null = null;
+/** Somebody did something: the next little scene waits. */
+export const hush = (sec = 2.5) => { wait = Math.max(wait, sec); };
+function next(dt: number): boolean {
+  if (!turns.size) { on = false; return false; } if ((wait -= dt) > 0) return true; playing = null; wait = 1; if (document.querySelector('.veil')) return true;
+  const now = performance.now(), here = [...turns].filter((t) => { const r = t.el.getBoundingClientRect(); return r.width && r.top > -r.height * 0.3 && r.bottom < innerHeight + r.height * 0.3; }); if (!here.length) return true;
+  // Whoever has waited longest comes first, but not always in the same order.
+  playing = here.sort((a, b) => (now - b.last) * b.often * (0.7 + Math.random() * 0.6) - (now - a.last) * a.often * (0.7 + Math.random() * 0.6))[0]; playing.last = now; wait = playing.play() + 0.7 + Math.random() * 1.5; return true;
+}
+/** Things on a page that can do something by themselves take turns, so that there is one thing to look at and never two. Only what can be seen gets a turn. */
+export function useTurn(el: () => Element | null | undefined, play: () => number, often = 1, deps: unknown[] = []) {
+  useEffect(() => { const e = el(); if (!e || calm()) return; const t: Turn = { el: e, play, last: performance.now() - 20000 * Math.random(), often }; turns.add(t); if (!on) { on = true; wait = 1.4; run(next); } return () => { turns.delete(t); }; }, deps);
+}

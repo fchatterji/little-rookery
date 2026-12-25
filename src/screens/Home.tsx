@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Btn, Bar, Sheet, Say, ReadPage } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Piece } from '../ui/pieces';
-import { useCount, burst, fly, middle, calm } from '../ui/motion';
-import { Bird, Critter } from '../ui/critters';
-import { WORLDS, Backdrop, Spot } from '../content/worlds';
+import { useCount, burst, fly, middle } from '../ui/motion';
+import { WORLDS } from '../content/worlds';
 import { RANKS } from '../content/lessons';
-import { NestEgg } from '../ui/small';
 import { Twigs } from '../ui/nest';
+import { Tree, Sky, Meadow, School, Gate, Table, Playhouse, Glow } from '../ui/hometree';
+import { NestBird, useNest } from '../ui/nestbird';
+import { Ambience } from '../anim/ambience';
 import { Chick, EggPic, Hatching } from '../ui/hatching';
 import { nextLesson, nextTest, currentWorld, suggested, pawnsFirst, playLink, eggReady, nextUp, piecesKnown } from '../core/pace';
 import { useMe, useStore, update, updateSave, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
@@ -24,47 +24,6 @@ export function Purse({ p, nav }: { p: Profile; /** The one in the menu, which i
   return <span class="purse"><span title="Stars" aria-label={`${p.stars} stars`} class={s < p.stars ? 'up' : ''}><Icon n="star" size={20} class="gold" />{s}</span><a href="#/shop" aria-label={`${p.gems} gems. Open the shop`} class={g < p.gems ? 'up' : ''}><Icon n="gem" size={20} class="blue" />{g}</a></span>;
 }
 
-// ---- the rook tree ----
-type Dots = [number, number, number][];
-const Leaves = ({ d, f, o }: { d: Dots; f: string; o?: number }) => <g fill={f} opacity={o}>{d.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>;
-const BACK: Dots = [[600, 112, 92], [505, 124, 84], [698, 122, 86], [415, 158, 78], [788, 156, 80], [322, 186, 70], [880, 184, 74], [228, 202, 64], [974, 200, 66], [132, 212, 58], [1070, 210, 60], [44, 224, 50], [1158, 220, 54], [560, 205, 88], [648, 204, 88], [455, 226, 58], [752, 224, 58]];
-const MID: Dots = [[588, 104, 66], [492, 112, 58], [686, 112, 60], [402, 146, 54], [778, 144, 56], [308, 174, 48], [868, 172, 50], [214, 190, 44], [962, 188, 46], [118, 202, 38], [1058, 200, 40], [600, 176, 70]];
-const LIGHT: Dots = [[566, 82, 24], [474, 92, 20], [668, 90, 22], [386, 128, 18], [762, 124, 20], [292, 158, 16], [852, 156, 17], [200, 176, 14], [946, 174, 15], [640, 66, 12], [520, 74, 10]];
-/** The top of the tree: a fork with branches to both sides, and leaves. */
-const CROWN = <svg class="crown" viewBox="0 0 1200 460" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><Leaves d={BACK} f="var(--leaf-d)" />
-  <path d="M524 462C531 404 512 348 412 308 300 264 150 264-20 244V222C150 236 320 230 432 268 502 292 540 300 566 288 560 252 520 212 468 170L482 158C542 196 590 236 600 286 612 236 660 196 718 158L732 170C680 212 640 252 634 288 660 300 698 292 768 268 880 230 1050 236 1220 222V244C1050 264 900 264 788 308 688 348 669 404 676 462Z" fill="var(--bark)" /><path d="M556 462q8-90-24-120M620 462q-6-80 26-124M588 462q2-60-4-110M300 254q60 6 110 30M900 254q-60 6-110 30" fill="none" stroke="var(--bark-d)" stroke-width="5" stroke-linecap="round" />
-  <Leaves d={MID} f="var(--leaf)" /><Leaves d={LIGHT} f="var(--leaf-l)" o={0.75} />
-  <g fill="var(--apple)">{[[440, 176], [742, 176], [350, 206], [840, 210], [250, 226], [1000, 220], [532, 60], [716, 74]].map(([x, y]) => <g><circle cx={x} cy={y} r="9" /><circle cx={x - 3} cy={y - 3} r="2.500" fill="#fff" opacity=".6" /></g>)}</g></svg>;
-const Tuft = ({ c }: { c: string }) => <svg class={`tuft ${c}`} viewBox="0 0 160 130" aria-hidden="true"><Leaves d={[[50, 60, 44], [98, 52, 48], [70, 88, 36], [120, 84, 32]]} f="var(--leaf)" /><Leaves d={[[42, 46, 16], [92, 34, 20]]} f="var(--leaf-l)" o={0.75} /></svg>;
-const Cloud = ({ c }: { c: string }) => <svg class={`cloud ${c}`} viewBox="0 0 160 60" aria-hidden="true"><path d="M22 54Q2 54 4 40q2-12 18-11Q28 6 52 10q12-14 32-6 14 6 16 18 14-8 26 2 8 8 6 14 20-2 20 10 0 8-12 8z" fill="#fff" /></svg>;
-const Sky = ({ time }: { time: string }) => <div class="heaven" aria-hidden="true"><i class="sun" />{(time === 'night' || time === 'dusk') && <svg class="stars-bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice">{Array.from({ length: 34 }, (_, i) => <circle cx={(i * 137.5) % 400} cy={(i * 61.7) % 290} r={0.8 + (i % 3) * 0.5} fill="#fff" opacity={0.4 + (i % 3) * 0.25} />)}</svg>}<Cloud c="a" /><Cloud c="b" /><Cloud c="d" /><svg class="far" viewBox="0 0 1200 300" preserveAspectRatio="none"><path d="M0 120Q150 20 330 90T680 70 980 60 1200 110V300H0z" fill="var(--far)" /><path d="M0 190Q220 90 460 160T860 130 1200 180V300H0z" fill="var(--mid)" /></svg></div>;
-
-const O = { stroke: '#22304a', 'stroke-width': 2.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
-/** The school in the tree. The board shows what the next lesson is about. */
-function School({ rank, icon }: { rank: number; icon: string }) {
-  return <svg viewBox="0 0 200 172" class="art school" aria-hidden="true"><g {...O}>
-    <path d="M22 158l22 14M178 158l-22 14" stroke-width="6" stroke="#7a5238" />
-    <path d="M36 152V86h100v66z" fill="#f7e3c2" /><path d="M36 102h100M36 120h100M36 136h100" stroke="#e0c396" stroke-width="2" /><path d="M66 52V26h34v26z" fill="#f2d6a8" /><g class="bell" style={{ transformOrigin: '83px 30px' }}><path d="M75 47q2-4 2-9 0-7 6-7t6 7q0 5 2 9z" fill="#f5b52e" /><circle cx="83" cy="49" r="2.500" fill="#c98612" /></g><path d="M58 28L83 6l25 22z" fill="#c5432f" /><path d="M83 6V-4" /><path class="flag" style={{ transformOrigin: '83px 0px' }} d="M83-5q8-4 14 0t10-1v9q-6 3-11 0t-13 1z" fill="#ffc93c" />
-    <path d="M22 90L86 42l64 48z" fill="#d9482f" /><path d="M52 90q8 8 16 0 8 8 16 0 8 8 16 0 8 8 16 0" fill="none" stroke="#a83423" /><path d="M22 90h128" />
-    <path class="pane" d="M100 152v-28a11 11 0 0 1 22 0v28z" fill="#7a4a2a" /><circle cx="117" cy="138" r="1.800" fill="#ffc93c" /><circle cx="68" cy="118" r="21" fill="var(--lamp)" /></g><g class="peek" transform="translate(50 100)"><NestEgg i={rank} size={36} /></g><circle cx="68" cy="118" r="21" fill="none" {...O} />
-    <g {...O}><path d="M150 152l8-52M192 152l-8-52" stroke="#9a6331" stroke-width="5" /><path d="M148 98h46v34h-46z" fill="#2f5d55" /><path d="M148 98h46v34h-46z" fill="none" stroke="#c98a45" stroke-width="3.500" /></g><g class="chalk" style={{ color: '#fff' }}><svg x="157" y="101" width="28" height="28" viewBox="0 0 24 24">{/^p[1-6]$/.test(icon) ? <Piece p={+icon[1]} set="storybook" /> : <Icon n={icon} size={24} />}</svg></g>
-    <g {...O}><path d="M4 152h192v10H4z" fill="#b98049" /><path d="M40 152v10M84 152v10M128 152v10M166 152v10" stroke-width="2" /></g></svg>;
-}
-/** A round gate. Through it you see the world where the journey goes on. */
-const Gate = ({ w, i, lit, done = false }: { w: number; i: number; lit: number; done?: boolean }) => <div class="art port" aria-hidden="true"><div class="hole"><Backdrop w={w} lit={lit} class="view" /><Spot w={w} i={i} lit={done} size="100%" /></div><svg viewBox="0 0 200 172"><g {...O}>
-  <path d="M4 152h192v10H4zM22 162l22 10M178 162l-22 10" fill="#b98049" /><circle cx="100" cy="84" r="73" fill="none" stroke-width="16" /><circle cx="100" cy="84" r="73" fill="none" stroke="#a9795a" stroke-width="10.500" />{Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return <path d={`M${100 + c * 68} ${84 + s * 68}L${100 + c * 78} ${84 + s * 78}`} stroke="#6f4a2e" stroke-width="2.200" />; })}
-  {[[24, 34], [176, 34]].map(([x, y], k) => <g class="swing" style={{ transformOrigin: `${x}px ${y}px`, animationDelay: `${-k * 1.3}s` }}><path d={`M${x} ${y}v12`} /><path d={`M${x - 9} ${y + 14}h18l3 6-3 18h-18l-3-18z`} fill="var(--lamp)" class="lamp" /><path d={`M${x - 9} ${y + 14}h18l-5-6h-8zM${x - 9} ${y + 38}h18`} fill="#39435f" /></g>)}</g>
-  <g fill="#6fb05a"><path d="M34 120q-14 4-16 16 14 0 16-16zM40 132q-6 12 2 20 10-10-2-20zM166 120q14 4 16 16-14 0-16-16zM160 132q6 12-2 20-10-10 2-20zM62 22q-14-6-20 4 12 8 20-4z" /></g></svg></div>;
-/** A stump with a board, and a friend who is waiting behind it. */
-const Table = ({ kind, mood }: { kind: string; mood?: 'think' }) => <div class="art table-art" aria-hidden="true"><Critter kind={kind} bare size="68%" mood={mood} /><svg viewBox="0 0 200 172"><g {...O}><path d="M58 138h84l10 34H48z" fill="#94653f" /><path d="M76 142l-4 28M100 142v28M124 142l4 28" stroke="#6f4a2e" stroke-width="2.400" /><path d="M38 112h124l24 28H14z" fill="#fdf3d3" /></g>
-  <g fill="#6d9a57">{[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3, 4, 5].filter((c) => (r + c) % 2).map((c) => { const y0 = 112 + r * 7, x = (cc: number, rr: number) => 38 - rr * 6 + (cc * (124 + rr * 12)) / 6; return <path d={`M${x(c, r)} ${y0}L${x(c + 1, r)} ${y0}L${x(c + 1, r + 1)} ${y0 + 7}L${x(c, r + 1)} ${y0 + 7}z`} />; }))}</g><path d="M38 112h124l24 28H14zM14 140v5h172v-5" fill="none" {...O} />
-  <svg x="26" y="86" width="42" height="42"><Piece p={4} set="storybook" /></svg><svg x="66" y="98" width="38" height="38"><Piece p={1} set="storybook" /></svg><svg x="112" y="94" width="38" height="38"><Piece p={9} set="storybook" /></svg><svg x="140" y="84" width="42" height="42"><Piece p={14} set="storybook" /></svg></svg></div>;
-
-/** The small theatre: a stage on a branch, with the king in the light. */
-const Playhouse = () => <svg viewBox="0 0 200 172" class="art" aria-hidden="true"><g {...O}><path d="M4 152h192v10H4zM24 162l22 10M176 162l-22 10" fill="#b98049" /><path d="M28 50h144v102H28z" fill="#3a2f6b" /><path d="M100 50L62 144h76z" fill="#ffe9a8" stroke="none" opacity=".5" /><ellipse cx="100" cy="143" rx="42" ry="7" fill="#ffe9a8" stroke="none" opacity=".8" /></g><svg x="66" y="76" width="68" height="68"><Piece p={6} set="friends" /></svg><g {...O}>
-  <path d="M28 50h40q2 58-26 74l4 28H28zM172 50h-40q-2 58 26 74l-4 28h18z" fill="#d23f45" /><path d="M42 54q2 40-8 62M54 54q0 32-10 52M158 54q-2 40 8 62M146 54q0 32 10 52" fill="none" stroke="#9d2733" stroke-width="2.4" /><path d="M38 124l8 2M162 124l-8 2" stroke="#ffc93c" stroke-width="5" />
-  <path d="M16 54Q100-14 184 54z" fill="#6d3f9c" /><path d="M20 52h160v6q-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0z" fill="#d23f45" stroke="#22304a" /><path d="M100 24l4 8 9 1-6.500 6 1.600 9-8.100-4.400-8.100 4.400 1.600-9-6.500-6 9-1z" fill="#ffc93c" stroke-width="2" /><path d="M20 152v-9h160v9" fill="#8a5a34" /></g><g fill="#ffe08a" class="lamps">{[36, 62, 88, 112, 138, 164].map((x) => <circle cx={x} cy="148" r="3" />)}</g><g fill="#6fb05a"><path d="M22 50q-16-4-20 8 14 6 20-8zM30 38q-12-10-20-2 8 12 20 2zM178 50q16-4 20 8-14 6-20-8zM170 38q12-10 20-2-8 12-20 2z" /></g></svg>;
-
 /** What the child saw on the last visit, to show what has grown since. Only for looks, so it is not part of the save. */
 const SEEN = 'little-rookery-seen';
 function grewSince(p: Profile, lv: number): number { try { const s = JSON.parse(localStorage.getItem(SEEN) || '{}'), was = s[p.id]; if (was !== lv) localStorage.setItem(SEEN, JSON.stringify({ ...s, [p.id]: lv })); return typeof was === 'number' && was < lv ? was : 0; } catch { return 0; } }
@@ -73,33 +32,30 @@ const timeOf = (h: number) => (h < 5 || h >= 21 ? 'night' : h < 8 ? 'dawn' : h <
 
 export function Home() {
   const p = useMe(), s = useStore(), l = nextLesson(p), t = nextTest(p), w = currentWorld(p), b = suggested(p), pawns = pawnsFirst(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = eggReady(p), done = p.egg === today(); const [egg, setEgg] = useState(0), out = done && !egg; useInstall(); const [ios, setIos] = useState(false);
-  const h = new Date().getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening', time = timeOf(h);
+  const clock = new Date(), h = clock.getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening', time = timeOf(h);
   const hatch = () => { const g = 8 + Math.floor(Math.random() * 13); update((q) => { if (q.egg === today()) return; q.egg = today(); q.gems += g; }); setEgg(g); };
   const visit = Object.keys(p.lessons).length + p.solved + p.games.length, bot = p.current ? BOT(p.current.bot) : b, n = p.worlds[w], up = nextUp(p)?.to ?? '', known = piecesKnown(p), all = n >= 30, badges = Object.keys(p.badges).length;
   // A new child starts with lessons, so they stand first, and the signs come up when there is something behind them.
   const more = s.profiles.length === 1 && !s.moreHint && visit > 0;
   const goals = known ? GOALS : [GOALS[1], GOALS[2], GOALS[0]];
   const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${ready ? 'Your egg is ready to hatch!' : done ? 'What shall we play?' : l ? (visit ? `Your next lesson is: ${l.name}. It is in the red school.` : 'Tap the red school to start your first lesson.') : t >= 0 ? `You are ready for the ${RANKS[t].name} test. It is in the red school.` : 'What shall we play today?'}`; });
-  const [air, setAir] = useState(!!hi && !calm()); useEffect(() => { if (!air) return; const t = setTimeout(() => setAir(false), 860); return () => clearTimeout(t); }, []);
-  const nest = useRef<HTMLDivElement>(null), [grew] = useState(() => grewSince(p, lv.level)), [bubble, setBubble] = useState(''), [doze, setDoze] = useState(false), off = useRef(0), nap = useRef(0);
+  const nest = useRef<HTMLDivElement>(null), rocker = useRef<HTMLDivElement>(null), [grew] = useState(() => grewSince(p, lv.level)), [bubble, setBubble] = useState(''), off = useRef(0); useNest(rocker);
   const note = (x: string, ms = 2000) => { setBubble(x); clearTimeout(off.current); off.current = window.setTimeout(() => setBubble(''), ms); };
-  // The nest shows what is new, and a bird that nobody touches for a while falls asleep.
+  // The nest shows what is new.
   useEffect(() => {
     const T = grew ? [setTimeout(() => { note(`Our nest grew! Level ${lv.level}`, 4200); sfx('lantern'); const m = middle(nest.current); burst(m, { n: 16, r: 120, size: 22 }); }, 900)] : [];
-    const wake = () => { setDoze(false); clearTimeout(nap.current); nap.current = window.setTimeout(() => setDoze(true), 40000); }; wake(); document.addEventListener('pointerdown', wake, { passive: true });
-    return () => { T.forEach(clearTimeout); clearTimeout(nap.current); clearTimeout(off.current); document.removeEventListener('pointerdown', wake); };
+    return () => { T.forEach(clearTimeout); clearTimeout(off.current); };
   }, []);
   const goalTo = (k: string, to: string) => (k === 'games' ? (p.current ? '#/game' : `#${playLink(p)}`) : to);
   return (
     <main class={`page home ${time}`}>{hi && <Say text={hi} />}
-      <Sky time={time} /><div class="tree" aria-hidden="true"><i class="trunk" />{CROWN}<Tuft c="a" /><Tuft c="b" /></div><div class="meadow" aria-hidden="true">{MEADOW}</div>
-      {(time === 'night' || time === 'dusk') && <div class="flies" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</div>}
+      <Glow /><Sky time={time} hour={h + clock.getMinutes() / 60} /><Tree /><Meadow /><Ambience kind={time} class="in-air" seats={seats} />
       <div class="home-land">
         <header class="hello"><h1>{hello}, {p.name}!</h1><PlayerChip p={p} /><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
-        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><Twigs lining={p.outfit.nest} />
-          <button type="button" class={`nest-bird ${hi ? 'lands' : ''}`} aria-label="My bird" onClick={() => note(HEY[Math.floor(Math.random() * HEY.length)])}><Bird outfit={p.outfit} round={false} size="100%" mood={doze ? 'sleep' : grew > 0 && bubble ? 'cheer' : 'happy'} talk={!!bubble} move={air ? 'fly' : undefined} /></button>
+        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><div class="rocker" ref={rocker}><Twigs lining={p.outfit.nest} />
+          <NestBird outfit={p.outfit} lands={!!hi} mood={grew > 0 && bubble ? 'cheer' : undefined} talk={!!bubble} night={time === 'night'} egg={!done} onTap={() => note(HEY[Math.floor(Math.random() * HEY.length)])} />
+          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <span class="egg-in"><EggPic n={dn} /></span>}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} /></div>
           {bubble && <span class="chirp" role="status">{bubble}</span>}
-          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <EggPic n={dn} />}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} />
           <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <span class="tag warm" role="img" aria-label={`Egg: ${Math.min(2, dn)} of 2 done`}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</span>}</div>
         </section>
         <nav class="places" aria-label="Where to go">
@@ -120,7 +76,7 @@ export function Home() {
   );
 }
 const Plank = ({ to, icon, c, t, d, done }: { to: string; icon: string; c: string; t: string; d: string; done?: boolean }) => <a class="plank" href={to} style={{ '--c': c }} onClick={() => sfx('tap')}><Icon n={icon} size={28} /><span><b>{t}</b><small>{d}</small></span>{done && <Icon n="check" class="done" />}</a>;
-/** Grass, flowers and a small path in front of the tree. */
-const MEADOW = <><svg class="rise" viewBox="0 0 1200 90" preserveAspectRatio="none"><path d="M0 60Q200 0 460 34T900 30 1200 50V90H0z" fill="var(--grass)" /></svg><div class="lawn">{[[6, 8, '#fff'], [14, 34, '#ffd166'], [90, 14, '#f48fb1'], [82, 46, '#fff'], [3, 62, '#f48fb1'], [95, 70, '#ffd166'], [47, 90, '#fff'], [22, 82, '#c9a5ee'], [70, 88, '#c9a5ee']].map(([x, y, c]) => <svg viewBox="0 0 24 34" style={{ left: x + '%', top: y + '%' }}><path d="M12 34V14M12 28q-7 0-8-6M12 30q7 0 8-6" stroke="var(--stem)" stroke-width="2.500" fill="none" stroke-linecap="round" /><g fill={c as string}><circle cx="12" cy="6" r="4" /><circle cx="6.500" cy="10" r="4" /><circle cx="17.500" cy="10" r="4" /><circle cx="8.500" cy="15.500" r="4" /><circle cx="15.500" cy="15.500" r="4" /></g><circle cx="12" cy="11" r="3.200" fill="#f5b52e" /></svg>)}</div></>;
+/** Where a butterfly can sit down: on the edge of a sign, or of the nest. */
+const seats = () => [...document.querySelectorAll('.home .sign, .home .nest-front, .home .today')].flatMap((e, i) => { const r = e.getBoundingClientRect(); return [{ x: r.left + r.width * (0.2 + 0.6 * ((i * 0.37) % 1)), y: r.top - (i ? 2 : -12) }]; });
 
 export const Logo = () => <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6f66" /><path d="M16 14h7v5h5v-5h8v5h5v-5h7v13q0 4-4 4H20q-4 0-4-4z" fill="#ffc93c" /><path d="M21 31h22l3 19H18z" fill="#fff3d9" /><circle cx="28" cy="39" r="2.600" fill="#22304a" /><circle cx="36" cy="39" r="2.600" fill="#22304a" /><path d="M28.500 43h7L32 48z" fill="#ef6351" /></svg>;
