@@ -94,7 +94,7 @@ export function Side({ who = '', q, full, few, text, children, inside, at, mood 
   useLayoutEffect(() => { if (v.text === text && v.q === q && v.cls === cls) return; const go = () => { setAsks(false); show({ text, q, cls, inside }); }, ms = lands - performance.now() + (text === undefined ? QUIET : 0); if (ms <= 0) return go(); const t = setTimeout(go, ms + 20); return () => clearTimeout(t); }, [text, q, cls]);
   useLayoutEffect(() => { fit(ref.current!, full); }, [full]);
   // Where an answer and the question do not fit on the page together, the answer comes first, and then the question once more. The buttons must not move or leave the page.
-  useLayoutEffect(() => { const el = ref.current!; el.classList.remove('tight'); if (!asks && full && v.q && over(el)) { el.classList.add('tight'); const t = setTimeout(() => setAsks(true), answerMs(v.text ?? '') + 1400); stay(el); return () => clearTimeout(t); } stay(el); }, [mute, words, q2, few, full, v.cls]);
+  useLayoutEffect(() => { const el = ref.current!; el.classList.remove('tight'); if (over(el)) fit(el, full); if (!full && v.q && over(el)) el.classList.add('tight'); if (!asks && full && v.q && over(el)) { el.classList.add('tight'); const t = setTimeout(() => setAsks(true), answerMs(v.text ?? '') + 1400); stay(el); return () => clearTimeout(t); } stay(el); }, [mute, words, q2, few, full, v.cls]);
   useEffect(() => { if (words !== undefined && speak && !asks && !onSpeak) autoSay(read ?? words); }, [v.text]);
   // Glad or surprised when the piece is down, not while it is still on its way.
   useEffect(() => {
