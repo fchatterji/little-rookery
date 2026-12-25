@@ -57,6 +57,12 @@ function end() {
   if (old) { const o = old; old = null; Element.prototype.remove.call(o); }
   if (now) { const n = now; now = null; open(n); ROOT.classList.remove('turning'); ROOT.style.scrollbarGutter = ''; if (spot) scrollTo(0, spot); spot = 0; }
 }
+/** The page becomes something else but keeps its address: a lesson its end, a test its result. What was there is pulled up like a curtain, and the new thing stands behind it. Call it just before the change. */
+export function lift() {
+  const p = page(); if (calm() || !HAS || !p) return; const r = p.getBoundingClientRect(), y = scrollY, g = p.cloneNode(true) as HTMLElement; g.classList.add('pg-old', 'pg-top', 'pg-still'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('inert', ''); g.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+  g.style.cssText = `position:fixed;top:0;left:${r.left}px;width:${r.width}px`; p.parentElement!.append(g); shut(g, y); scrollTo(0, 0); const ms = 520;
+  g.animate([{ transform: 'none', easing: 'cubic-bezier(.3, 0, .5, 1)' }, { transform: 'translateY(14px)', offset: 0.2, easing: 'cubic-bezier(.6, 0, .8, .7)' }, { transform: `translateY(${-innerHeight - 60}px)` }], { duration: ms, fill: 'forwards' }); setTimeout(() => g.remove(), ms - 10);
+}
 const cssQuote = (s: string) => s.replace(/["\\]/g, '\\$&');
 /** The new page is there and nothing of it has been seen yet. */
 export function turn(way: Turn, from: string, to: string, row: Turn = null) {
@@ -99,6 +105,8 @@ export function turn(way: Turn, from: string, to: string, row: Turn = null) {
 const seen = new Set<string>(); let fresh = true;
 /** The first time a page is seen, its list comes in as a wave. */
 export const visit = (k: string) => { fresh = !seen.has(k); seen.add(k); };
+/** True while a page is being built that has not been seen before. */
+export const isFresh = () => fresh;
 const LIST = '.cards, .ranks, .worlds, .bots, .items, .badges, .glist, .leaves, .words, .mtiles, .places, .planks, .who, .options, .children, .tiles';
 /** What is on the page follows it: the further down, the later, and it swings a little too far. */
 function trailing(p: HTMLElement, d: number) {

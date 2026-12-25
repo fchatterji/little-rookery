@@ -3,8 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Icon } from './icons';
 import { Bird, Critter, PIP, type Mood } from './critters';
-import { useTalk, useSeen, calm, burst, middle } from './motion';
-import { lean, rest, type Turn } from '../anim/turn';
+import { useTalk, useSeen, calm } from './motion';
+import { lean, rest, isFresh, type Turn } from '../anim/turn';
+import { glide, pose } from '../anim/keys';
+import { burst, mid } from '../anim/particles';
+import { feel, hit, HIT, jump, mark, party, slam, starAt } from '../anim/joy';
+import { lookAt, perform } from '../anim/actor';
 import { sfx, say, sayList, hush, canSpeak, autoSay } from '../core/sound';
 import { leaving, me, updateSave, type Outfit } from '../state/store';
 
@@ -70,46 +74,47 @@ export function Pip({ text, onSpeak, mood = 'happy', speak = true, read, childre
       <div class="bubble"><p aria-live="polite"><span key={text} class="line">{rich(text)}</span></p>{children}{canSpeak && <button type="button" class={`speak ${talk ? 'on' : ''}`} aria-label="Read aloud" onClick={() => { setAgain(again + 1); if (onSpeak) onSpeak(); else say(read ?? text); }}><Icon n="sound" size={20} /></button>}</div></div>
   );
 }
-/** The bird of the child, happy about something that is finished. With rays when it is worth a party. */
-export const Cheer = ({ outfit, rays = true }: { outfit: Outfit; rays?: boolean }) => <div class="cheer-spot">{rays && <i class="sunrays" />}<Bird outfit={outfit} round={false} size="100%" mood="cheer" /></div>;
-/** Big stars land one after the other. */
-export function Stars({ n, of = 3, size = 22, land = size >= 44 }: { n: number; of?: number; size?: number; land?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (!land) return; if (calm()) { if (n) sfx('star'); return; } const T = Array.from({ length: n }, (_, i) => setTimeout(() => { sfx('star'); burst(middle(ref.current?.children[i]), { r: size * 0.9, size: size * 0.28 }); }, 640 + i * 380)); return () => T.forEach(clearTimeout); }, []);
-  return <span ref={ref} class={`stars ${land ? 'land' : ''}`} role="img" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <svg key={i} viewBox="0 0 24 24" width={size} height={size} class={i < n ? 'on' : ''}><path d="M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z" />{land && i < n && <path class="lit" style={{ animationDelay: `${0.42 + i * 0.38}s` }} d="M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z" />}</svg>)}</span>;
-}
-export function Bar({ v, max, color, label }: { v: number; max: number; color?: string; label?: string }) {
-  return <div class="bar" role="progressbar" aria-label={label ?? 'Progress'} aria-valuenow={Math.min(v, max)} aria-valuemin={0} aria-valuemax={max}><i style={{ transform: `translateX(${Math.min(100, (100 * v) / Math.max(1, max)) - 100}%)`, background: color }} /></div>;
-}
-export function Sheet({ children, onClose, label, wide }: { children: ComponentChildren; onClose?: () => void; label: string; wide?: boolean }) {
+/** The bird of the child, happy about something that is finished. With rays when it is worth a party. With `at` Pip flies in, and at that moment the two clap wings. */
+export function Cheer({ outfit, rays = true, at = 0 }: { outfit: Outfit; rays?: boolean; at?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null; const el = ref.current!; (el.querySelector<HTMLElement>('.btn.main, .btn.gold') ?? el.querySelector<HTMLElement>('.btn, input') ?? el).focus();
-    const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.();
-      if (e.key === 'Tab') { const f = [...el.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input,select,textarea')]; if (!f.length) return; const a = document.activeElement; if (!el.contains(a)) { e.preventDefault(); f[0].focus(); } else if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
-    };
-    document.addEventListener('keydown', k); return () => { document.removeEventListener('keydown', k); prev?.focus?.(); };
+    if (calm()) return; const [me, pal] = [...ref.current!.querySelectorAll('.chum')], T: number[] = [], soon = (ms: number, f: () => void) => T.push(window.setTimeout(f, ms));
+    glide(me, (k) => ({ translate: `0 ${(130 * (1 - k)).toFixed(1)}px`, scale: `${(1 - 0.1 * (1 - k)).toFixed(3)} ${(1 + 0.16 * (1 - k)).toFixed(3)}`, opacity: Math.min(1, k * 4) }), { hz: 2.8, z: 0.46 }); soon(60, () => perform(me, 'cheer'));
+    if (!at) { jump(me, 26, 620, 2); return () => T.forEach(clearTimeout); }
+    // Pip comes over in a bow and lands beside the bird.
+    pose(pal, [{ translate: '64vw -36vh', rotate: '-24deg', easing: 'cubic-bezier(.3, .1, .5, 1)' }, { translate: '16px -64px', rotate: '-9deg', offset: 0.6, easing: 'cubic-bezier(.5, 0, .9, .5)' }, { translate: '0 0', rotate: '0deg', scale: '1.14 .84', offset: 0.82, easing: 'ease-out' }, { translate: '0 0', rotate: '0deg', scale: '1 1' }], 780, { delay: at - 1010, fill: 'backwards' }); soon(at - 1010, () => { perform(pal, 'land'); lookAt(me, pal ?? null, 1400); });
+    const clap = (e: Element | undefined, s: number) => pose(e, [{ translate: '0 0', rotate: '0deg', scale: '1 1', easing: 'ease-in-out' }, { translate: `${-7 * s}px 0`, rotate: `${-7 * s}deg`, scale: '1.07 .88', offset: 0.24, easing: 'cubic-bezier(.2, .7, .5, 1)' }, { translate: `${5 * s}px -34px`, rotate: `${10 * s}deg`, scale: '.95 1.08', offset: 0.46, easing: 'cubic-bezier(.5, 0, .9, .5)' }, { translate: `${-3 * s}px 0`, rotate: '0deg', scale: '1.12 .85', offset: 0.74, easing: 'ease-out' }, { translate: '0 0', rotate: '0deg', scale: '1 1' }], 720, { delay: at - 330 });
+    clap(me, 1); clap(pal, -1); soon(at, () => { const p = mid(ref.current, 0.98, 0.32); mark(p, 34); burst(p, { kind: 'feather', n: 7, speed: 330, fan: 220 }); feel('pop'); perform(me, 'cheer'); perform(pal, 'cheer'); }); jump(me, 22, at + 640, 2); jump(pal, 16, at + 760, 2);
+    return () => T.forEach(clearTimeout);
   }, []);
-  // On its way out a picture of the sheet stays for a moment. It cannot be touched and holds nothing up.
-  useLayoutEffect(() => { const v = ref.current!.parentElement!; return () => { if (calm() || !v.isConnected || v.closest('.pg-old')) return; const g = v.cloneNode(true) as HTMLElement; g.className = 'veil gone'; g.firstElementChild!.className = 'sheet-gone' + (wide ? ' wide' : ''); g.setAttribute('aria-hidden', 'true'); g.inert = true; g.querySelectorAll('[role],[id]').forEach((e) => { e.removeAttribute('role'); e.removeAttribute('id'); }); g.querySelectorAll('.confetti').forEach((e) => e.remove()); document.body.append(g); setTimeout(() => g.remove(), 200); }; }, []);
-  return <div class="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}><div ref={ref} class={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>{onClose && <button type="button" class="x" aria-label="Close" onClick={onClose}><Icon n="close" size={20} /></button>}{children}</div></div>;
+  return <div ref={ref} class={`cheer-spot ${at ? 'two' : ''}`}>{rays && <i class="sunrays" />}<span class="chum"><Bird outfit={outfit} round={false} size="100%" mood="cheer" /></span>{at > 0 && <span class="chum pal"><Bird outfit={PIP} round={false} size="100%" mood="cheer" /></span>}</div>;
 }
-const CONF = ['#ef6351', '#f5a524', '#ffd84d', '#5fae54', '#3a86c8', '#9a62c7', '#f48fb1'];
-/** Two poppers, one from each side. Paper, streamers, stars and small feathers fly up, slow down and flutter to the ground. */
-export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) {
-  const ref = useRef<HTMLDivElement>(null), bits = useRef(Array.from({ length: n }, (_, i) => ({ c: CONF[i % 7], k: i % 9 === 0 ? 'star' : i % 7 === 0 ? 'plume' : i % 5 === 0 ? 'curl' : 'paper', w: 8 + Math.random() * 7 })));
+const STAR = 'M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z';
+/** Big stars slam down one after the other. The third one is the heaviest, and everything around it feels that. */
+export function Stars({ n, of = 3, size = 22, land = size >= 44 }: { n: number; of?: number; size?: number; land?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const box = ref.current; if (!box || calm()) return; const W = innerWidth, H = innerHeight, all = [...box.children].map((e, i) => {
-      const left = i % 2 === 0, x0 = left ? -30 : W + 30, y0 = H * 0.72, vx = (left ? 1 : -1) * W * (0.25 + Math.random() * 0.75), vy = H * (0.75 + Math.random() * 0.75), spin = (Math.random() - 0.5) * 1100, flip = 500 + Math.random() * 900, sway = 14 + Math.random() * 26, f0 = Math.random() * 6, T = 2.6 + Math.random() * 1.1, K = 14;
-      // Air slows them down: fast at first, then a gentle fall from side to side.
-      const at = (t: number) => { const s = 1 - Math.exp(-2.4 * t), x = x0 + vx * s + Math.sin(t * 3 + f0) * sway * Math.min(1, t), y = y0 - vy * s + H * 0.34 * t * Math.min(1.300, t); return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(spin * s).toFixed(0)}deg) rotateX(${((flip * t) % 3600).toFixed(0)}deg)`; };
-      return e.animate(Array.from({ length: K + 1 }, (_, k) => ({ transform: at((k / K) * T), opacity: k > K - 2 ? (K - k) / 2 : 1 })), { duration: T * 1000, delay: delay + Math.random() * 160, fill: 'both' });
-    });
-    return () => all.forEach((a) => a.cancel());
+    if (!land) return; if (calm()) { if (n) sfx('star'); return; } const el = ref.current!, all = [...el.children], T: number[] = [], near = () => [...(el.parentElement?.children ?? [])].filter((e) => e !== el && !e.matches('.scene-bg'));
+    all.forEach((e, i) => glide(e, (k) => ({ scale: String(+k.toFixed(3)) }), { hz: 3.4, z: 0.48, delay: 190 + i * 80 }));
+    for (let i = 0; i < n; i++) { const t = starAt(i), big = i > 1; slam(all[i].querySelector('.lit'), t - HIT, big ? 5.2 : 3.3, big ? -64 : i % 2 ? 30 : -34);
+      T.push(window.setTimeout(() => { const p = mid(all[i]); sfx('star'); feel(big ? 'big' : 'drop'); mark(p, size, big); hit(near(), big ? 12 : 5, p); all.forEach((e, j) => { if (j !== i) glide(e, (k) => ({ translate: `${((j < i ? -1 : 1) * (big ? 9 : 4) * (1 - k)).toFixed(1)}px 0`, rotate: `${((j < i ? -1 : 1) * (big ? 14 : 6) * (1 - k)).toFixed(1)}deg` }), { hz: 4.6, z: 0.26, early: false }); }); perform(el.closest('main, .sheet')?.querySelector('.cheer-spot, .perches'), big ? 'cheer' : 'hop'); }, t)); }
+    return () => T.forEach(clearTimeout);
   }, []);
-  return <div ref={ref} class="confetti" aria-hidden="true">{bits.current.map((b, i) => <i key={i} class={b.k} style={{ color: b.c, width: b.w + 'px', height: (b.k === 'paper' ? b.w * 0.62 : b.w * 1.4) + 'px' }}>{b.k === 'star' ? <svg viewBox="0 0 24 24"><path d="M12 1l3.200 7 7.600.9-5.600 5.200 1.500 7.500L12 17.900l-6.700 3.700 1.500-7.500L1.200 8.900 8.800 8z" fill="currentColor" /></svg> : b.k === 'curl' ? <svg viewBox="0 0 12 24"><path d="M3 1q8 4 3 8t3 8-3 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg> : b.k === 'plume' ? <svg viewBox="0 0 12 24"><path d="M6 1q7 8 1 17l-1 5-1-5Q-1 9 6 1z" fill="currentColor" /></svg> : null}</i>)}</div>;
+  return <span ref={ref} class={`stars ${land ? 'land' : ''}`} role="img" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <svg key={i} viewBox="0 0 24 24" width={size} height={size} class={i < n ? 'on' : ''}><path d={STAR} />{land && i < n && <g class="lit"><path d={STAR} /><path class="shine" d="M7.700 9.800q1.900-.5 2.900-2.500" /></g>}</svg>)}</span>;
 }
+/** Fills like a glass: what comes in runs a little too far and swings back. */
+export function Bar({ v, max, color, label }: { v: number; max: number; color?: string; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null), was = useRef<number | null>(null), to = Math.min(100, (100 * v) / Math.max(1, max));
+  useLayoutEffect(() => {
+    const a = was.current ?? (isFresh() ? 0 : to), i = ref.current!.firstElementChild!; was.current = to; if (a === to) return; const first = a === 0 && to > 0 && v > 1;
+    glide(i, (k) => ({ transform: `translateX(${(a + (to - a) * k - 100).toFixed(2)}%)` }), { hz: 2.1, z: 0.42, delay: first ? 260 : 0 }); if (to <= a) return;
+    glide(ref.current, (k) => ({ scale: `1 ${(1 + 0.3 * (1 - k)).toFixed(3)}` }), { hz: 3.6, z: 0.3, early: false, delay: first ? 430 : 110 }); if (!first) { const t = setTimeout(() => burst(mid(ref.current, to / 100), { n: to === 100 ? 12 : 5, speed: to === 100 ? 240 : 130, size: 11 }), 170); return () => clearTimeout(t); }
+  }, [to]);
+  return <div ref={ref} class="bar" role="progressbar" aria-label={label ?? 'Progress'} aria-valuenow={Math.min(v, max)} aria-valuemin={0} aria-valuemax={max}><i style={{ transform: `translateX(${to - 100}%)`, background: color }} /></div>;
+}
+export { Sheet } from './sheet';
+/** Paper and feathers from both sides. They are drawn on the canvas for all small things, so this is no element of the page. */
+export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) { useEffect(() => { const t = setTimeout(() => party(n), delay); return () => clearTimeout(t); }, []); return null; }
 export function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return <label class="toggle"><span>{children}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => { set((e.target as HTMLInputElement).checked); sfx('tap'); }} /><b /></label>;
 }

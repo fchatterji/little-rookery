@@ -101,7 +101,7 @@ function useClock() {
 /** The page that is there, and for a moment the one before it: see anim/turn.ts. */
 function Pages({ at, focus, children }: { at: string[]; focus: boolean; children: ComponentChildren }) {
   const key = at.join('/'), was = useRef<string[] | null>(null);
-  useLayoutEffect(() => { const a = was.current; was.current = at; visit(at[0] ?? ''); if (!a) return; turn(wayTo(a, at), a.join('/'), key, rowTo(a, at)); dispatchEvent(new Event('page-here')); }, [key]);
+  useLayoutEffect(() => { const a = was.current; was.current = at; if (!a) return; turn(wayTo(a, at), a.join('/'), key, rowTo(a, at)); dispatchEvent(new Event('page-here')); }, [key]);
   return <div class="pages"><div key={key} class={`pg ${focus ? 'focus' : ''}`}><div class="pgi"><Safe>{children}</Safe></div></div></div>;
 }
 function App() {
@@ -110,7 +110,7 @@ function App() {
   /** Pages without the row of tabs: nobody is playing yet. */
   const bare = r[0] === 'grownups' ? <Grownups /> : r[0] === 'new' && s.profiles.length ? <Newcomer /> : !p || asking() || r[0] === 'who' ? <Who asked={!!p && !asking()} /> : null;
   const at = !bare || r[0] === 'grownups' || r[0] === 'new' ? r : ['who'];
-  if (last.current && last.current !== '/' + at.join('/')) hold(); last.current = '/' + at.join('/');
+  if (last.current !== '/' + at.join('/')) { if (last.current) hold(); visit(at[0] ?? ''); last.current = '/' + at.join('/'); }
   const tab = GROUP[r[0]] ?? r[0] ?? '', focus = !bare && (FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined) || (r[0] === 'openings' && r[1] !== undefined)), over = !bare && secondsLeft(p) <= 0;
   return (
     <div class={`app ${focus ? 'focus' : ''} ${bare ? 'bare' : ''}`}>

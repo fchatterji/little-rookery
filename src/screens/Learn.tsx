@@ -14,7 +14,9 @@ import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
 import { sfx, say, canSpeak } from '../core/sound';
-import { useMe, SHAPE, update, reward, log, today, type Profile } from '../state/store';
+import { useMe, SHAPE, update, reward, log, today, holdNotes, type Profile } from '../state/store';
+import { starAt } from '../anim/joy';
+import { lift } from '../anim/turn';
 
 interface Part { name?: string; lessons: Lesson[] }
 /** The lessons of a rank, chapter by chapter. */
@@ -77,7 +79,7 @@ export function LessonPlayer({ id }: { id: string }) {
   const step = lesson.steps[i];
   const next = () => {
     if (i + 1 < lesson.steps.length) { setI(i + 1); update((q) => { q.place = { id, i: i + 1, slips: slips.current, v: SHAPE }; }); return; }
-    const stars = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1;
+    const stars = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; lift(); holdNotes(starAt(stars - 1) + 1900); // the stars first, the purse after them
     update((q) => { const old = q.lessons[id] ?? 0; q.lessons[id] = Math.max(old, stars); log(q, 'lessons'); q.place = null; reward(q, Math.max(0, stars - old), old ? 1 : 5, ''); });
     sfx('win'); setDone(true);
   };
@@ -86,7 +88,7 @@ export function LessonPlayer({ id }: { id: string }) {
     const part = chapters(RANKS[lesson.rank].lessons).find((c) => c.lessons.some((x) => x.id === id))!, whole = count(p, part.lessons) === part.lessons.length;
     const how = whole && part.name ? `You finished the chapter "${part.name}"!` : s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.';
     return (
-      <main class="page finish"><Confetti n={18 * s} delay={300 + s * 380} /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><Cheer outfit={p.outfit} /><h1>Lesson done!</h1><Stars n={s} size={52} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
+      <main class="page finish">{(s === 3 || whole) && <Confetti n={whole ? 90 : 56} delay={starAt(s - 1)} />}<Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><Cheer outfit={p.outfit} at={starAt(s - 1) + 1180} /><h1>Lesson done!</h1><Stars n={s} size={62} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
         <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
       </main>
     );
@@ -114,9 +116,9 @@ export function Notebook() {
 export function WarmUp() {
   const p = useMe(), [set] = useState(() => warmSteps(p)), [i, setI] = useState(0), slips = useRef(0), first = useRef(p.warmDay !== today());
   if (!set.length) return <main class="page"><Top title="Warm-up" back="#/learn" /><Pip text="Finish a lesson first. Then I can ask you about it!" /><Btn href="#/learn">To the lessons</Btn></main>;
-  if (i >= set.length) return <main class="page finish"><Confetti /><Aloud text="Warm-up done! Your wings are ready." /><Cheer outfit={p.outfit} /><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
+  if (i >= set.length) return <main class="page finish"><Confetti n={slips.current ? 24 : 54} delay={420} /><Aloud text="Warm-up done! Your wings are ready." /><Cheer outfit={p.outfit} at={1100} /><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
   const { step, lesson } = set[i];
-  const next = () => { if (i + 1 === set.length) { update((q) => { for (const x of set) q.warm[x.lesson.id] = today(); q.warmDay = today(); log(q, 'training'); reward(q, first.current ? 2 : 0, first.current ? 4 : 1, 'Warmed up!'); }); sfx('win'); } setI(i + 1); };
+  const next = () => { if (i + 1 === set.length) { update((q) => { for (const x of set) q.warm[x.lesson.id] = today(); q.warmDay = today(); log(q, 'training'); reward(q, first.current ? 2 : 0, first.current ? 4 : 1, 'Warmed up!'); }); sfx('win'); lift(); } setI(i + 1); };
   return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
 }
 
