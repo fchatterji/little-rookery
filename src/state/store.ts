@@ -5,14 +5,14 @@ import { MOVED } from '../content/moved';
 import { noteMs } from '../core/pace';
 import { sayNext } from '../core/sound';
 
-export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string }
+export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string; /** What lies in the nest. */ nest?: string }
 export interface SavedGame {
   id: string; date: number; bot: string; variant: string; start: string; moves: string[]; me: 0 | 1;
-  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number; opening?: string;
+  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number; opening?: string; /** The challenge it is played for, see content/dares.ts. */ dare?: string;
 }
 /** A moment from the child's own game, to try again as a puzzle. `ok` are the good moves, the best one first. */
 export interface Own { id: string; fen: string; ok: string[]; ask: string; tell: string; bot: string; date: number; done?: number }
-export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
+export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number; /** Rating, solved and tried puzzles at the end of this day. */ at?: [number, number, number] }
 /** `v` is the shape the lessons had, see SHAPE. It is missing in the oldest saves. */
 export interface Place { id: string; i: number; slips: number; v?: number }
 export interface Profile {
@@ -39,6 +39,8 @@ export interface Profile {
   words: string[]; reviews: number; bestStreak: number;
   opens: Record<string, number>; mine: Own[]; // openings met and how often they were played, own missed chances
   place: Place | null; // where a lesson was left
+  friends: Record<string, number>; tokens: Record<string, number>; // tales heard from each friend, one bit each; challenge -> date it was done
+  learned: Record<string, string>; // the day each lesson was finished for the first time
   warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
 }
@@ -57,7 +59,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: Array(12).fill(0), riddles: {}, tale: 0,
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '',
+    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '', friends: {}, tokens: {}, learned: {},
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
@@ -125,7 +127,9 @@ document.addEventListener('visibilitychange', wake); window.addEventListener('pa
 export const getSave = () => save;
 export function updateSave(f: (s: Save) => void) { f(save); changed(); }
 export const me = (): Profile => save.profiles.find((p) => p.id === save.active)!;
-export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; const l = level(p.stars).level; f(p); const n = level(p.stars).level; if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
+export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; const l = level(p.stars).level, had = new Set(Object.keys(p.lessons)); f(p); const n = level(p.stars).level;
+  for (const k in p.lessons) if (!had.has(k)) p.learned[k] = today(); if (p.days[today()]) p.days[today()].at = [p.rating, p.solved, p.tried];
+  if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
 export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
 export function useMe(): Profile { useStore(); return me(); }
 
