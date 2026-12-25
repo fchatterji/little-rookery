@@ -7,7 +7,8 @@ import { lessonById } from '../content/lessons';
 import { openingById } from '../content/openings';
 import { Board } from '../ui/Board';
 import { Btn, Cheer, Pip, Top, Bar, Trouble, Confetti, Sheet } from '../ui/common';
-import { Side } from '../ui/stage';
+import { Side, useWish } from '../ui/stage';
+import { lift } from '../anim/turn';
 import { Bird, Critter } from '../ui/critters';
 import { Icon } from '../ui/icons';
 import { moveSound } from '../ui/Solver';
@@ -42,7 +43,7 @@ export function Review({ id, plain }: { id: string; plain?: boolean }) {
   if (bad < 0) return <Trouble text="I could not think that game through. Shall we try again?" again={() => setBad(Date.now())} />;
   const op = openingById(s.opening);
   if (!ps) return <main class="page finish looking"><Bird outfit={p.outfit} round={false} size={120} mood="think" /><h1>Pip is reading your game</h1><div style={{ width: 'min(340px,80vw)' }}><Bar v={n} max={s.moves.length} label="Looking at the game" /></div>{op && <div class="meanwhile"><Mini o={op} /><p><b>{op.name}</b>{op.text}</p></div>}<Btn kind="plain" href="#/games">Stop</Btn></main>;
-  return all ? <Moves s={s} ps={ps} plain={plain} back={plain ? undefined : () => setAll(false)} /> : <StoryView s={s} ps={ps} all={() => setAll(true)} />;
+  return all ? <Moves s={s} ps={ps} plain={plain} back={plain ? undefined : () => { lift(); setAll(false); }} /> : <StoryView s={s} ps={ps} all={() => { lift(); setAll(true); }} />;
 }
 
 /** A word from the word book, one tap away. */
@@ -63,8 +64,9 @@ function Better({ fen, me, best, ok, ask, praise, variant, onDone, children, fli
     setTimeout(() => { if (!live.current) return; setNow({ fen, last: null }); setPh('try'); if (miss.current > 2) setHelp((h) => Math.max(h, miss.current > 3 ? 2 : 1)); }, LOOK);
   };
   const clue = () => { const h = Math.min(2, help + 1); setHelp(h); const t = h === 1 ? `Look at the ${inWords(g0, best).split(' ')[0].replace('castles', 'king')} on ${best.slice(0, 2)}.` : 'Here it is. Can you see why?'; setMsg(t); autoSay(t); };
+  const wish = useWish(ph === 'try', () => { if (help < 2) clue(); });
   return <div class="duo"><Board fen={now.fen} flip={flip ?? me === 1} can={ph === 'try' ? me : null} onMove={move} last={now.last} arrows={help > 1 && ph === 'try' ? [best.slice(0, 4)] : undefined} marks={ph === 'no' && now.last ? { [now.last.slice(2, 4)]: 'bad' } : ph === 'yes' && now.last ? { [now.last.slice(2, 4)]: 'good' } : help && ph === 'try' ? { [best.slice(0, 2)]: 'look' } : undefined} label="Find a better move" />
-    <Side text={msg || ask} q={!!msg && ph !== 'yes' && ask} mood={ph === 'yes' ? 'cheer' : ph === 'no' ? 'oops' : 'think'} speak={!msg}><div class="row">{ph !== 'yes' && <Btn kind="soft" icon="hint" disabled={ph !== 'try' || help > 1} onClick={clue}>{help ? 'Show me' : 'Hint'}</Btn>}{children}</div></Side></div>;
+    <Side text={msg || ask} q={!!msg && ph !== 'yes' && ask} mood={ph === 'yes' ? 'cheer' : ph === 'no' ? 'oops' : 'think'} speak={!msg}><div class="row">{ph !== 'yes' && <Btn kind="soft" icon="hint" disabled={help > 1} onClick={() => (ph === 'try' ? clue() : wish())}>{help ? 'Show me' : 'Hint'}</Btn>}{children}</div></Side></div>;
 }
 
 const KIND: Record<Moment['kind'], { icon: string; c: string }> = { great: { icon: 'star', c: '#2c8a50' }, missed: { icon: 'gem', c: '#2a7fb0' }, slip: { icon: 'bell', c: '#c96a12' } };
@@ -72,7 +74,7 @@ function StoryView({ s, ps, all }: { s: SavedGame; ps: Ply[]; all: () => void })
   const p = useMe(), b = botById(s.bot), V = modeById(s.variant), me = s.me as Color, st = useMemo<Story>(() => tell(s, ps, b.name), []), [at, setAt] = useState(0), far = useRef(0), [saved, setSaved] = useState(0), N = st.moments.length, win = s.result === 'win';
   // The child's own chances become puzzles. The good answers are worked out once, while the story is read.
   useEffect(() => { let on = true; void (async () => { for (const m of st.chances) { if (V.engine !== 'chess' || player().mine.some((x) => x.id === `${s.id}-${m.i}`)) continue; const ok = goodMoves(await think(m.fen, { ms: 700, multipv: 6 })); if (!on) return; if (ok[0] !== m.best && !ok.includes(m.best)) continue; const L = [m.best, ...ok.filter((x) => x !== m.best)]; if (!fair(m, L)) continue; setSaved((n) => n + 1); update((q) => { const x: Own = { id: `${s.id}-${m.i}`, fen: m.fen, ok: L, ask: m.ask, tell: m.tell, bot: s.bot, date: Date.now() }; q.mine = [x, ...q.mine.filter((y) => y.id !== x.id)].sort((a, c) => +!!a.done - +!!c.done).slice(0, 40); }); } })(); return () => { on = false; }; }, []);
-  const jump = (n: number) => { const x = Math.max(0, Math.min(N + 1, n)); far.current = Math.max(far.current, x); setAt(x); window.scrollTo(0, 0); }, step = (d: number) => jump(at + d);
+  const jump = (n: number) => { const x = Math.max(0, Math.min(N + 1, n)); far.current = Math.max(far.current, x); if (!at || !x || x > N || at > N) lift(); setAt(x); window.scrollTo(0, 0); }, step = (d: number) => jump(at + d);
   const les = st.next.lesson ? lessonById(st.next.lesson) : undefined, open = les && rankOpen(p, les.rank), waiting = p.mine.filter((x) => !x.done).length, castle = accuracy(ps, me);
   const dots = <ol class="chapters" aria-label={`Part ${at + 1} of ${N + 2}`}>{Array.from({ length: N + 2 }, (_, i) => <li key={i} class={i === at ? 'now' : i <= far.current ? 'past' : ''} style={i && i <= N ? { '--c': KIND[st.moments[i - 1].kind].c } : undefined}><button type="button" disabled={i > far.current} aria-current={i === at} aria-label={i === 0 ? 'The beginning' : i > N ? 'The end' : st.moments[i - 1].title} onClick={() => { sfx('tap'); jump(i); }}><Icon n={i === 0 ? 'learn' : i > N ? 'flag' : KIND[st.moments[i - 1].kind].icon} size={18} /></button></li>)}</ol>;
   const top = <Top title="The story of your game" back="#/games" />;
@@ -124,5 +126,5 @@ export function OwnPuzzles() {
   const p = useMe(), [list] = useState(() => player().mine.filter((x) => !x.done).slice(0, 10)), [k, setK] = useState(0), [ok, setOk] = useState(false), x = list[k];
   if (!x) { const left = p.mine.filter((y) => !y.done).length; return <main class="page finish"><Cheer outfit={p.outfit} rays={!!list.length} /><h1>{!list.length ? 'No puzzles of your own yet' : left ? 'Good work!' : 'All your own puzzles are solved!'}</h1><p>{!list.length ? 'Play a game and look back at it with Pip. A chance you missed turns into a puzzle here.' : left ? `${left} more can wait for another day.` : 'Next time you see such a chance in a game, you will know it.'}</p><div class="row center"><Btn big href="#/play">Play a game</Btn><Btn big kind="soft" href="#/games">My games</Btn></div></main>; }
   return <main class="page game"><Top title="From your own games" back="#/play"><span class="count">{k + 1} / {list.length}</span></Top><p class="from">You against {botById(x.bot).name}, {new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</p>
-    <Better key={x.id} fen={x.fen} me={(x.fen.split(' ')[1] === 'b' ? 1 : 0) as Color} best={x.ok[0]} ok={x.ok} ask={x.ask} praise={x.tell} variant="chess" onDone={(clean) => { setOk(true); update((q) => { const y = q.mine.find((z) => z.id === x.id); if (y && clean) y.done = Date.now(); log(q, 'puzzles'); if (clean) reward(q, 2, 2, 'You found it this time!'); }); }}>{ok && <Btn big onClick={() => { setOk(false); setK(k + 1); }}>{k + 1 < list.length ? 'Next' : 'Done'}</Btn>}</Better></main>;
+    <Better key={x.id} fen={x.fen} me={(x.fen.split(' ')[1] === 'b' ? 1 : 0) as Color} best={x.ok[0]} ok={x.ok} ask={x.ask} praise={x.tell} variant="chess" onDone={(clean) => { setOk(true); update((q) => { const y = q.mine.find((z) => z.id === x.id); if (y && clean) y.done = Date.now(); log(q, 'puzzles'); if (clean) reward(q, 2, 2, 'You found it this time!'); }); }}>{ok && <Btn big onClick={() => { if (k + 1 >= list.length) lift(); setOk(false); setK(k + 1); }}>{k + 1 < list.length ? 'Next' : 'Done'}</Btn>}</Better></main>;
 }
