@@ -18,8 +18,8 @@
 .th-in.talks { animation: th-talks .5s ease-in-out infinite; } @keyframes th-talks { 25% { transform: rotate(-3deg) translateY(-3%); } 75% { transform: rotate(3deg) translateY(-3%); } }
 .th-in.floats { animation: th-float 3.4s ease-in-out infinite alternate; } @keyframes th-float { from { transform: translateY(5%) rotate(-6deg); } to { transform: translateY(-7%) rotate(6deg); } }
 .th-shade { position: absolute; left: 14%; right: 14%; bottom: -3px; height: 9px; border-radius: 50%; background: #1b1238; opacity: .2; } .on-sq .th-shade { bottom: 4%; height: 10%; left: 20%; right: 20%; }
-.th-friend { position: relative; } .th-friend .c-body { clip-path: inset(0 0 15% 0 round 0 0 34% 34%); } .th-friend.turtle { clip-path: inset(-30% 5% -5% 5% round 0 0 26% 26%); } .th-friend.turtle .c-body { clip-path: none; } .th-feet { position: absolute; left: 0; bottom: -9px; } .th-hat { animation: th-hat .5s cubic-bezier(.3, 1.6, .5, 1) backwards; }
-.man :is(.c-all, .c-turn) { transform-origin: 50px 90px; } .man .plain > g:last-child, .man .horse .eye, .man .horse .eye + circle { display: none; } .man .c-arm { transition: transform .4s cubic-bezier(.3, 1.5, .5, 1); } .man.m-cheer .c-arm.l { transform: rotate(150deg); } .man.m-cheer .c-arm.r { transform: rotate(-150deg); } .man.m-think .c-arm.r { transform: rotate(-120deg); } .man.m-oops .c-arm.l { transform: rotate(60deg); } .man.m-oops .c-arm.r { transform: rotate(-60deg); } .man.m-sleep .c-all { transform: rotate(-3deg); }
+.th-friend { position: relative; transform: scale(1.12); transform-origin: 50% 96%; } .th-friend .c-shade { display: none; } .th-hat { animation: th-hat .5s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.man .plain > g:last-child, .man .horse .eye, .man .horse .eye + circle { display: none; }
 .th-who .flick { transform-box: fill-box; transform-origin: 50% 100%; animation: th-flick .5s steps(4) infinite alternate; }
 
 .pendulum { transform-origin: 45px 80px; animation: th-swing 1s ease-in-out infinite alternate; } @keyframes th-swing { from { transform: rotate(9deg); } to { transform: rotate(-9deg); } }

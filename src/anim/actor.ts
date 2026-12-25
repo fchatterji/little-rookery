@@ -15,6 +15,10 @@ export interface Actor {
   play(clip: Clip, o?: Play): Promise<void>;
   /** Eyes and head follow a place, an element that may move, or nothing. For `ms`, or until told otherwise. */
   look(at: Pt | Element | null, ms?: number): void;
+  /** The same with a direction, -1 to 1 each way, for a stage that has its own places. */
+  gaze(v: Pt | null): void;
+  /** Stands still like a photo, and goes on from there. */
+  hold(on: boolean): void;
 }
 /** The actor that belongs to a drawing. The puppet registers it when the drawing appears. */
 const troupe = new WeakMap<Element, Actor>();
