@@ -100,6 +100,8 @@ export class Puppet implements Actor {
     if (name === 'blink') { this.blink(); return Promise.resolve(); }
     this.clip?.done(); if (this.airY > 0.5) { this.falling = this.airY; this.fallV = this.vel.y; } const at = o.at ? this.toward(o.at) : null;
     this.aimed = !!at; if (at) { this.aim = at; this.side = Math.abs(at.x) < 0.12 ? this.side : at.x < 0 ? -1 : 1; if (o.at) this.look(o.at, 1000 * score.d); } else { this.aim = { x: this.side * 0.7, y: 0.5 }; this.side = name === 'habit' || name === 'poke' ? 1 : Math.random() < 0.5 ? 1 : -1; }
+    // They come and go over the nearest edge of the screen.
+    if (name === 'enter' || name === 'leave') { const b = this.box(); this.side = (b.left + b.width / 2 < innerWidth / 2) === (name === 'enter') ? 1 : -1; }
     let done = () => {}; const end = new Promise<void>((r) => (done = r)); this.clip = { name, score, t: 0, speed: o.speed ?? 1, size: o.size ?? 1, done }; this.busy(score.d / (o.speed ?? 1) + 1.5); wake();
     if (!this.shown) setTimeout(() => { if (!this.shown && this.clip?.done === done) { this.clip = null; done(); } }, score.d * 1000 + 300); return end;
   }
@@ -134,8 +136,9 @@ export class Puppet implements Actor {
   private follow(dt: number) {
     const g = this.g, s = this.s, w = this.nature, x = s.x.x + g.X + s.hx.x + s.lean.x * 1.3, y = this.airY - s.y.x - s.hy.x + s.sq.x * 70, r = s.hr.x + s.lean.x + s.r.x + this.roll * 0.3 + s.tx.x * 14, v = this.vel, k = Math.min(1, dt * 26);
     v.x += ((x - this.last.x) / dt - v.x) * k; v.y += ((y - this.last.y) / dt - v.y) * k; v.r += (wrap(r - this.last.r) / dt - v.r) * k; this.last = { x, y, r };
-    const e = w.ear, up = clamp(v.y * 0.13, -46, 46), side = clamp(v.x * 0.16 + v.r * 0.17 * Math.sign(e || 1), -34, 34);
-    g.el += (up * Math.sign(e) + side) * Math.abs(e); g.er += (up * Math.sign(e) - side) * Math.abs(e); g.kl += (up * 1.5 + side * 1.6) * Math.abs(e); g.kr += (up * 1.5 - side * 1.6) * Math.abs(e);
+    const e = w.ear, u0 = clamp(v.y * 0.12 * Math.sign(e || 1), -44, 40), side = clamp(v.x * 0.15 + v.r * 0.16 * Math.sign(e || 1), -30, 30);
+    // Ears that stand up are pressed down by the way up, and only stretched by the way down.
+    const up = e > 0 && u0 < 0 ? u0 * 0.2 : u0; g.el += (up + side) * Math.abs(e); g.er += (up - side) * Math.abs(e); g.kl += (up * 1.1 + side * 1.3) * Math.abs(e); g.kr += (up * 1.1 - side * 1.3) * Math.abs(e);
     const arm = clamp(-v.y * 0.13, -14, 44), sway = clamp(v.x * 0.07 + v.r * 0.05, -12, 12); if (g.al > -30 && g.al < 90) g.al += arm + sway; if (g.ar > -30 && g.ar < 90) g.ar += arm - sway;
     const dl = s.al.v, dr = s.ar.v; g.gl += clamp(-dl * 0.075, -42, 42); g.gr += clamp(-dr * 0.075, -42, 42); g.fan += clamp((Math.abs(dl) + Math.abs(dr)) * 0.0011, 0, 0.7);
     g.tail += clamp(-v.x * 0.16 - v.r * 0.1 - v.y * 0.1, -34, 34); g.curl += clamp(-s.tail.v * 0.1 - v.y * 0.1, -50, 50); g.hat += clamp(-v.r * 0.045 - v.x * 0.04, -13, 13); g.hup += clamp(v.y * 0.035, -9, 1.5);
@@ -208,38 +211,39 @@ export class Puppet implements Actor {
   now(c: Ch) { return this.s[c].x; }
   private draw(all: boolean) {
     const s = this.s, g = this.g, w = this.nature, u = all ? 0.02 : clamp(5 / (this.w || 100), 0.02, 0.12), du = u * 1.6, f = (v: number) => +(Math.round(v / u) * u).toFixed(2), a = (v: number) => +(Math.round(v / du) * du).toFixed(2), k = (v: number) => +(Math.round(v * 400) / 400).toFixed(4), put = this.put.bind(this);
-    const X = s.x.x + g.X, Y = this.airY - s.y.x, sq = clamp(s.sq.x, -0.45, 0.4), sy = 1 + sq, sx = 1 / Math.sqrt(Math.max(0.3, sy)) ** 1.25, spin = Math.cos(this.spin * R), roll = this.roll;
+    const X = s.x.x + g.X, Y = this.airY - s.y.x, q0 = s.sq.x, sq = q0 < -0.2 ? -0.2 + (q0 + 0.2) * 0.35 : q0 > 0.16 ? 0.16 + (q0 - 0.16) * 0.4 : q0, sy = 1 + sq, sx = 1 / Math.sqrt(Math.max(0.3, sy)) ** 1.25, spin = Math.cos(this.spin * R), roll = this.roll;
     // Rolls turn around the middle of the body and not around the feet.
     const mid = 62 * (1 - Math.cos(roll * R)), mx = 62 * Math.sin(roll * R);
-    put('c-all', `translate(${f(X - mx)}px,${f(-Y - mid)}px) rotate(${a(s.r.x + roll)}deg)${spin < 0.999 ? ` scale(${k(Math.abs(spin) < 0.06 ? 0.06 * Math.sign(spin || 1) : spin)},1)` : ''}`);
+    put('c-all', `translate(${f(X - mx)}px,${f(-Y - mid)}px) rotate(${a(s.r.x + roll)}deg)${spin < 0.999 ? ` scale(${k(Math.sign(spin || 1) * Math.max(0.3, Math.abs(spin)))},1)` : ''}`);
     const high = clamp(this.airY / 60, 0, 0.7); put('c-shade', `translate(${f(X)}px,0) scale(${k((1 - high) * (1 + (sx - 1) * 0.8))})`, k(1 - high * 0.7));
     put('c-turn', `rotate(${a(s.lean.x)}deg) scale(${k(sx)},${k(sy)})`);
     const hang = clamp(this.airY * 0.5, 0, 7); put('c-foot l', `translate(0,${f(-s.fl.x + hang * 0.4)}px) rotate(${a(s.fl.x * 1.4 + hang * 2.4)}deg)`); put('c-foot r', `translate(0,${f(-s.fr.x + hang * 0.4)}px) rotate(${a(-s.fr.x * 1.4 - hang * 2.4)}deg)`);
     put('c-body', `scale(${k(1 + g.air * 0.55)},${k(1 + g.air)})`); const tx = clamp(s.tx.x, -1.25, 1.25), ty = clamp(s.ty.x, -1.2, 1.2); put('c-belly', `translate(${f(tx * 1.7 + s.lean.x * 0.12)}px,0)`);
-    const hs = s.hs.x, hsp = g.hspin ? Math.cos(g.hspin * R) : 1; put('c-head', `translate(${f(s.hx.x + tx * 1.3)}px,${f(s.hy.x + ty * 1.5 - g.air * 26)}px) rotate(${a(s.hr.x)}deg) scale(${k(hs * (Math.abs(hsp) < 0.08 ? 0.08 : hsp))},${k(hs)})`);
+    const hs = s.hs.x, hsp = g.hspin ? Math.cos(g.hspin * R) : 1; put('c-head', `translate(${f(s.hx.x + tx * 1.3)}px,${f(s.hy.x + ty * 1.5 - g.air * 26)}px) rotate(${a(s.hr.x)}deg) scale(${k(hs * Math.sign(hsp || 1) * Math.max(0.34, Math.abs(hsp)))},${k(hs)})`);
     put('c-face', `translate(${f(tx * w.face[0])}px,${f(ty * w.face[1])}px) scale(${k(1 - Math.abs(tx) * 0.05)},${k(1 - Math.abs(ty) * 0.035)})`); put('c-nose', `translate(${f(tx * 1.7)}px,${f(ty * 1.3)}px)`);
     for (const c of ['l', 'r'] as const) {
       const z = c === 'l' ? -1 : 1, ear = c === 'l' ? s.el.x : s.er.x, rope = this.rope.get('c-ear ' + c), ex = -tx * 1.9, ey = -ty * 1.6;
       if (rope) this.bend(rope, ear * z, (c === 'l' ? s.kl.x : s.kr.x) * z, ex, ey, f); else put('c-ear ' + c, `translate(${f(ex)}px,${f(ey)}px) rotate(${a(ear * (w.ear < 0 ? -z : z))}deg)`);
       const raise = c === 'l' ? s.al.x : s.ar.x, far = c === 'l' ? s.xl.x : s.xr.x, lag = c === 'l' ? s.gl.x : s.gr.x; const arm = this.rope.get('c-arm ' + c);
-      if (arm) this.arm(arm, raise, far, lag, z, f, k); else if (this.part.has('c-wing ' + c)) { put('c-wing ' + c, `rotate(${a(raise)}deg) scale(${k(0.8 + far * 0.22)},${k(0.55 + far * 0.49)})`); put('c-fore ' + c, `rotate(${a(clamp(lag, -48, 48))}deg)`); const o = clamp(s.fan.x, 0, 1.3); for (let i = 0; i < 3; i++) put(`c-quill ${c}${i}`, `rotate(${a((i - 1) * (7 + o * 19) + 6)}deg) scale(1,${k(1 - Math.abs(i - 1) * 0.1 + (i === 1 ? s.fin.x * 0.35 : -s.fin.x * 0.3))})`); } else put('c-arm ' + c, `rotate(${a(-z * raise)}deg)`);
+      if (arm) this.arm(arm, raise, far, lag, z, f, k); else if (this.part.has('c-wing ' + c)) { put('c-wing ' + c, `rotate(${a(raise > 86 ? 86 + (raise - 86) * 0.55 : raise)}deg) scale(${k(0.8 + far * 0.22)},${k(0.55 + far * 0.49)})`); put('c-fore ' + c, `rotate(${a(clamp(lag, -48, 48))}deg)`); const o = clamp(s.fan.x, 0, 1.3); for (let i = 0; i < 3; i++) put(`c-quill ${c}${i}`, `rotate(${a((i - 1) * (7 + o * 19) + 6)}deg) scale(1,${k(1 - Math.abs(i - 1) * 0.1 + (i === 1 ? s.fin.x * 0.35 : -s.fin.x * 0.3))})`); } else put('c-arm ' + c, `rotate(${a(-z * raise)}deg)`);
       const lid = clamp(Math.max(c === 'l' ? s.ll.x : s.lr.x, this.shut()), 0, 1), laugh = this.joy, wide = s.wide.x * (1 + 0.06 * (1 - lid)) / 1.06; const flat = this.part.has('c-lid ' + c) ? 1 - lid * 0.1 : 1 - lid * 0.93;
       put('c-eye ' + c, `scale(${k(wide)},${k(wide * flat)})`, laugh ? 0 : 1); put('c-lid ' + c, `scale(${k(wide)},${k(lid)})`, laugh || lid < 0.04 ? 0 : 1); put('c-joy ' + c, `translate(0,${f(this.shut() * 3)}px)`, laugh ? 1 : 0); put('c-pup ' + c, `translate(${f(clamp(s.px.x, -1.1, 1.1) * w.eye[0])}px,${f(clamp(s.py.x, -1.1, 1.1) * w.eye[1])}px) scale(${k(s.pup.x)})`);
       put('c-brow ' + c, `translate(0,${f((c === 'l' ? s.bl.x : s.br.x) + lid * 1.4)}px) rotate(${a(c === 'l' ? s.tl.x : s.tr.x)}deg)`, w.brows ? 1 : k(clamp(s.bs.x, 0, 1))); put('c-whisk ' + c, `rotate(${a(z * (s.el.x * 0.25 + s.mo.x * 9))}deg)`);
     }
     if (this.part.has('c-eye')) { const lid = this.shut(); put('c-eye', `scale(${k(s.wide.x)},${k(s.wide.x * (1 - 0.93 * Math.max(lid, s.ll.x)))})`); put('c-pup', `translate(${f(s.px.x * w.eye[0])}px,${f(s.py.x * w.eye[1])}px)`); }
-    const mo = clamp(s.mo.x, 0, 1.3), ck = s.ck.x + mo * 0.3; put('c-cheek', `translate(0,${f(-ck * 1.6)}px) scale(${k(1 + ck * 0.07)})`); put('c-low', `translate(0,${f(mo * 8.5)}px) scale(${k(1 - mo * 0.12)},${k(1 - mo * 0.1)})`); put('c-gape', '', mo > 0.05 ? 1 : 0); put('c-beard', `translate(0,${f(mo * 5)}px)`); put('c-open', `scale(1,${k(mo)})`, mo > 0.08 ? 1 : 0); this.mouth(mo); put('x-tongue', `scale(1,${k(clamp(0.92 + s.sp.x, 0, 1.5))})`, mo < 0.12 && s.mc.x > 0.6 && !this.joy ? 1 : 0); put('c-lash', '', this.joy || this.mood === 'sleep' ? 0 : 1);
+    const mo = clamp(s.mo.x, 0, 1.3), ck = s.ck.x + mo * 0.3; put('c-cheek', `translate(0,${f(-ck * 1.6)}px) scale(${k(1 + ck * 0.07)})`); put('c-low', `translate(0,${f(mo * 13.5)}px) scale(${k(1 - mo * 0.14)},${k(1 - mo * 0.3)})`); put('c-gape', `scale(${k(1 - mo * 0.08)},${k(0.35 + mo * 0.95)})`, mo > 0.05 ? 1 : 0); put('c-beard', `translate(0,${f(mo * 5)}px)`); put('c-open', `scale(1,${k(mo)})`, mo > 0.08 ? 1 : 0); this.mouth(mo); put('x-tongue', `scale(1,${k(clamp(0.92 + s.sp.x, 0, 1.5))})`, mo < 0.12 && s.mc.x > 0.6 && !this.joy ? 1 : 0); put('c-lash', '', this.joy || this.mood === 'sleep' ? 0 : 1);
     const tail = this.rope.get('c-tail'); if (tail) this.bend(tail, s.tail.x, s.curl.x - w.tail, 0, 0, f); else put('c-tail', `rotate(${a(s.tail.x * 0.7)}deg)`);
     put('c-crest', `rotate(${a((s.er.x - s.el.x) * 0.55)}deg) scale(1,${k(1 - clamp((s.el.x + s.er.x) * 0.006, -0.25, 0.3))})`); put('c-hat', `translate(${f(tx * 1.2)}px,${f(s.hup.x)}px) rotate(${a(s.hat.x)}deg)`); put('c-plume', `rotate(${a(s.hat.x * 2.6 + s.el.x * 0.5)}deg)`); put('c-dang', `rotate(${a(s.dang.x)}deg)`); const cape = s.cape.x; put('c-cape', `scale(${k(1 + cape * 0.5)},${k(1 - cape * 0.6)}) skewX(${a(clamp(s.dang.x * 0.35, -12, 12))}deg)`);
     OWN[this.kind]?.draw?.(this, f, a, k);
   }
   /** Ears, feelers and tails: two pieces that bend into each other. */
   private bend(r: Rope, turn: number, kink: number, dx: number, dy: number, f: (v: number) => number) {
-    const [x, y, len, a0] = r.n, a = (a0 + turn) * R, b = a + clamp(kink, -110, 110) * R, cx = x + dx + Math.sin(a) * len * 1.08, cy = y + dy - Math.cos(a) * len * 1.08, ex = cx + Math.sin(b) * len, ey = cy - Math.cos(b) * len, d = `M${f(x + dx * 0.6)} ${f(y + dy * 0.6)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}`;
+    const [x, y, len, a0] = r.n, a = (a0 + turn) * R, b = a + clamp(kink, -120, 120) * R, cx = x + dx + Math.sin(a) * len * 1.08, cy = y + dy - Math.cos(a) * len * 1.08, ex = cx + Math.sin(b) * len, ey = cy - Math.cos(b) * len, d = `M${f(x + dx * 0.6)} ${f(y + dy * 0.6)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}`;
     if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(ex)}px,${f(ey)}px) rotate(${(b / R).toFixed(1)}deg)`;
   }
   private arm(r: Rope, raise: number, far: number, lag: number, z: number, f: (v: number) => number, k: (v: number) => number) {
-    const [x, y, len] = r.n, t = (13 + raise) * R, L = len * 2, out = clamp(far, 0.25, 1.35), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
+    // High up the arm goes beside the head, and a little further than it could.
+    const [x, y, len] = r.n, high = clamp((raise - 80) / 60, 0, 1), t = (13 + (raise > 100 ? 100 + (raise - 100) * 0.6 : raise)) * R, L = len * 2, out = clamp(far * (1 + high * 0.2), 0.25, 1.4), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
     // The elbow hangs down and outwards, and goes through the straight arm when it changes the side.
     const e = Math.sqrt(Math.max(0, 1 - Math.min(1, out) ** 2)) * len * 1.7 * (raise < 0 ? 1 : clamp(Math.cos(t + 0.3) * 2.4, -1, 1)), cx = (x + hx) / 2 + z * cs * e, cy = (y + hy) / 2 - sn * e, d = `M${f(x)} ${f(y)}Q${f(cx)} ${f(cy)} ${f(hx)} ${f(hy)}`, turn = Math.atan2(hy - cy, hx - cx) / R - 90 + clamp(lag, -45, 45) * -z * 0.8;
     if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(hx)}px,${f(hy)}px) rotate(${turn.toFixed(1)}deg)`; this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`);
