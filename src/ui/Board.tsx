@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Chess, sqName, sqOf, isLight, mTo, mPromo, type Color } from '../core/chess';
 import { Piece, boardTheme } from './pieces';
 import { BoardFx, prior, type Place } from './boardfx';
@@ -14,6 +14,12 @@ export interface BoardProps {
   can?: Color | 'both' | null;
   onMove?: (uci: string) => void;
   onTap?: (sq: string) => void;
+  /** The finger slides over the board from square to square, where squares are tapped. Says false where the way ends. */
+  onSlide?: (sq: string) => boolean;
+  /** A child who does not know yet that a piece is chosen first: it has tapped somewhere else. Where there are only a few pieces, they hop. */
+  onLost?: () => void;
+  /** They also hop when nothing happens for a while. */
+  calls?: boolean;
   last?: string | null;
   arrows?: string[]; // "e2e4" or "e2e4:hint"
   marks?: Record<string, Mark | 'done'>;
@@ -112,10 +118,14 @@ export function Board(q: BoardProps) {
   const refuse = (s: number, stuck = false) => { fx.current!.no(keyOf(s), stuck); sfx(stuck ? 'stuck' : 'nope'); };
   /** A piece is picked up. One that cannot go anywhere says so. */
   const pickedAt = useRef(0); const pick = (s: number) => { pickedAt.current = performance.now(); setSel(s); fx.current!.pick(keyOf(s)); if (g.legal(s).length) sfx('lift'); else refuse(s, true); };
+  /** "Here I am!" Only where there is not much to choose from. */
+  const call = () => { const L = list.filter((o) => mine(o.s) && g.legal(o.s).length); if (L.length < 4) L.forEach((o, i) => fx.current!.call(o.key, i * 130)); return L.length > 0 && L.length < 4; };
+  const idle = useRef(call); idle.current = call; useEffect(() => { if (!q.calls || can === null || sel !== null) return; const T = [7000, 15000, 26000].map((t) => setTimeout(() => idle.current(), t)); return () => T.forEach(clearTimeout); }, [q.calls, can, sel, q.fen]);
   const press = (s: number) => {
     fx.current!.touch(); if (q.onTap) { q.onTap(sqName(s)); return; }
     if (can === null) return;
     if (sel !== null && go(sel, s)) return;
+    if (sel === null && !mine(s)) { if (call()) sfx('lift'); q.onLost?.(); return; }
     if (mine(s)) { if (sel === s) { setSel(null); sfx('put'); } else pick(s); } else { if (sel !== null) refuse(sel); setSel(null); }
   };
   const downSel = useRef<number | null>(null), justPicked = useRef(false);
@@ -125,6 +135,7 @@ export function Board(q: BoardProps) {
     // One finger plays. A second one, or the palm of the hand, must not take the piece away from the first.
     if (drag.current) { if (!e.isPrimary) return; letGo(false); }
     const s = at(e); if (s < 0) return; fx.current!.touch();
+    if (q.onSlide) { slid.current = { id: e.pointerId, s, on: false }; return; }
     if (q.onTap || can === null) return;
     if (mine(s)) {
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); if (s !== sel) { e.preventDefault(); downSel.current = null; pick(s); }
@@ -138,7 +149,11 @@ export function Board(q: BoardProps) {
     if (s >= 0 && can !== null && !q.onTap) el = targets.includes(s) ? root.current!.querySelector(`[data-sq=${sqName(s)}]`) : !drag.current && mine(s) && s !== sel ? root.current!.querySelector(`[data-k="${keyOf(s)}"]`) : null;
     el?.setAttribute('data-near', ''); aimed.current = { s, el }; const t = s >= 0 && drag.current?.on && targets.includes(s) ? keyOf(s) : -1; fx.current!.scare(t < 0 ? null : t);
   };
+  /** Sliding begins on a square and goes on for as long as the squares are the right ones. */
+  const slid = useRef<{ id: number; s: number; on: boolean } | null>(null);
+  const slide = (e: PointerEvent) => { const d = slid.current!, s = at(e, fx.current!.box ?? undefined); if (s === d.s) return; if (!d.on) { d.on = true; justPicked.current = true; if (!q.onSlide!(sqName(d.s))) { slid.current = null; return; } } d.s = s; if (s < 0 || !q.onSlide!(sqName(s))) slid.current = null; };
   const move = (e: PointerEvent) => {
+    if (slid.current?.id === e.pointerId) return slide(e);
     const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; } if (d.id !== e.pointerId) return;
     const w = d.r.width / 8, to: [number, number] = [(e.clientX - d.r.left) / w - 0.5, (e.clientY - d.r.top) / w - 0.8];
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key, to, d.r, d.touch); setHeld(d.s); }
@@ -147,6 +162,7 @@ export function Board(q: BoardProps) {
   /** The hand opens. `refused`: it cannot go there. `away`: it was let go somewhere else than where it stood. */
   function letGo(refused: boolean, away = false) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(refused, away); } }
   const up = (e: PointerEvent) => {
+    slid.current = null; if (q.onSlide && justPicked.current) { setTimeout(() => (justPicked.current = false), 30); return; }
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     if (!d.on) { drag.current = null; return; }
     const t = at(e); justPicked.current = true; setTimeout(() => (justPicked.current = false), 30);
@@ -176,7 +192,7 @@ export function Board(q: BoardProps) {
   return (
     <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge, '--on-d': theme.id === 'night' ? '#fff' : undefined }}>
       <div ref={root} data-fen={q.fen} class={`board ${can !== null || q.onTap ? 'live' : ''} ${q.build ? 'build' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.id === e.pointerId) letGo(false); }} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { slid.current = null; if (drag.current?.id === e.pointerId) letGo(false); }} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
         {Array.from({ length: 64 }, (_, i) => {
           const s = flip ? (i >> 3) * 8 + (7 - (i & 7)) : (7 - (i >> 3)) * 8 + (i & 7); const nm = sqName(s), mk = q.marks?.[nm];
           return (
