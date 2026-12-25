@@ -39,7 +39,7 @@ export const STORY: Chapter[] = [
   // The Sunken Library
   { dare: 'My lamp opens with five riddles from five different books. Do take notes!', scenes: [
     s(0, ['quill', 'Hush! A moth sat here and read all night. She even put the books back.'], ['pip', 'What did she read?', 'think'], ['quill', 'We shall find out. Move one book, and you see what hides behind it. It is the same with chess pieces.']),
-    s(2, ['quill', 'Here, page forty two. A star that falls down slowly gets cold. One day it stops shining.', 'think'], ['pip', 'Oh no! Poor little Glim.', 'oops']),
+    s(2, ['quill', 'Here, page forty-two. A star that falls down slowly gets cold. One day it stops shining.', 'think'], ['pip', 'Oh no! Poor little Glim.', 'oops']),
     s(4, ['quill', 'And on the next page: Only light keeps a star warm. A lot of light.'], ['pip', 'So that is why she borrows the lanterns. She keeps Glim warm with them!', 'cheer']),
     s(6, ['quill', 'One page has a fold in it. It shows the great forge in Ember Canyon, the warmest place in the land.', 'think'], ['pip', 'The road there goes through Thistle Wood, and it is night. Let us hurry!']) ] },
   // Ember Canyon
@@ -69,7 +69,7 @@ export const STORY: Chapter[] = [
   // Cloud Carnival
   { dare: 'My great show has five acts, darling, and no act is like the last one. Curtain up!', scenes: [
     s(0, ['marzipan', 'Welcome to my carnival. You may clap now.'], ['pip', 'We have to lift a star up into the sky.'], ['marzipan', 'How charming. First learn my tricks: two checks at once, and moves that nobody expects.', 'cheer']),
-    s(2, ['glim', 'Again! Again! I went round and round, and my light made a ring!', 'cheer'], ['marzipan', 'A star on my merry go round. Now the queue is two clouds long. Purr.']),
+    s(2, ['glim', 'Again! Again! I went round and round, and my light made a ring!', 'cheer'], ['marzipan', 'A star on my merry-go-round. Now the queue is two clouds long. Purr.']),
     s(4, ['wisp', 'Glim laughs so much here. What if she does not want to go home?', 'think'], ['glim', 'I do want to. But I wish you could come and see me up there.']),
     s(6, ['marzipan', 'My fireworks fly high. But not high enough. I do not say that often.', 'think'], ['wisp', 'Then we need the place where the land ends and the sky begins.'], ['marzipan', "That is Dawn's Edge. Take my best balloon. And no scratches!"]) ] },
   // Dawn's Edge
