@@ -5,18 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Little Rookery</title>
     <meta name="description" content="A chess learning game for kids: lessons, puzzle worlds, friendly bots and training games. Works offline, no ads." />
-    <meta name="theme-color" content="#dfeef0" />
+    <meta name="theme-color" content="#d5ebf3" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple.png" />
     <meta name="apple-mobile-web-app-title" content="Rookery" />
+    <link rel="preload" href="./fonts/andika-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/grandstander-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <script type="module" crossorigin src="./assets/index-BHQuoVXs.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-GobuVmUY.css">
+    <style>.splash{text-align:center;color:#22304a;background:#d5ebf3;place-content:center;justify-items:center;gap:14px;padding:24px;font:400 17px/1.45 Andika,sans-serif;display:grid;position:fixed;inset:0}#app:not(:empty)~.splash{display:none}.splash b{font:800 30px/1.1 Grandstander,sans-serif}.splash p{max-width:24em;animation:.5s 12s both splash!important}@keyframes splash{0%{opacity:0}}</style>
+    <script type="module" crossorigin src="./assets/index-C-CD0PNV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DwQF1Ws4.css">
   </head>
   <body>
     <div id="app"></div>
+    <!-- What is seen until the game has started. The note only comes when it does not start. -->
+    <div class="splash">
+      <svg viewBox="0 0 64 64" width="96" height="96" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6f66" /><path d="M16 14h7v5h5v-5h8v5h5v-5h7v13q0 4-4 4H20q-4 0-4-4z" fill="#ffc93c" /><path d="M21 31h22l3 19H18z" fill="#fff3d9" /><circle cx="28" cy="39" r="2.6" fill="#22304a" /><circle cx="36" cy="39" r="2.6" fill="#22304a" /><path d="M28.500 43h7L32 48z" fill="#ef6351" /></svg>
+      <b>Little Rookery</b>
+      <p>Still waiting? Please close this page and open it again. If that does not help, this browser may be too old for the game.</p>
+    </div>
     <noscript>Little Rookery needs JavaScript to run.</noscript>
   </body>
 </html>
