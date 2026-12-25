@@ -1,9 +1,13 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { GYM, PARTS, WORDS } from '../content/training';
-import { Btn, Pip, Top, Stars, Bar } from '../ui/common';
+import { Top, Stars, Bar } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Toy } from '../ui/gear';
 import { Yard } from '../ui/yard';
+import { Trail } from '../ui/trail';
+import { useWave } from '../ui/wave';
+import '../styles/climb.css';
+import '../styles/clearing.css';
 import { gymStars } from '../core/gym';
 import { LEVELS } from '../core/vision';
 import { GAME_GROUPS, type GameInfo } from './Vision';
@@ -38,11 +42,18 @@ function Tile({ x, n }: { x: GameInfo; n: number }) {
 /** The whole path of the gym. The part where the child is stands open, a tap opens another. */
 function GymPath() {
   const p = useMe(), at = GYM.findIndex((e) => !p.gym[e.id]), done = GYM.filter((e) => p.gym[e.id]).length, [open, setOpen] = useState(at < 0 ? 1 : GYM[at].part);
-  return <main class="page"><Top title="Endgame gym" back="#/train" read />
-    <Pip text={!done ? 'Many games are won here, at the very end. Go step by step. Every part can be opened.' : at < 0 ? 'You did the whole gym! Go for three stars everywhere.' : `${done} of ${GYM.length} done. Next: ${GYM[at].name}.`} />
-    {at >= 0 && <Btn big kind="gold" href={`#/gym/${GYM[at].id}`}>{GYM[at].name}</Btn>}
-    {PARTS.map((part, i) => { const L = GYM.filter((e) => e.part === i + 1), n = L.filter((e) => p.gym[e.id]).length, on = open === i + 1; return <section key={part.name} class="path-part fold" style={{ '--c': part.c }}>
-      <button type="button" class="card path-head" aria-expanded={on} onClick={() => { sfx('tap'); setOpen(on ? 0 : i + 1); }}><span class="card-ic"><Icon n={part.icon} size={28} /></span><span><b>{part.name}</b><small>{part.text}</small></span>{n === L.length ? <Icon n="check" class="done" /> : <span class="count">{n} / {L.length}</span>}</button>
-      {on && <div class="gymtrail">{L.map((e) => { const k = GYM.indexOf(e); return <a key={e.id} href={`#/gym/${e.id}`} class={`${p.gym[e.id] ? 'fin' : ''} ${k === at ? 'upnext' : ''}`} onClick={() => sfx('tap')}><i>{k + 1}</i><b>{e.name}</b>{p.gym[e.id] ? <Stars n={gymStars(e, p.gym[e.id])} size={15} /> : null}</a>; })}</div>}</section>; })}
+  return <main class="page train outdoors"><Top title="Endgame gym" back="#/train" read />
+    <Yard text={!done ? 'Many games are won here, at the very end. Go step by step. Every part can be opened.' : at < 0 ? 'You did the whole gym! Go for three stars everywhere.' : `${done} of ${GYM.length} done. Next: ${GYM[at].name}.`}>
+      {at >= 0 && <a class="sign next" href={`#/gym/${GYM[at].id}`} onClick={() => sfx('tap')}><small>{done ? 'Next in the gym' : 'Start in the gym'}</small><b>{GYM[at].name}</b><span class="btn gold"><span>Start</span></span><span class="pic"><Icon n={PARTS[GYM[at].part - 1].icon} size={26} /></span></a>}</Yard>
+    <div class="playfield courses">{PARTS.map((part, i) => { const L = GYM.filter((e) => e.part === i + 1), n = L.filter((e) => p.gym[e.id]).length, on = open === i + 1; return <section key={part.name} class={`course ${on ? 'open' : ''}`} style={{ '--c': part.c }}>
+      <button type="button" class="course-head" aria-expanded={on} onClick={() => { sfx('tap'); setOpen(on ? 0 : i + 1); }}><span class="pic"><Icon n={part.icon} size={30} /></span><span><b>{part.name}</b><small>{part.text}</small></span>{n === L.length ? <Icon n="check" class="done" /> : <em>{n} / {L.length}</em>}</button>
+      {on && <Course L={L} at={at < 0 ? '' : GYM[at].id} />}</section>; })}</div>
   </main>;
+}
+/** The stones of one part, in rows that wind through the sand. */
+function Course({ L, at }: { L: typeof GYM; at: string }) {
+  const p = useMe(), ref = useWave<HTMLDivElement>(L[0].id, '.knot', true), [cols, setCols] = useState(3), rows: (typeof GYM)[] = []; for (let i = 0; i < L.length; i += cols) rows.push(L.slice(i, i + cols));
+  useLayoutEffect(() => { const f = () => setCols(ref.current!.clientWidth < 270 ? 2 : ref.current!.clientWidth < 620 ? 3 : 5); f(); const o = new ResizeObserver(f); o.observe(ref.current!); return () => o.disconnect(); }, []);
+  let lit = 0; while (lit < L.length && p.gym[L[lit].id]) lit++;
+  return <div class="stones" ref={ref}><Trail look="grass" lit={lit} sig={`${cols}${L[0].id}`} />{rows.map((R, r) => <div key={r} class={`knots ${r % 2 ? 'back' : ''}`}>{R.map((e, j) => { const n = p.gym[e.id], k = L.indexOf(e) + 1; return <a key={e.id} class={`knot ${n ? 'done' : ''} ${e.id === at ? 'now' : ''} ${j % 2 ? 'up' : ''}`} href={`#/gym/${e.id}`} onClick={() => sfx('tap')}><span class="pin" data-stop={k}>{GYM.indexOf(e) + 1}</span>{n ? <Stars n={gymStars(e, n)} size={19} /> : null}<b>{e.name}</b>{e.id === at && <i class="new">Next</i>}</a>; })}{Array.from({ length: r ? cols - R.length : 0 }, (_, x) => <i key={x} class="knot" />)}</div>)}</div>;
 }
