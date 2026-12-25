@@ -36,6 +36,8 @@ export function tally(list: HTMLElement | null) {
   if (!list || calm()) return; const L = [...list.children], all = L.every((e) => e.classList.contains('on')); let n = 0;
   L.forEach((e, i) => { const t = 420 + i * 230 + (all && i === L.length - 1 ? 160 : 0), ok = e.classList.contains('on'), big = all && i === L.length - 1; glide(e, (k) => ({ translate: `0 ${(36 * (1 - k)).toFixed(1)}px`, opacity: Math.min(1, k * 4) }), { hz: 3.2, z: 0.55, delay: t - 260 }); if (!ok) return; n++; const icon = e.querySelector('.icon'); slam(icon, t - HIT, big ? 4.6 : 3); setTimeout(() => { if (!e.isConnected) return; sfx('star'); feel(big ? 'big' : 'drop'); mark(mid(icon), 26, big); hit([e], big ? 10 : 5); if (big) party(60, 60); }, t); });
 }
+/** The star of today comes down on its day, and the week around it feels it. For `ref`. */
+export function dayStar(week: HTMLElement | null) { const day = week?.querySelector('.now.on'), icon = day?.querySelector('.icon'); if (!week || !icon || calm()) return; slam(icon, 420, 3.2); setTimeout(() => { if (!icon.isConnected) return; sfx('star'); feel('drop'); mark(mid(icon), 30); hit(week.children, 7, mid(icon)); }, 420 + HIT); }
 /** What is on a sheet or a card follows it: each thing a little later than the one above, and the main button last. */
 export function cascade(box: Element, gold = '.btn.gold, .btn.main') {
   const kids = [...box.children].filter((e) => !e.matches('.x, .sr')); kids.forEach((e, i) => glide(e, (k) => ({ translate: `0 ${((26 + 9 * i) * (1 - k)).toFixed(1)}px` }), { hz: 2.9, z: 0.55, delay: 40 + i * 30 }));
