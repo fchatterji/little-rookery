@@ -107,7 +107,7 @@ export const OWN: Record<string, Self> = {
   frog: {
     habit: score(1.9, (t, g) => { const k = on(t, 0.1, 0.48) + on(t, 0.78, 1.2); g.sp = k * 1.05; g.ty -= 0.35 * k; g.hy -= 3 * k; g.sq += 0.05 * k; g.ll = g.lr = 0.35 * k; g.mc = 0.8; g.mw = 0.95 - 0.12 * k; }),
     poke: score(1.6, (t, g, p, z) => { leap(g, p, t, 0.26, 23 * z); if (t < 0.26) { g.sq -= 0.13; g.wide = 1.12; g.py = -0.8; } smile(g, on(t, 0.26, 1.2), 0.9); g.fl = g.fr = on(t, 0.26, 0.7) * -7; g.fan = 1; }),
-    draw: (p, _f, _a, k) => { const s = Math.max(0, p.now('sp')); p.put('x-bubble', `scale(${k(s < 0.03 ? 0 : s)},${k(s < 0.03 ? 0 : s * 1.04)})`); },
+    draw: (p, _f, _a, k) => { const s = Math.max(0, p.now('sp')); p.put('x-bubble', `scale(${k(s)},${k(s * 1.04)})`, s < 0.03 ? 0 : 1); },
   },
   // Marzipan washes behind an ear, and is not impressed.
   cat: {
@@ -144,7 +144,7 @@ export const OWN: Record<string, Self> = {
     habit: score(2.7, (t, g, p) => { const k = on(t, 0.15, 1.5); g.hy += 9 * k - on(t, 0, 0.15) * 2; g.ty += 1.05 * k; g.hr += p.side * -6 * k; g.lean += p.side * 3 * k; g.sq -= 0.05 * k; g.ll = g.lr = 0.85 * k; if (k) { up(g, p.side, -64, 0.86); up(g, -p.side, 34, 0.95); } g.er += on(t, 1.75, 1.85) * 40 + on(t, 1.98, 2.08) * 30; g.mc = 1.15; }),
     poke: score(3, (t, g) => { const k = on(t, 0.16, 2.5); g.sp = k; if (t < 0.16) { g.sq -= 0.1; g.hy += 3; } g.ty -= 0.45 * k; g.hy -= 3 * k; g.sq += 0.04 * k; g.joy = on(t, 0.5, 2.2); both(g, 34 * k + 4, 0.86); g.ck = 1.2 * k; g.mc = 1.2; g.hr += sin(t * 3) * 5 * k; g.el -= 10 * k; g.er -= 10 * k; }),
     pose: (g, p) => { if (p.mood === 'cheer') g.sp = 1; },
-    draw: (p, _f, _a, k) => { const s = p.now('sp'); for (let i = 0; i < 6; i++) { const o = (i * 0.41) % 1, v = Math.max(0, Math.min(1, s * 1.9 - o * 0.9)); p.put(`x-petal ${i}`, `scale(${k(v ? v * (1 + 0.35 * sin(v * 3.14)) : 0)}) rotate(${k((1 - v) * 90)}deg)`); } },
+    draw: (p, _f, _a, k) => { const s = p.now('sp'); for (let i = 0; i < 6; i++) { const o = (i * 0.41) % 1, v = Math.max(0, Math.min(1, s * 1.9 - o * 0.9)); p.put(`x-petal ${i}`, `scale(${k(v * (1 + 0.35 * sin(v * 3.14)))}) rotate(${k((1 - v) * 90)}deg)`, v ? 1 : 0); } },
   },
   // Sable listens, and howls at the moon.
   wolf: {
@@ -164,6 +164,6 @@ export const OWN: Record<string, Self> = {
     pose: (g, p) => { if (p.mood === 'happy') g.ll = g.lr = 0.14; },
     habit: score(3.2, (t, g) => { const a = on(t, 0, 0.6), k = on(t, 0.6, 1.5); g.sq += 0.05 * a - 0.04 * k; g.hy += -3 * a + 2 * k; g.ty += -0.45 * a + 0.35 * k; g.air += 0.03 * a; g.ur = t > 0.6 ? t - 0.6 : 0; g.sq2 = on(t, 0.7, 1.05) + on(t, 1.4, 1.75); g.ll = g.lr = 0.3 + 0.4 * k; g.mc = 1.1; }),
     poke: score(2.2, (t, g) => { const a = on(t, 0, 0.3), h = on(t, 0.3, 0.44), k = on(t, 0.4, 1.35); g.hy += 4 * a - 8 * h; g.sq += -0.08 * a + 0.13 * h; g.ty += 0.45 * a - 0.5 * h + 0.15 * k; g.mw = a ? 0.6 : 1; g.mo = Math.max(h, 0.85 * k); g.sp = k * (1 + 0.14 * sin(t * 41)); g.wide = 1 + 0.16 * (h + k); g.pup = 1 - 0.15 * k; g.sq2 = k; both(g, a ? -30 : k ? 52 : 5, 0.85); if (t > 1.4) { up(g, 1, -132, 1); g.ck = 1; g.bs = 1; g.bl -= 4; g.br -= 4; } }),
-    draw: (p, f, a, k) => { const s = Math.max(0, p.now('sp')), w = p.now('sq2') * 17 + p.now('al') * 0.05 + p.now('kl') * 0.22; p.put('x-wing l', `rotate(${a(w)}deg)`); p.put('x-wing r', `rotate(${a(-w)}deg)`); p.put('x-flame', `scale(${k(s < 0.05 ? 0 : s)},${k(s < 0.05 ? 0 : s * (1 + 0.1 * sin(p.t * 33)))})`); const u = p.playing === 'habit' ? p.g.ur : 0; for (let i = 0; i < 3; i++) { const v = u ? (u - i * 0.3) / 1.7 : 0; p.put(`x-puff ${i}`, `translate(${f((i === 0 ? -1 : i === 1 ? 1 : 0.4) * (40 * v ** 0.6 + sin(v * 9) * 3))}px,${f(6 * arc(v, 0, 0.4) - 58 * v * v)}px) scale(${k(0.5 + v * 2)})`, v > 0 && v < 1 ? k(0.95 * Math.min(1, v * 8) * (1 - v * v)) : 0); } },
+    draw: (p, f, a, k) => { const s = Math.max(0, p.now('sp')), w = p.now('sq2') * 17 + p.now('al') * 0.05 + p.now('kl') * 0.22; p.put('x-wing l', `rotate(${a(w)}deg)`); p.put('x-wing r', `rotate(${a(-w)}deg)`); p.put('x-flame', `scale(${k(s)},${k(s * (1 + 0.1 * sin(p.t * 33)))})`, s < 0.05 ? 0 : 1); const u = p.playing === 'habit' ? p.g.ur : 0; for (let i = 0; i < 3; i++) { const v = u ? (u - i * 0.3) / 1.7 : 0; p.put(`x-puff ${i}`, `translate(${f((i === 0 ? -1 : i === 1 ? 1 : 0.4) * (40 * v ** 0.6 + sin(v * 9) * 3))}px,${f(6 * arc(v, 0, 0.4) - 58 * v * v)}px) scale(${k(0.5 + v * 2)})`, v > 0 && v < 1 ? k(0.95 * Math.min(1, v * 8) * (1 - v * v)) : 0); } },
   },
 };

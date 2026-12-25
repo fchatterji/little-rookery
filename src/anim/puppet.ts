@@ -78,7 +78,7 @@ export class Puppet implements Actor {
       const key = e.getAttribute('class')!; if (!/^[cx]-/.test(key)) continue;
       if (e.dataset.rope) { this.rope.set(key, { el: e, lines: [...e.children].filter((x) => x.localName === 'path') as SVGPathElement[], n: e.dataset.rope.split(' ').map(Number), end: e.querySelector('.end, .c-hand'), was: '' }); continue; }
       if (e.dataset.lips) { const [a, b] = [...e.children] as SVGPathElement[]; this.lips = { a, b, n: e.dataset.lips.split(' ').map(Number), was: '' }; continue; }
-      const l = this.part.get(key); if (l) l.push({ el: e, was: '' }); else this.part.set(key, [{ el: e, was: '' }]);
+      const l = this.part.get(key); if (l) l.push({ el: e, was: '?' }); else this.part.set(key, [{ el: e, was: '?' }]);
     }
     this.off = enroll(this); watch.see(this);
   }
@@ -114,6 +114,8 @@ export class Puppet implements Actor {
   busy(s: number) { this.busyTill = Math.max(this.busyTill, this.t + s); }
   /** Something is going on, so it must not wait for its turn. */
   get active() { return !!this.clip || this.airY > 0 || this.t < this.busyTill || !!this.words || !!this.move || this.blinkT >= 0; }
+  /** Somebody waits for what it does. */
+  get asked() { return !!this.clip && this.clip.name !== 'habit' && this.clip.name !== 'look'; }
   get playing() { return this.clip?.name; }
   blink(twice = false) { if (this.blinkT < 0) { this.blinkT = 0; this.twice = twice; this.busy(0.5); } }
   /** The box is read at most twice a second, and never by the clock. */
@@ -206,12 +208,13 @@ export class Puppet implements Actor {
   private greeted = false;
 
   // ---- drawing: writes only what can be seen to have changed ----
-  put(key: string, v: string, o?: number) { const l = this.part.get(key); if (!l) return; const n = o === undefined ? v : v + '|' + o; for (const p of l) if (p.was !== n) { p.was = n; p.el.style.transform = v; if (o !== undefined) p.el.style.opacity = String(o); } }
+  /** With `o` it can fade. What cannot be seen is not painted at all: every part that is only transparent costs as much as one that shows. */
+  put(key: string, v: string, o = 1) { const l = this.part.get(key); if (!l) return; const n = o ? v + '|' + o : ''; for (const p of l) if (p.was !== n) { const [, had] = p.was?.split('|') ?? []; p.was = n; if (!n) { p.el.style.visibility = 'hidden'; continue; } p.el.style.transform = v; if (had !== String(o)) { p.el.style.opacity = o === 1 ? '' : String(o); p.el.style.visibility = ''; } } }
   has(key: string) { return this.part.has(key); }
   /** For the clips and habits: where a spring is now. */
   now(c: Ch) { return this.s[c].x; }
   private draw(all: boolean) {
-    const s = this.s, g = this.g, w = this.nature, u = all ? 0.02 : clamp(5 / (this.w || 100), 0.02, 0.12), du = u * 1.6, f = (v: number) => +(Math.round(v / u) * u).toFixed(2), a = (v: number) => +(Math.round(v / du) * du).toFixed(2), k = (v: number) => +(Math.round(v * 400) / 400).toFixed(4), put = this.put.bind(this);
+    const s = this.s, g = this.g, w = this.nature, u = all ? 0.02 : clamp(5 / (this.w || 100), 0.02, 0.12), du = u * 1.6, f = (v: number) => Math.round(Math.round(v / u) * u * 100) / 100, a = (v: number) => Math.round(Math.round(v / du) * du * 100) / 100, k = (v: number) => Math.round(Math.round(v * 400) * 25) / 1e4, put = this.put.bind(this);
     const X = s.x.x + g.X, Y = this.airY - s.y.x, q0 = s.sq.x, sq = q0 < -0.2 ? -0.2 + (q0 + 0.2) * 0.35 : q0 > 0.16 ? 0.16 + (q0 - 0.16) * 0.4 : q0, sy = 1 + sq, sx = 1 / Math.sqrt(Math.max(0.3, sy)) ** 1.25, spin = Math.cos(this.spin * R), roll = this.roll;
     // Rolls turn around the middle of the body and not around the feet.
     const mid = 62 * (1 - Math.cos(roll * R)), mx = 62 * Math.sin(roll * R);
@@ -240,14 +243,14 @@ export class Puppet implements Actor {
   /** Ears, feelers and tails: two pieces that bend into each other. */
   private bend(r: Rope, turn: number, kink: number, dx: number, dy: number, f: (v: number) => number) {
     const [x, y, len, a0] = r.n, a = (a0 + turn) * R, b = a + clamp(kink, -120, 120) * R, cx = x + dx + Math.sin(a) * len * 1.08, cy = y + dy - Math.cos(a) * len * 1.08, ex = cx + Math.sin(b) * len, ey = cy - Math.cos(b) * len, d = `M${f(x + dx * 0.6)} ${f(y + dy * 0.6)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}`;
-    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(ex)}px,${f(ey)}px) rotate(${(b / R).toFixed(1)}deg)`;
+    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(ex)}px,${f(ey)}px) rotate(${Math.round((b / R) * 10) / 10}deg)`;
   }
   private arm(r: Rope, raise: number, far: number, lag: number, z: number, f: (v: number) => number, k: (v: number) => number) {
     // High up the arm goes beside the head, and a little further than it could.
     const [x, y, len] = r.n, high = clamp((raise - 80) / 60, 0, 1), t = (13 + (raise > 100 ? 100 + (raise - 100) * 0.6 : raise)) * R, L = len * 2, out = clamp(far * (1 + high * 0.2), 0.25, 1.6), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
     // The elbow hangs down and outwards, and goes through the straight arm when it changes the side.
     const e = Math.sqrt(Math.max(0, 1 - Math.min(1, out) ** 2)) * len * 1.7 * (raise < 0 ? 1 : clamp(Math.cos(t + 0.3) * 2.4, -1, 1)), cx = (x + hx) / 2 + z * cs * e, cy = (y + hy) / 2 - sn * e, d = `M${f(x)} ${f(y)}Q${f(cx)} ${f(cy)} ${f(hx)} ${f(hy)}`, turn = Math.atan2(hy - cy, hx - cx) / R - 90 + clamp(lag, -45, 45) * -z * 0.8;
-    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(hx)}px,${f(hy)}px) rotate(${turn.toFixed(1)}deg)`; this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`);
+    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(hx)}px,${f(hy)}px) rotate(${Math.round(turn * 10) / 10}deg)`; this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`, this.s.fin.x > 0.02 ? 1 : 0);
   }
   private mouth(mo: number) {
     const q = this.lips; if (!q) return; const s = this.s, [x, y, w, d, H, omega] = q.n, W = w * clamp(s.mw.x, 0.25, 1.5), c = s.mc.x, n = (v: number) => Math.round(v * 10) / 10, open = mo > 0.06, skew = s.mk.x * 1.6; let p: string, tongue = '';
@@ -262,7 +265,7 @@ export class Puppet implements Actor {
 }
 
 // ---- who is on, and whose turn it is ----
-const cast = new Set<Puppet>(); let going: (() => void) | null = null, tick = 0, nextTurn = 0, turn = 0, order: Puppet[] = [];
+const cast = new Set<Puppet>(); let going: (() => void) | null = null, beat = false, tick = 0, nextTurn = 0, turn = 0, order: Puppet[] = [];
 /** While a child thinks about a position nobody does tricks. */
 const quiet = () => !!document.querySelector('.focus main.game') && !document.querySelector('.sheet');
 function direct(dt: number, now: number): boolean {
@@ -272,10 +275,11 @@ function direct(dt: number, now: number): boolean {
     // One at a time does its little habit. In a crowd the turn goes round faster.
     if (now > nextTurn) { const free = order.filter((p) => !p.active && p.w >= 40 && (p.mood === 'happy' || p.mood === 'think') && !p.held).sort((a, b) => a.turnAt - b.turnAt + (Math.random() - 0.5) * 3)[0]; nextTurn = now + (cast.size > 5 ? 1.4 + Math.random() * 1.6 : 3.4 + Math.random() * 4); if (free && !quiet()) { free.turnAt = now; if (free.mood === 'happy') void free.play(Math.random() < 0.72 ? 'habit' : 'look'); } }
   }
-  // The biggest ones get every picture, the others take turns. Small ones only move when there is something to do.
-  const big = quality.level + 1; let left = quality.level === 2 ? 4 : quality.level + 1;
-  for (const p of order) { if (!cast.has(p)) continue; p.owed += dt; if (p.w < 64 && !p.active) p.rest(); else if (p.rank < big) p.catchUp(); }
-  for (let n = order.length, i = turn; n > 0 && left > 0; n--, i++) { const p = order[i % order.length]; if (cast.has(p) && p.owed > (p.active ? 0.028 : 0.055)) { p.catchUp(); left--; turn = (i + 1) % order.length; } }
+  // The biggest ones get every picture, the others take turns. Small ones only move when there is something to do, and in a crowd three breathe at a time while the rest hold still and blink,
+  // and all of them together in every second picture: that leaves the other one free. Only who was asked to do something gets them all.
+  const n0 = order.length, crowd = n0 > 6, big = crowd ? 1 : quality.level + 1, lit = Math.floor(now / 1.3); let left = quality.level === 2 ? 4 : quality.level + 1; beat = crowd && !beat;
+  for (const p of order) { if (!cast.has(p)) continue; p.owed += dt; if (beat) { if (p.asked) p.catchUp(); continue; } if (!p.active && (p.w < 64 || (crowd && p.rank >= big && (((p.rank - lit) % n0) + n0) % n0 > quality.level))) p.rest(); else if (p.rank < big) p.catchUp(); }
+  if (!beat) for (let n = n0, i = turn; n > 0 && left > 0; n--, i++) { const p = order[i % n0]; if (cast.has(p) && p.owed > (p.active || crowd ? 0.028 : 0.055)) { p.catchUp(); left--; turn = (i + 1) % n0; } }
   return true;
 }
 function wake() { if (!going && cast.size && !calm()) { tick = 0; going = run(direct); } }
