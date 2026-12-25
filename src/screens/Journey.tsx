@@ -7,8 +7,8 @@ import { STORY, sceneAt, recap, type Scene } from '../content/story';
 import { THEMES } from '../content/themes';
 import { Btn, Pip, Top, Loading, Trouble, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Balloon, Journey } from '../ui/journey';
-import { Ambience, airOf } from '../anim/ambience';
+import { Journey } from '../ui/journey';
+import { Ambience } from '../anim/ambience';
 import { airIn } from '../ui/lantern';
 import { Body, useTurn } from '../anim/acting';
 import { lookAt, perform } from '../anim/actor';
@@ -28,6 +28,8 @@ import { ORDER, BEFORE, worldOpen, currentWorld, nextUp, eggReady, meet, newRati
 import { Say as Show } from './Steps';
 import { sfx } from '../core/sound';
 import { useMe, me, update, reward, log, type Profile } from '../state/store';
+
+export { Worlds } from './Atlas';
 
 /** Shared bookkeeping for one finished puzzle or riddle. What was not solved at the first try waits in the Try again box. */
 export function note(q: Profile, x: Item, clean: boolean) {
@@ -49,13 +51,6 @@ function NotYet({ title, back, nap, say }: { title: string; back: string; /** Wh
   return <main class="page finish not-yet"><Top title={title} back={back} />{nap && <Critter kind={botById(nap).animal} bare size={170} mood="sleep" />}<Pip text={say} /><div class="row center"><Btn big kind="gold" href={`#/world/${w}`}>Go to {WORLDS[w].name}</Btn><Btn big kind="soft" href="#/worlds">See all worlds</Btn></div></main>;
 }
 
-export function Worlds() {
-  const p = useMe(), here = currentWorld(p), r = reached(p);
-  return <main class="page"><Top title="Lantern Journey" back="#/puzzles" read />
-    <a class="card tale-card" href="#/story" style={{ '--c': '#7d4fb0' }} onClick={() => sfx('tap')}><span class="card-ic"><Icon n="learn" size={32} /></span><span><b>The story so far</b><small>Who took the lights? Read it again from the start.</small></span></a>
-    <div class="worlds">{ORDER.map((w, i) => { const W = WORLDS[w], ok = worldOpen(p, w), n = lit(p, w), fresh = ok && !p.worlds[w] && i < r; return (
-      <a key={W.id} class={`world-card ${ok ? '' : 'locked'} ${W.dark ? 'dark' : ''} ${w === here ? 'here-now' : ''}`} href={ok ? `#/world/${w}` : undefined} aria-disabled={!ok}><Backdrop w={w} class="hero-bg" lit={ok ? p.worlds[w] / 30 : 0} />{ok && <Ambience kind={airOf(W.id)} class="in-card" />}<Spot w={w} i={5} lit={n >= 6} size={104} />{fresh && <span class="new">New place</span>}<div><b>{W.name}</b><small>{ok ? W.theme : `Light 4 lanterns in ${WORLDS[BEFORE[w]].name} first`}</small><span class="lights">{W.spots.map((_, k) => <i key={k} class={k < n ? 'on' : ''} />)}{!ok && <Icon n="lock" size={20} />}</span></div></a>); })}<Balloon at={ORDER.indexOf(here)} fresh={!p.worlds[here] && here !== ORDER[0]} bird={p.outfit} /></div></main>;
-}
 /** The friend of a world stands at its last lantern, waves, and looks out for the child's bird. */
 function Host({ id }: { id: string }) {
   const ref = useRef<HTMLSpanElement>(null), b = useRef<Body | null>(null); useEffect(() => { b.current = new Body(ref.current!); return () => b.current!.free(); }, []);
