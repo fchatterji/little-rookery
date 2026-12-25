@@ -49,6 +49,16 @@
 @keyframes hint { 50% { opacity: .45; } }
 @keyframes chooser { from { opacity: 0; transform: translateY(12px) scale(.8); } } @keyframes hatch { from { opacity: 0; transform: translateY(40%) scale(.5); } }
 
+/* ---- things to find on an empty board ---- */
+.board.build .sq { animation: tile .5s calc(var(--w) * 42ms + 60ms) cubic-bezier(.3, 1.5, .5, 1) backwards; } @keyframes tile { from { opacity: 0; transform: translateY(-46%) scale(.5) rotate(-14deg); } }
+.thing { position: absolute; inset: 7%; pointer-events: none; z-index: 1; } .thing svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; } .sq.holds > .cf, .sq.holds > .cr { z-index: 2; }
+.sq.holds.mk-good::before { background: radial-gradient(circle, #fff3c0, #ffd65c); opacity: 1; }
+.thing.lamp .shine { position: absolute; inset: -55%; border-radius: 50%; background: radial-gradient(closest-side, #fff0a8e6, #ffd95c80 45%, #ffd95c00); opacity: 0; transform: scale(.4); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1), opacity .3s; } .thing.lamp.on .shine { opacity: 1; transform: none; } .thing.lamp > svg { transform-origin: 50% 8%; } .thing.lamp.on > svg { animation: lamp-swing 1s ease-out; } .lamp .fire { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(.6); transition: transform .4s cubic-bezier(.3, 1.8, .5, 1); } .lamp.on .fire { transform: scale(1.12); }
+@keyframes lamp-swing { 15% { transform: rotate(13deg); } 38% { transform: rotate(-9deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+.thing.friend { inset: 0; overflow: hidden; } .thing.friend > svg { animation: come-out .6s .08s cubic-bezier(.3, 1.4, .5, 1) backwards; } @keyframes come-out { from { transform: translateY(105%); } }
+.thing.chest > svg { transform-origin: 50% 90%; animation: dug-up .55s cubic-bezier(.3, 1.5, .5, 1) backwards; } @keyframes dug-up { from { transform: translateY(34%) scale(.3, .2); opacity: 0; } } .jewel { animation: jewel .6s .32s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes jewel { from { transform: translateY(26px); } 55% { transform: translateY(-9px); } }
+.thing.prize > svg { animation: won-star .55s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes won-star { from { transform: scale(0) rotate(-140deg); } }
+
 /* Calm mode and reduced motion: things are simply there. */
 .calm .board *, .calm .board *::before { animation: none !important; transition: none !important; } .calm .pc.held .bd { --tilt: 0deg !important; }
 @media (prefers-reduced-motion: reduce) { .board *, .board *::before { animation: none !important; transition: none !important; } .pc.held .bd { --tilt: 0deg !important; } }

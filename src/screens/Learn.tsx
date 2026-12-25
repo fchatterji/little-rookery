@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RANKS, LESSONS, lessonById } from '../content/lessons';
 import type { Lesson, Page, Step } from '../content/lesson-types';
-import { Btn, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, Say as Aloud, useLoad } from '../ui/common';
+import { Btn, Cheer, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, Say as Aloud, useLoad } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
 import { burst, calm, middle, useScript } from '../ui/motion';
@@ -42,7 +42,7 @@ export function Learn() {
     <main class="page"><Top title="Lessons" read />
       {next && <a class="hero learn" href={`#/lesson/${next.id}`}><Chalk /><div><small>{p.place?.id === next.id ? 'Carry on' : 'Next lesson'}</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>{p.place?.id === next.id ? 'Carry on' : 'Start'}</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
       {test >= 0 && <a class="hero learn" href={`#/test/${RANKS[test].id}`}><Chalk /><div><small>All lessons done</small><h2>{RANKS[test].name} test</h2><p>Show what you can do!</p><span class="btn gold"><span>Start</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
-      {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={`${LESSONS.filter((l) => l.page && p.lessons[l.id]).length} pages`} /></div>}
+      {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={((n) => `${n} page${n === 1 ? '' : 's'}`)(LESSONS.filter((l) => l.page && p.lessons[l.id]).length)} /></div>}
       <div class="ranks">
         {RANKS.map((r, i) => {
           const ok = rankOpen(p, i), done = count(p, r.lessons), left = r.lessons.length - done, on = open === i;
@@ -86,7 +86,7 @@ export function LessonPlayer({ id }: { id: string }) {
     const part = chapters(RANKS[lesson.rank].lessons).find((c) => c.lessons.some((x) => x.id === id))!, whole = count(p, part.lessons) === part.lessons.length;
     const how = whole && part.name ? `You finished the chapter "${part.name}"!` : s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.';
     return (
-      <main class="page finish"><Confetti n={18 * s} delay={300 + s * 380} /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><div class="cheer-spot"><i class="sunrays" /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /></div><h1>Lesson done!</h1><Stars n={s} size={52} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
+      <main class="page finish"><Confetti n={18 * s} delay={300 + s * 380} /><Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><Cheer outfit={p.outfit} /><h1>Lesson done!</h1><Stars n={s} size={52} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
         <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
       </main>
     );
@@ -114,7 +114,7 @@ export function Notebook() {
 export function WarmUp() {
   const p = useMe(), [set] = useState(() => warmSteps(p)), [i, setI] = useState(0), slips = useRef(0), first = useRef(p.warmDay !== today());
   if (!set.length) return <main class="page"><Top title="Warm-up" back="#/learn" /><Pip text="Finish a lesson first. Then I can ask you about it!" /><Btn href="#/learn">To the lessons</Btn></main>;
-  if (i >= set.length) return <main class="page finish"><Confetti /><Aloud text="Warm-up done! Your wings are ready." /><div class="cheer-spot"><i class="sunrays" /><Bird outfit={p.outfit} round={false} size={170} mood="cheer" /></div><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
+  if (i >= set.length) return <main class="page finish"><Confetti /><Aloud text="Warm-up done! Your wings are ready." /><Cheer outfit={p.outfit} /><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
   const { step, lesson } = set[i];
   const next = () => { if (i + 1 === set.length) { update((q) => { for (const x of set) q.warm[x.lesson.id] = today(); q.warmDay = today(); log(q, 'training'); reward(q, first.current ? 2 : 0, first.current ? 4 : 1, 'Warmed up!'); }); sfx('win'); } setI(i + 1); };
   return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
@@ -143,11 +143,11 @@ export function RankTest({ id }: { id: string }) {
 }
 /** A new rank: the curtain opens, the old picture turns into the new one, and the friends cheer. The buttons are there from the start, and a tap goes straight to the end. */
 function Promotion({ i, good, children }: { i: number; good: number; children: ComponentChildren }) {
-  const r = RANKS[i], p = useMe(), [k, skip] = useScript([500, 1350, 2000]), up = k >= 2, pic = useRef<HTMLSpanElement>(null), title = `You passed! You are a ${r.name}!`;
+  const r = RANKS[i], p = useMe(), [k, skip] = useScript([500, 1350, 2000]), up = k >= 2, pic = useRef<HTMLSpanElement>(null), title = `You passed! You are ${/^[AEIOU]/.test(r.name) ? 'an' : 'a'} ${r.name}!`;
   useEffect(() => { if (k === 1) sfx('crack'); if (up && k === 2 || k === 3 && calm()) sfx('win'); if (k === 2) burst(middle(pic.current), { n: 22, r: 150, size: 22, ms: 950 }); }, [k]);
   return <main class={`page finish ceremony k${k} ${up ? 'is-new' : ''}`} style={{ '--c': r.color }} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>{up && <><Aloud text={title} /><Confetti n={70} /></>}
     <div class="theatre"><i class="cone" /><i class="cone b" /><i class="sunrays" /><i class="hoop" />
-      {[0, 1, 2, 3].map((j) => <span key={j} class={`fan f${j}`}><Critter kind={BOTS[(i * 2 + j * 3) % BOTS.length].animal} size="100%" bare mood={up ? 'cheer' : 'happy'} /></span>)}
+      {[0, 1, 2, 3].map((j) => <span key={j} class={`guest f${j}`}><Critter kind={BOTS[(i * 2 + j * 3) % BOTS.length].animal} size="100%" bare mood={up ? 'cheer' : 'happy'} /></span>)}
       <svg class="podium" viewBox="0 0 160 70" aria-hidden="true"><path d="M8 70V34h144v36z" fill={mix(r.color, 78)} /><path d="M36 34V14h88v20z" fill="var(--c)" /><path d="M36 14h88v6H36zM8 34h144v6H8z" fill="#fff" opacity=".35" /></svg>
       <span class="hero-bird"><Bird outfit={p.outfit} round={false} size="100%" mood={up ? 'cheer' : 'think'} /></span>
       <span ref={pic} class="rank-pic"><span class="was">{i ? <NestEgg i={i - 1} size={104} /> : <svg viewBox="0 0 64 64" width="104" height="104" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff" /><path d="M32 12c9 0 14 12 14 20a14 14 0 0 1-28 0c0-8 5-20 14-20z" fill="#e6edf1" stroke="#22304a" stroke-width="2.200" /></svg>}</span><span class="now"><NestEgg i={i} size={104} /></span></span>

@@ -8,6 +8,7 @@ import { Board } from '../ui/Board';
 import { Btn, Pip, Top, Confetti, Sheet } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter, PIP, type Mood as Look } from '../ui/critters';
+import { Perches, Loot } from '../ui/nest';
 import { useTalk } from '../ui/motion';
 import { Piece } from '../ui/pieces';
 import { moveSound } from '../ui/Solver';
@@ -21,7 +22,7 @@ import { clues, missedAsk, plain, plan, slip, threat, why, RARE, type Danger } f
 import { lineFor, stale, hello, favourite, remark, feeling, lookOf, FACE } from '../core/talk';
 import { begin, replay } from '../core/games';
 import { sfx, autoSay, sayNext, hush, quiet } from '../core/sound';
-import { useMe, update, log, type Outfit, type SavedGame } from '../state/store';
+import { useMe, update, log, holdNotes, type SavedGame } from '../state/store';
 import { suggested, chessWins, pawnsFirst, eggReady } from '../core/pace';
 
 export const END: Record<string, string> = { checkmate: 'Checkmate', stalemate: 'Stalemate. No moves left', repetition: 'The same position came three times', fifty: 'Fifty moves without a capture', material: 'Not enough pieces to checkmate', hill: 'The king reached the hill', threecheck: 'Three checks', promotion: 'A pawn made it home', captured: 'All pawns are gone', blocked: 'Everyone is stuck', resign: 'You stopped the game', agreed: 'You both said: let us call it a draw' };
@@ -44,9 +45,6 @@ export function Game() {
   return <GameRun key={(fin ?? s)!.id + tab} s={(fin ?? s)!} onEnd={setFin} />;
 }
 
-/** Friend and child after the game. */
-function Two({ kind, outfit, text, them, me }: { kind: string; outfit: Outfit; text: string; them: Look; me: Look }) { const t = useTalk(text); return <><Bird outfit={outfit} size={100} mood={me} /><Critter kind={kind} size={100} mood={them} talk={t} /></>; }
-
 type Marks = Record<string, 'good' | 'bad' | 'look'>;
 /** What Pip is doing right now. `more` is what he shows when the child asks. */
 interface Tip { kind: 'praise' | 'ask' | 'tell' | 'warn' | 'hint'; text: string; mood?: 'happy' | 'cheer' | 'think' | 'oops'; arrows?: string[]; marks?: Marks; more?: { text: string; arrows?: string[]; marks?: Marks }; /** A better move was there: the clue comes after the move is taken back. */ missed?: boolean }
@@ -57,7 +55,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const p = useMe(), b = botById(s.bot), M = modeById(s.variant), mine = s.me as Color, theirs = (1 - s.me) as Color, usual = M.engine === 'chess'; const first = useMemo(() => replay(s), []); const g = useRef(first.g), checks = useRef(first.checks), moves = useRef([...s.moves]); const alive = useRef(true), turnId = useRef(0);
   const [, draw] = useState(0); const re = () => draw((n) => n + 1);
   const greet = useMemo(() => { const e: Event = s.moves.length ? 'back' : hello(p, b); return lineFor(b, e, { n: p.name }); }, []);
-  const [busy, setBusy] = useState(false), [talk, setTalk] = useState(greet), [face, setFace] = useState({ how: 'nod', n: 0 }), [tip, setTip] = useState<Tip | null>(null), [step, setStep] = useState(0), [end, setEnd] = useState<GameEnd | null>(null), [ask, setAsk] = useState(false), [out, setOut] = useState<{ stars: number; gems: number; met: string[] } | null>(null), [close, setClose] = useState(false);
+  const [busy, setBusy] = useState(false), [talk, setTalk] = useState(greet), [face, setFace] = useState({ how: 'nod', n: 0 }), [tip, setTip] = useState<Tip | null>(null), [step, setStep] = useState(0), [end, setEnd] = useState<GameEnd | null>(null), [ask, setAsk] = useState(false), [out, setOut] = useState<{ stars: number; gems: number; met: string[]; first: boolean } | null>(null), [close, setClose] = useState(false);
   const helped = useRef(!!s.helped), once = useRef(new Set<Event>((s.start.split(' ')[0].match(/[qrbn]/gi)?.length ?? 0) < 6 ? ['few'] : [])), still = useRef(0), backs = useRef(0), worst = useRef(0), fav = useMemo(() => favourite(p), []);
   /** How Pip knows when to be quiet: turns since he spoke, dangers the child saw alone, warnings that were waved away. */
   const hushed = useRef(3), saw = useRef(0), waved = useRef(0), asked = useRef<Danger | null>(null), /** Dangers and chances that were named already: nothing is said twice. */ noted = useRef(new Set<string>()), /** Checkmates that were pointed out, and turns without getting anywhere while far ahead. */ mates = useRef(0), drift = useRef(0), idles = useRef(0), /** What the last warning was about. */ about = useRef('');
@@ -73,13 +71,13 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const finish = (e: GameEnd) => {
     setEnd(e); setBusy(false); setTip(null); const res = e.winner === null ? 'draw' : e.winner === mine ? 'win' : 'loss'; speak(res === 'win' ? 'lose' : res === 'loss' ? 'win' : 'draw'); feel((x) => [x[0], res === 'win' ? 'cheer' : 'happy'], 0); setTimeout(() => sfx(res === 'win' ? 'win' : res === 'draw' ? 'good' : 'lose'), 250);
     const op = usual ? openingOf(moves.current, s.start) : null, name = op && isReal(op.o) ? op.o.id : undefined;
-    const done: SavedGame = { ...s, moves: [...moves.current], result: res, reason: e.reason, helped: helped.current, opening: name, date: Date.now() }; const real = moves.current.length >= 10 || (e.reason !== 'resign' && moves.current.length >= 4); onEnd(done);
+    const done: SavedGame = { ...s, moves: [...moves.current], result: res, reason: e.reason, helped: helped.current, opening: name, date: Date.now() }; const real = moves.current.length >= 10 || (e.reason !== 'resign' && moves.current.length >= 4); onEnd(done); holdNotes(4600);
     update((q) => {
       if (q.current?.id !== s.id) return; // already counted in another tab
       q.current = null; if (moves.current.length > 1) q.games = [done, ...q.games.filter((x) => x.id !== done.id)].slice(0, 80); if (!real) return;
       const met: string[] = []; for (let i = 1; i <= (op?.at ?? 0); i++) { const x = openingOf(moves.current.slice(0, i), s.start)?.o; if (x && !(x.id in q.opens)) { q.opens[x.id] = 0; if (isReal(x)) met.push(x.id); } } if (name) q.opens[name] = (q.opens[name] ?? 0) + 1;
       const r = M.fun ? [1, 0, 0] : (q.bots[b.id] ??= [0, 0, 0]); const firstWin = res === 'win' && !r[0]; r[res === 'win' ? 0 : res === 'loss' ? 1 : 2]++; log(q, 'games');
-      const stars = res === 'win' ? (M.fun ? 2 : helped.current ? 3 : 5) + (firstWin ? Math.ceil(b.level / 2) : 0) : 1, gems = res === 'win' ? 3 + (M.fun ? 0 : Math.ceil(b.level / 2)) + (firstWin ? 5 : 0) : res === 'draw' ? 3 : 2; q.stars += stars; q.gems += gems; setOut({ stars, gems, met });
+      const stars = res === 'win' ? (M.fun ? 2 : helped.current ? 3 : 5) + (firstWin ? Math.ceil(b.level / 2) : 0) : 1, gems = res === 'win' ? 3 + (M.fun ? 0 : Math.ceil(b.level / 2)) + (firstWin ? 5 : 0) : res === 'draw' ? 3 : 2; q.stars += stars; q.gems += gems; setOut({ stars, gems, met, first: firstWin && !M.fun });
     });
     // Time to look at the last position before the result covers it.
     setTimeout(() => alive.current && setClose(true), 1700);
@@ -183,8 +181,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
         </div>
       </div>
       {ask && <Sheet label="Stop the game?" onClose={() => setAsk(false)}><h2>Stop this game?</h2><p>{long ? 'This is a long game! You can carry on later, or call it a draw.' : `You can also go back and carry on later. ${b.name} will wait for you.`}</p><div class="row center"><Btn onClick={() => setAsk(false)}>Keep playing</Btn>{long && <Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: null, reason: 'agreed' }); }}>Call it a draw</Btn>}<Btn kind="soft" onClick={() => { setAsk(false); turnId.current++; finish({ winner: theirs, reason: 'resign' }); }}>Give up</Btn></div></Sheet>}
-      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<div class={`versus ${res === 'win' ? 'won' : ''}`}><Two kind={b.animal} outfit={p.outfit} text={talk} them={looks[0]} me={looks[1]} /></div><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.</p><p class="quote"><b>{b.name}:</b> {talk}</p>
-        {out && <p class="earned"><Icon n="star" /> {out.stars} <Icon n="gem" /> {out.gems}</p>}{out && out.met.length > 0 && <p class="note"><b>New opening!</b> {openingById(out.met[out.met.length - 1])!.name} is in your album now.</p>}
+      {close && end && <Sheet label="Game over" onClose={() => setClose(false)}>{res === 'win' && <Confetti />}<Perches won={res === 'win' ? 1 : res === 'draw' ? 0 : -1} outfit={p.outfit} kind={b.animal} text={talk} them={looks[0]} me={looks[1]} crown={out?.first} /><h1>{res === 'win' ? 'You won!' : res === 'draw' ? "It's a draw!" : `${b.name} won this one`}</h1><p>{END[end.reason]}.{out?.first && <b> Your first win against {b.name}!</b>}</p>
+        {out && <Loot stars={out.stars} gems={out.gems} delay={res === 'win' ? 900 : 600} />}<p class="quote"><b>{b.name}:</b> {talk}</p>{out && out.met.length > 0 && <p class="note"><b>New opening!</b> {openingById(out.met[out.met.length - 1])!.name} is in your album now.</p>}
         <div class="row center">{look && <Btn kind="gold" href={`#/review/${s.id}`}>Look back with Pip</Btn>}{next && <Btn kind={look ? 'main' : 'gold'} href={`#/setup/${next.id}${races ? '/pawnrace' : ''}`}>{res === 'win' ? 'Meet' : 'Play'} {next.name}</Btn>}{eggReady(p) ? <Btn kind="soft" href="#/">Hatch your egg</Btn> : <Btn kind="soft" onClick={again}>Play again</Btn>}</div></Sheet>}
     </main>
   );

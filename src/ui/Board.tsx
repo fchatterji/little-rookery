@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Chess, sqName, sqOf, isLight, mTo, mPromo, type Color } from '../core/chess';
 import { Piece, boardTheme } from './pieces';
@@ -18,6 +19,10 @@ export interface BoardProps {
   marks?: Record<string, Mark | 'done'>;
   stars?: string[];
   rocks?: string[];
+  /** Drawings on empty squares, by name of the square. */
+  things?: Record<string, ComponentChildren>;
+  /** The squares fall into place one after the other: the very first look at a board. */
+  build?: boolean;
   onlyFrom?: string | null;
   label?: string;
   quiet?: boolean;
@@ -165,13 +170,14 @@ export function Board(q: BoardProps) {
   const told = lt >= 0 && real.b[lt] ? `${pieceName(real.b[lt])} from ${sqName(lf)} to ${sqName(lt)}${chk >= 0 ? ', check' : ''}` : '';
   return (
     <div class={`board-frame ${q.quiet ? 'quiet' : ''}`} style={{ '--sq-l': theme.l, '--sq-d': theme.d, '--edge': theme.edge, '--on-d': theme.id === 'night' ? '#fff' : undefined }}>
-      <div ref={root} data-fen={q.fen} class={`board ${can !== null || q.onTap ? 'live' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
+      <div ref={root} data-fen={q.fen} class={`board ${can !== null || q.onTap ? 'live' : ''} ${q.build ? 'build' : ''}`} tabIndex={can !== null || q.onTap ? 0 : -1} role="application" aria-label={(q.label ?? 'Chess board') + '. Use the arrow keys to move around and Enter to choose.'}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.id === e.pointerId) letGo(false); }} onPointerLeave={() => { if (!drag.current) point(-1); }} onClick={click} onKeyDown={key} onFocus={(e) => { if (cur === null && e.target === e.currentTarget && root.current?.matches(':focus-visible')) setCur(was.current ?? (flip ? 60 : 4)); }} onBlur={() => { was.current = cur; setCur(null); }}>
         {Array.from({ length: 64 }, (_, i) => {
           const s = flip ? (i >> 3) * 8 + (7 - (i & 7)) : (7 - (i >> 3)) * 8 + (i & 7); const nm = sqName(s), mk = q.marks?.[nm];
           return (
-            <div key={s} data-sq={nm} class={`sq ${isLight(s) ? 'l' : 'd'} ${s === lf || s === lt ? 'last' : ''} ${s === sel ? 'sel' : ''} ${s === chk ? 'chk' : ''} ${mk ? 'mk-' + mk : ''} ${s === cur ? 'cur' : ''}`}>
+            <div key={s} data-sq={nm} class={`sq ${isLight(s) ? 'l' : 'd'} ${s === lf || s === lt ? 'last' : ''} ${s === sel ? 'sel' : ''} ${s === chk ? 'chk' : ''} ${mk ? 'mk-' + mk : ''} ${s === cur ? 'cur' : ''} ${q.things?.[nm] ? 'holds' : ''}`} style={q.build ? { '--w': (i & 7) + (i >> 3) } : undefined}>
               {showCoords && i >> 3 === 7 && <i class="cf">{nm[0]}</i>}{showCoords && (i & 7) === 0 && <i class="cr">{nm[1]}</i>}
+              {q.things?.[nm]}
               {q.rocks?.includes(nm) && <svg viewBox="0 0 100 100" class="rock"><path d="M14 82q-4-26 12-40 12-20 30-20 18 2 24 18 12 14 8 42z" fill="#8d97a8" stroke="#434c5e" stroke-width="4" stroke-linejoin="round" /><path d="M34 44q8-12 20-12" stroke="#c6cdd8" stroke-width="6" stroke-linecap="round" fill="none" /></svg>}
               {q.stars?.includes(nm) && <svg viewBox="0 0 24 24" class="star"><path d="M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 20.300l1.300-6.500L2.500 9.300l6.600-.8z" fill="#ffc93c" stroke="#b57a00" stroke-width="1.300" stroke-linejoin="round" /></svg>}
               {dots && targets.includes(s) && <b class={real.b[s] ? 'ring' : 'dot'} style={{ '--d': Math.max(Math.abs((s & 7) - (sel! & 7)), Math.abs((s >> 3) - (sel! >> 3))) }} />}

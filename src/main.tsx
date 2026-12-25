@@ -5,6 +5,7 @@ import './styles/board.css';
 import './styles/lessons.css';
 import './styles/puzzles.css';
 import './styles/play.css';
+import './styles/places.css';
 import './styles/motion.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
 import { Icon } from './ui/icons';
@@ -88,7 +89,7 @@ function App() {
   useEffect(() => { document.documentElement.classList.toggle('calm', !!p?.set.calm); }, [p?.set.calm]);
   if (r[0] === 'grownups') return <Grownups />;
   if (!p) return <Who />;
-  const tab = GROUP[r[0]] ?? r[0] ?? '', focus = FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined);
+  const tab = GROUP[r[0]] ?? r[0] ?? '', focus = FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined) || (r[0] === 'openings' && r[1] !== undefined);
   const over = s.limit > 0 && dayOf(p).sec >= (s.limit + (s.extra[p.id + today()] ?? 0)) * 60;
   return (
     <div class={`app ${focus ? 'focus' : ''}`}>
