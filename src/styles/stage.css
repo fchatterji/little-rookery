@@ -59,7 +59,7 @@
   .playing { --sit: clamp(152px, 100dvh - 100vw - 290px, 196px); } .playing .them { height: calc(var(--sit) * .775 - 46px); }
   .match > .side.here { --face: clamp(116px, 100dvh - 100vw - var(--sit) * .775 - 176px, 47vw); gap: 4px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .here .acts { align-self: end; }
   /* Many words take the place of the moves, so that the buttons stay where they are. */
-  .page.game .duo.match:not(.solo) { grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px) { .match.said .me { opacity: 0; } }
+  .page.game .duo.match:not(.solo) { flex: 1 1 0px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px) { .match.said .me { opacity: 0; } }
   .playing .me .who-line { min-height: 29px; } .playing .me .lost { --lost: 27px; } .them .lost { --lost: 24px; }
 }
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {
@@ -88,3 +88,10 @@
   .free .works { flex-wrap: nowrap; gap: 8px; } .free .works > .btn { flex-direction: column; gap: 2px; padding: 7px 4px 6px; font-size: .86rem; line-height: 1.1; } .free .works > .btn:first-child { flex: 1.5 1 auto; } .free .here > .acts > .moves { flex-wrap: nowrap; overflow-x: auto; }
 }
 @media (max-width: 719px) and (max-height: 760px) and (orientation: portrait) { .free .here > .acts > .moves, .here .acts > .wordlink { display: none; } .brief { flex-wrap: nowrap; } .brief > .btn:first-child { flex: 1; } .brief > .btn ~ .btn { width: 52px; padding-inline: 14px; } .brief > .btn ~ .btn span { font-size: 0; margin-left: -8px; } }
+/* Side by side there is no room beside a word: the cross sits on the corner of its answer. */
+:is(.by2, .by3, .short, .abreast) > .option { position: relative; } :is(.by2, .by3, .short, .abreast) > .option.option.no { padding-right: 10px; } :is(.by2, .by3, .short, .abreast) > .option.option.no::after { top: -9px; right: -7px; }
+.options.by3 .option, .options.by2 .option { line-height: 1.2; }
+@media (min-width: 900px) and (orientation: landscape) { .ask .acts .btn.big { flex: 1; } }
+/* A riddle on a short phone: a smaller board, so that the question, all answers and the button are seen together. */
+@media (max-width: 719px) and (max-height: 700px) and (orientation: portrait) { .ask > .board-frame { width: min(100%, max(228px, 100dvh - 318px)); min-width: 0; } .ask .options.short { grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); } .ask .options .option { padding: 9px 6px; min-height: 48px; font-size: 1.02rem; } .ask .options.short .option { font-size: 1.3rem; } /* The words begin with Yes. */ .ask .acts > .acts > .options { display: none; } }
+@media (max-width: 340px) { .riddle .duo > .board-frame { width: 262px; min-width: 0; } }

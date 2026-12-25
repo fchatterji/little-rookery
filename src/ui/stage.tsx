@@ -129,7 +129,7 @@ function fit(el: HTMLElement, full?: boolean) {
   if (over(el)) { for (const f of full ? [112, 96, 80, 68] : [160, 136, 112, 96, 80, 68]) { set(f); if (!over(el)) return; } set(innerWidth < 350 ? 68 : 88, 100); return; }
   // Room for the answer has to stay: two or three more lines. What is left makes the words easier to read, and then the helper bigger.
   if (free() > 84) { el.classList.add('roomy'); if (free() < 62 || over(el)) el.classList.remove('roomy'); }
-  for (const f of full ? [172, 156, 140, 122] : [232, 216, 204]) { if (f > innerWidth - 206) continue; set(f); if (free() >= 62 && !over(el) && !(full && b.offsetHeight > f + 40)) return; } for (const x of ['--face', '--few']) el.style.removeProperty(x);
+  for (const f of full ? [172, 156, 140, 122] : [232, 216, 204]) { if (f > (full ? innerWidth * 0.36 : innerWidth - 206)) continue; set(f); if (free() >= 62 && !over(el) && !(full && b.offsetHeight > f + 40)) return; } for (const x of ['--face', '--few']) el.style.removeProperty(x);
 }
 
 // ---- the friend in a game: behind the far edge of the board, hands on it ----
