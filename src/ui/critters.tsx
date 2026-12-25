@@ -238,7 +238,7 @@ const BIRD: Face = { x: [45, 76], y: 48, r: 6, brow: 11, lid: [7.4, 7.2, 7] };
 /** Wings end in three feathers, and with these a bird can wave, point and count to three. */
 const Wing = ({ k, f, s }: { k: number; f: string; s: string }) => { const e = blend(s, 82); return <g transform={k ? 'translate(120 0) scale(-1 1)' : undefined}><P c={`c-wing ${LR[k]}`} o={[31, 87]}>
   <P c={`c-fore ${LR[k]}`} o={[21.5, 103]}>{[2, 0, 1].map((n) => <P c={`c-quill ${LR[k]}${n}`} o={[21.5, 102]}><path d="M16.500 99Q14 113 20.500 124q1.500 1.800 3 0Q30 112 27 99z" fill={s} stroke={e} stroke-width="1.500" stroke-linejoin="round" /><path d="M21.700 106v9" {...pen(f, 1.8)} opacity=".6" /></P>)}</P>
-  <path d="M38 85Q19 85 15 102q3 9 12 6 13-7 11-23z" fill={s} stroke={e} stroke-width="1.500" stroke-linejoin="round" /><path d="M19 101q8-3 12-9" {...pen(f, 2.2)} opacity=".6" /></P></g>; };
+  <path d="M37 79Q18 80 15 102q3 9 12 6 13-7 11-23z" fill={s} stroke={e} stroke-width="1.500" stroke-linejoin="round" /><path d="M19 101q8-3 12-9" {...pen(f, 2.2)} opacity=".6" /></P></g>; };
 /** Pip, and every player's own bird. Without the round picture it stands on its own feet, and can walk and fly. */
 export function Bird({ outfit, size = 96, round = true, mood = 'happy', class: cls, talk, move, wear }: { outfit: Outfit; size?: number | string; round?: boolean; mood?: Mood; class?: string; /** True, or the words that are said. */ talk?: boolean | string; move?: 'walk' | 'fly'; wear?: ComponentChildren }) {
   const b = BODIES.find((x) => x.id === outfit.body) ?? BODIES[0], ref = useRig({ kind: 'bird', mood, talk, move }, [outfit.neck, round, !!wear]);
