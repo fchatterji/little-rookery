@@ -12,7 +12,7 @@ export interface SavedGame {
 }
 /** A moment from the child's own game, to try again as a puzzle. `ok` are the good moves, the best one first. */
 export interface Own { id: string; fen: string; ok: string[]; ask: string; tell: string; bot: string; date: number; done?: number }
-export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
+export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number; /** Shows watched to the end. */ shows?: number }
 /** `v` is the shape the lessons had, see SHAPE. It is missing in the oldest saves. */
 export interface Place { id: string; i: number; slips: number; v?: number }
 export interface Profile {
@@ -35,6 +35,7 @@ export interface Profile {
   days: Record<string, Day>;
   badges: Record<string, number>;
   egg: string; // last day an egg was hatched
+  shows: Record<string, number>; // how often each show in the theatre was watched to the end
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
   opens: Record<string, number>; mine: Own[]; // openings met and how often they were played, own missed chances
@@ -57,7 +58,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: Array(12).fill(0), riddles: {}, tale: 0,
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '',
+    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '', shows: {},
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
@@ -142,7 +143,7 @@ export async function keepStorage() { try { await navigator.storage?.persist?.()
 
 // ---- days, streaks, goals ----
 export function dayOf(p: Profile, d = today()): Day { return p.days[d] ?? emptyDay(); }
-const active = (d?: Day) => !!d && (d.lessons > 0 || d.games > 0 || d.puzzles >= 3 || d.training > 0);
+const active = (d?: Day) => !!d && (d.lessons > 0 || d.games > 0 || d.puzzles >= 3 || d.training > 0 || !!d.shows);
 export function streak(p: Profile): number {
   const d = new Date(); let n = 0;
   if (!active(p.days[today(d)])) d.setDate(d.getDate() - 1);
@@ -157,8 +158,8 @@ export const GOALS = [
 export function goalCount(p: Profile, key: (typeof GOALS)[number]['key']) { const d = dayOf(p); return key === 'lessons' ? d.lessons + d.training : d[key]; }
 export function goalsDone(p: Profile) { return GOALS.filter((g) => goalCount(p, g.key) >= g.need).length; }
 
-export function log(p: Profile, k: 'puzzles' | 'lessons' | 'games' | 'training', n = 1) {
-  const d = (p.days[today()] ??= emptyDay()); d[k] += n;
+export function log(p: Profile, k: 'puzzles' | 'lessons' | 'games' | 'training' | 'shows', n = 1) {
+  const d = (p.days[today()] ??= emptyDay()); d[k] = (d[k] ?? 0) + n;
   p.bestStreak = Math.max(p.bestStreak, streak(p));
 }
 
