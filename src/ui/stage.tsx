@@ -16,6 +16,7 @@ import { LAND, answerMs } from '../core/pace';
 import { clamp, ease, lerp } from '../anim/spring';
 import type { Pt } from '../anim/particles';
 import { autoSay, canSpeak, say as aloud, sfx } from '../core/sound';
+import { voiceSound } from '../core/stagesound';
 import { me } from '../state/store';
 
 // ---- movements of a whole figure: they run on the graphics chip, so a busy page does not hold them up ----
@@ -200,6 +201,11 @@ const TEMPER: Record<string, Partial<Record<Happening, Do[]>>> = {
 const QUICK: Record<string, number> = { waffles: 1.15, pebble: 0.6, ziggy: 1.1, marzipan: 0.95, bramble: 0.8, juniper: 1.4, maple: 0.9, quill: 0.9, ember: 0.75 };
 /** Raised arms take the hands off the edge. */
 const LIFT = /wave|scratch|clap|shrug|cheer|dance|gasp|poke|habit|giggle|proud|spin|slump|flinch/;
+/** What is also heard: glad or not, how often out of ten times, and after how many quiet seconds. Seldom, or it would soon be a nuisance. */
+const HEARD: Partial<Record<Happening, [glad: 0 | 1, often: number, gap: number]>> = {
+  hi: [1, 10, 3], again: [1, 10, 3], after: [1, 10, 3], beat: [1, 10, 3], back: [1, 10, 3], poke: [1, 10, 0.5], picked: [1, 4, 6], take: [1, 4, 9], big: [1, 10, 5], fork: [1, 6, 9], queen: [1, 10, 5], queened: [1, 5, 9],
+  ouch: [0, 5, 9], gone: [0, 10, 5], forked: [0, 6, 9], checked: [0, 5, 9], waiting: [1, 1, 25], right: [1, 1.5, 15], warn: [0, 5, 12],
+};
 interface Role { rig: () => Element | null; id: () => string; till: number; rank: number; heard: Map<Happening, number>; turn: Map<Happening, number>; T: number }
 const role = (rig: () => Element | null, id: () => string): Role => ({ rig, id, till: 0, rank: 0, heard: new Map(), turn: new Map(), T: 0 });
 const far = role(friend, () => seat?.dataset.who ?? ''), near = role(guide, () => who);
@@ -207,7 +213,7 @@ function react(x: Role, h: Happening, at?: Pt | null) {
   const w = WAYS[h], now = performance.now(); if (!w || calm() || !x.rig()) return; if (now - (x.heard.get(h) ?? -1e9) < w.every * 1000 || (now < x.till && w.rank < x.rank)) return;
   const L = TEMPER[x.id()]?.[h] ?? w.does, i = (x.turn.get(h) ?? Math.floor(Math.random() * L.length)) % L.length, d = L[i]; x.turn.set(h, i + 1); x.heard.set(h, now); x.rank = w.rank; x.till = now + w.after + 1500; clearTimeout(x.T);
   x.T = window.setTimeout(() => {
-    const el = x.rig(); if (!el) return; if (d === 'hide') return hide(); const [clip, size, speed] = Array.isArray(d) ? d : [d], paws = x === far ? seat?.querySelector('.paws') : null, up = paws && LIFT.test(clip);
+    const el = x.rig(), c = HEARD[h]; if (!el) return; if (c && Math.random() * 10 < c[1] && (h === 'poke' || !me()?.set.voice)) { const id = x.id(); voiceSound(!id || id === 'pip' || id === 'me' ? 'bird' : botById(id).animal, c[0], c[2]); } if (d === 'hide') return hide(); const [clip, size, speed] = Array.isArray(d) ? d : [d], paws = x === far ? seat?.querySelector('.paws') : null, up = paws && LIFT.test(clip);
     if (up) paws.classList.add('up'); void perform(el, clip, { at: at ?? undefined, size, speed }).then(() => { if (up) paws.classList.remove('up'); });
   }, w.after);
 }

@@ -1,6 +1,6 @@
 // The orchestra and the noises of the theatre, played on the instruments of core/sound.ts.
 import { me } from '../state/store';
-import { air, awake, bar, tone, wood } from './sound';
+import { air, awake, bar, canSpeak, throat, tone, wood } from './sound';
 
 const HZ: Record<string, number> = { c: 261.6, d: 293.7, e: 329.6, f: 349.2, g: 392, a: 440, b: 493.9 };
 /** "c5 e5 g5:2 .": a note with its octave and its length in beats, or a rest. # is a half step up. */
@@ -44,3 +44,29 @@ const VOICES: Record<string, [number, number]> = { pip: [1.25, 1], dot: [1.7, 1.
 /** Pawns speak high, the king low. The other side is a little deeper. */
 const MEN = [0, 1.75, 1.1, 1, 0.7, 1.4, 0.8];
 export const voiceOf = (who: string, p = 0): [number, number] => VOICES[who] ?? (p ? [MEN[p & 7] * (p > 8 ? 0.86 : 1), 0.97] : [1.08, 0.95]);
+
+// ---- the friends beside the board have a voice of their own: very short, soft and seldom ----
+/** Glad, or not so glad. All of them stay in the key of the other sounds. */
+let size = 1; const hum = (at: number, len: number, path: number[], vol: number, mouth: number, rough?: number, type?: OscillatorType) => throat(at, len, path, vol * size, mouth, rough, type);
+const CALLS: Record<string, [loud: number, glad: () => void, oh: () => void]> = {
+  bird: [0.53, () => { hum(0, 0.085, [1047, 1319, 1245], 0.1, 1500); hum(0.12, 0.1, [1175, 1568, 1397], 0.1, 1700); }, () => hum(0, 0.2, [1047, 988, 784], 0.1, 1100)],
+  ladybird: [0.7, () => { hum(0, 0.1, [523, 784], 0.13, 1300, 42); hum(0.13, 0.11, [784, 1047], 0.12, 1500, 42); }, () => hum(0, 0.24, [659, 494, 440], 0.13, 1000, 36)],
+  hedgehog: [0.6, () => { air(0, 0.06, 1500, 1100, 0.07, 1.6); air(0.1, 0.06, 1600, 1200, 0.07, 1.6); hum(0.2, 0.1, [659, 880], 0.11, 1300); }, () => { hum(0, 0.13, [784, 587], 0.11, 1100); air(0.17, 0.07, 1500, 1000, 0.06, 1.6); }],
+  puppy: [0.39, () => { hum(0, 0.12, [294, 440, 220], 0.3, 1000, 0, 'sawtooth'); hum(0.19, 0.12, [330, 494, 247], 0.28, 1100, 0, 'sawtooth'); }, () => hum(0, 0.36, [587, 698, 494], 0.1, 1000)],
+  turtle: [0.51, () => hum(0, 0.5, [262, 294, 330], 0.2, 760, 9), () => hum(0, 0.6, [294, 262, 220], 0.2, 640, 7)],
+  frog: [0.55, () => { hum(0, 0.15, [165, 196], 0.3, 800, 34, 'sawtooth'); hum(0.18, 0.13, [220, 330], 0.3, 1300, 34, 'sawtooth'); }, () => hum(0, 0.3, [196, 147], 0.3, 760, 26, 'sawtooth')],
+  cat: [0.41, () => hum(0, 0.24, [330, 392, 587], 0.16, 1200, 24), () => hum(0, 0.36, [523, 587, 392], 0.12, 1100)],
+  badger: [0.51, () => { hum(0, 0.13, [165, 196], 0.3, 640, 28, 'sawtooth'); hum(0.18, 0.16, [196, 220], 0.3, 720, 28, 'sawtooth'); }, () => hum(0, 0.36, [196, 147], 0.3, 600, 22, 'sawtooth')],
+  fox: [0.41, () => { hum(0, 0.1, [523, 880, 659], 0.13, 1500); hum(0.15, 0.12, [587, 1047, 784], 0.12, 1600); }, () => hum(0, 0.26, [784, 587, 440], 0.12, 1100)],
+  rabbit: [0.58, () => [0, 0.09, 0.18].forEach((t, i) => hum(t, 0.06, [784 + i * 131, 988 + i * 131], 0.1, 1500)), () => { wood(0, 240, 0.3); wood(0.13, 220, 0.24); }],
+  otter: [0.62, () => [0, 0.1, 0.2, 0.31].forEach((t, i) => hum(t, 0.075, [494 + (i % 2) * 93, 659], 0.13, 1300, 30)), () => hum(0, 0.3, [587, 523, 392], 0.13, 900, 20)],
+  deer: [0.62, () => hum(0, 0.36, [392, 494, 440], 0.15, 950, 12), () => hum(0, 0.42, [440, 392, 330], 0.15, 800, 10)],
+  wolf: [0.45, () => hum(0, 0.62, [262, 392, 440, 349], 0.16, 900), () => hum(0, 0.42, [165, 131], 0.3, 640, 30, 'sawtooth')],
+  owl: [0.42, () => { hum(0, 0.17, [392, 440, 392], 0.16, 900); hum(0.26, 0.36, [392, 440, 370], 0.16, 900); }, () => hum(0, 0.46, [440, 392, 330], 0.16, 800)],
+  dragon: [0.43, () => { hum(0, 0.45, [98, 147, 131], 0.36, 700, 19, 'sawtooth'); air(0.12, 0.34, 420, 800, 0.05, 0.8, 0.6); }, () => { hum(0, 0.55, [131, 98], 0.36, 600, 15, 'sawtooth'); air(0.2, 0.35, 700, 300, 0.05, 0.8, 0.3); }],
+};
+export const ANIMALS = Object.keys(CALLS); let spoke = -1e9;
+/** A friend is heard. Seldom, so that it stays nice, and never while something is read out loud. `gap`: how many seconds it has to have been quiet. */
+export function voiceSound(animal: string, glad: number, gap = 0) {
+  const now = performance.now(), c = CALLS[animal]; if (!c || me()?.set.sound === false || document.hidden || now - spoke < gap * 1000 || (canSpeak && speechSynthesis.speaking)) return; spoke = now; awake(() => { size = c[0]; c[glad > 0 ? 1 : 2](); });
+}
