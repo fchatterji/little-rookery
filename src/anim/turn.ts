@@ -3,6 +3,7 @@
 // Only `transform` and `opacity` move, worked out beforehand, so it is smooth while the new page is still busy with itself. The new page can be touched from its first picture on:
 // that is why this does not use the view transitions of the browser, where a tap in the meantime is lost and everything else on the screen stands still.
 import { calm } from './loop';
+import { appeared } from './press';
 import { lerp } from './spring';
 import { swing, glide } from './keys';
 
@@ -67,7 +68,7 @@ export function lift() {
 const cssQuote = (s: string) => s.replace(/["\\]/g, '\\$&');
 /** The new page is there and nothing of it has been seen yet. */
 export function turn(way: Turn, from: string, to: string, row: Turn = null) {
-  const p = page(); for (const a of wind?.a ?? []) a.cancel(); wind = null; if (!p) return; if (fresh && way) ROOT.dataset.way = way; else delete ROOT.dataset.way; /* pages with an entrance of their own play it the first time only */ const o = old?.isConnected ? old : null; born = performance.now();
+  const p = page(); for (const a of wind?.a ?? []) a.cancel(); wind = null; if (!p) return; if (fresh && way) ROOT.dataset.way = way; else delete ROOT.dataset.way; /* pages with an entrance of their own play it the first time only */ const o = old?.isConnected ? old : null; born = performance.now(); appeared();
   const y0 = +(o?.dataset.y ?? 0), back = way === 'out' ? trail.get(from) : undefined; if (way === 'in' && hand) { const a = hand.el.closest('a[href]'); trail.set(to, { sel: a ? `a[href="${cssQuote(a.getAttribute('href')!)}"]` : '', y: o ? y0 : scrollY }); } else if (way === 'in') trail.set(to, { sel: '', y: o ? y0 : scrollY });
   const y = back?.y ?? 0; if (!o || !way) { if (o) { old = null; Element.prototype.remove.call(o); } scrollTo(0, y); return; }
   clearTimeout(over); for (const a of moves) a.cancel(); moves = []; const W = p.parentElement!.getBoundingClientRect(), H = innerHeight; let side = way === 'on' || way === 'back'; const w = +o.dataset.w!, x0 = +o.dataset.x!, s0 = +o.dataset.s!; now = p; spot = y;
