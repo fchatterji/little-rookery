@@ -7,14 +7,14 @@ import { BOTS, botById } from '../content/bots';
 import { Btn, Cheer, Pip, Bar, Top, Stars, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter, PIP, type Mood } from '../ui/critters';
-import { Glade, Journeying } from '../ui/glade';
+import { Conjurer, DayBack, Glade, Hollow, Journeying, Sitters, StageBack, TreeBack } from '../ui/glade';
 import { Perches } from '../ui/nest';
 import { calm } from '../ui/motion';
 import { lift } from '../anim/turn';
 import { dayStar, tally } from '../anim/joy';
 import { Side } from '../ui/stage';
 import { Solver } from '../ui/Solver';
-import { RiddleView, Friend } from '../ui/Riddle';
+import { RiddleView } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
 import { riddles, pickPuzzle, pickRiddle, dailyPuzzle, byId, kindOf, isRiddle, type Item, type Puzzle } from '../core/library';
 import { currentWorld, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE, REST, RIDDLE_AT, rankNow, hostOf } from '../core/pace';
@@ -63,16 +63,16 @@ export function Practice({ theme: asked }: { theme?: string }) {
 }
 export function Themes() {
   const p = useMe(), col = ['#f5a524', '#ef6351', '#7d4fb0', '#2f9488'];
-  return <main class="page"><Top title="Pick a trick" back="#/puzzles" read />{GROUPS.map((g, i) => <section class="group" key={g.name}><h2>{g.name} <small>{g.about}</small></h2><div class="cards small">{g.codes.split('').map((c) => { const t = THEMES[c], [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': col[i] }}><span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></section>)}</main>;
+  return <main class="page scene-page in-place trick-place"><StageBack /><Top title="Pick a trick" back="#/puzzles" read /><Conjurer />{GROUPS.map((g, i) => <section class="group" key={g.name}><h2>{g.name} <small>{g.about}</small></h2><div class="cards small">{g.codes.split('').map((c) => { const t = THEMES[c], [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': col[i] }}><span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></section>)}</main>;
 }
 
 // ---- the riddle tree ----
 const leaves = (n: number) => (n >= 20 ? 3 : n >= 8 ? 2 : n >= 2 ? 1 : 0);
 export function Riddles() {
   const p = useMe(), now = rankNow(p), kinds = [...RIDDLES].sort((a, b) => KINDS[a].rank - KINDS[b].rank), soon = kinds.filter((k) => KINDS[k].rank > now);
-  const tile = (k: RiddleKind) => <a key={k} class="card friend" href={`#/riddle/${k}`} onClick={() => sfx('tap')}><Friend id={KINDS[k].who} size={64} /><span><b>{KINDS[k].name}</b><small>{KINDS[k].about}</small><Stars n={leaves(p.riddles[k]?.[0] ?? 0)} size={18} /></span></a>;
-  return <main class="page"><Top title="The riddle tree" back="#/puzzles" read />
-    <a class="hero riddles" href="#/riddle/mix" onClick={() => sfx('tap')}><div><small>Five riddles, five friends</small><h2>Surprise me!</h2><p>Every one asks something else.</p><span class="btn gold"><span>Shake the tree</span></span></div><span class="branch"><Friend id="quill" size={96} /><Friend id="dot" size={64} /></span></a>
+  const tile = (k: RiddleKind) => <a key={k} class="card friend" href={`#/riddle/${k}`} onClick={() => sfx('tap')}><Hollow id={KINDS[k].who} sleepy={KINDS[k].rank > now} /><span><b>{KINDS[k].name}</b><small>{KINDS[k].about}</small><Stars n={leaves(p.riddles[k]?.[0] ?? 0)} size={18} /></span></a>;
+  return <main class="page scene-page in-place tree-place"><TreeBack /><Top title="The riddle tree" back="#/puzzles" read />
+    <a class="hero riddles" href="#/riddle/mix" onClick={() => sfx('tap')}><div><small>Five riddles, five friends</small><h2>Surprise me!</h2><p>Every one asks something else.</p><span class="btn gold"><span>Shake the tree</span></span></div><Sitters /></a>
     <div class="cards">{kinds.filter((k) => !soon.includes(k)).map(tile)}</div>
     {!!soon.length && <section class="group"><h2>For later <small>Your lessons will help you with these. You may try them now.</small></h2><div class="cards">{soon.map(tile)}</div></section>}</main>;
 }
@@ -94,7 +94,7 @@ function Week({ day, land }: { day: string; land?: boolean }) {
 export function Daily() {
   const p = useMe(), [day] = useState(today), h = hostOf(day); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false), [open, setOpen] = useState(false);
   if (bad) return <Trouble again={again} />; if (!z) return <Loading />; const r = RIDDLES.find((k) => KINDS[k].who === h.who)!;
-  if (!open) return <main class="page game"><Top title={h.name} back="#/puzzles" /><div class="duo solo"><Side who={h.who} text={h.say}><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></Side></div></main>;
+  if (!open) return <main class="page game day-place"><DayBack /><Top title={h.name} back="#/puzzles" /><div class="duo solo"><Side who={h.who} text={h.say}><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></Side></div></main>;
   return <main class="page game"><Top title={h.name} back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} who={h.who} onDone={(x) => { setOk(true); const clean = x.mistakes + x.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; note(q, z, clean); q.rating = newRating(q, z.rating, clean); reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}
     side={ok && <><Week day={day} land={was.current === undefined} /><div class="row"><Btn big href="#/puzzles">Done</Btn><Btn kind="soft" href={`#/riddle/${r}`}>Riddles with {botById(h.who).name}</Btn></div></>} /></main>;
 }

@@ -18,7 +18,7 @@ import { burst, mid } from '../anim/particles';
 import { pose } from '../anim/keys';
 import { calm } from '../anim/loop';
 import { sfx } from '../core/sound';
-import { today, type Profile } from '../state/store';
+import { me, today, type Profile } from '../state/store';
 
 type C = ComponentChildren;
 const K = { stroke: '#22304a', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
@@ -135,3 +135,29 @@ const peep = (e: HTMLElement, full: boolean) => {
 /** A picture of one of the child's own games. */
 const Easel = ({ set }: { set: string }) => <><svg viewBox="0 0 200 172"><ellipse cx="100" cy="162" rx="70" ry="9" fill="#1b2140" opacity=".22" /><path d="M66 62L44 164M134 62l22 102M100 40v118" {...K} stroke-width="9" /><path d="M66 62L44 164M134 62l22 102M100 40v118" stroke="#c98f58" stroke-width="4.500" stroke-linecap="round" /><path d="M42 12h116v112H42z" fill="#f0b23c" {...K} /><path d="M52 22h96v92H52z" fill="#fbe9c8" />{Array.from({ length: 16 }, (_, k) => ((k + Math.floor(k / 4)) % 2 ? <rect x={52 + (k % 4) * 24} y={22 + Math.floor(k / 4) * 23} width="24" height="23" fill="#86b0c9" /> : null))}</svg><span class="on-picture"><Piece p={5} set={set} /></span><span class="on-picture d-two"><Piece p={14} set={set} /></span><svg class="lens" viewBox="0 0 200 172"><path d="M150 104l20 26" {...K} stroke-width="12" /><path d="M152 107l16 21" stroke="#e5533f" stroke-width="6" stroke-linecap="round" /><circle cx="134" cy="84" r="25" fill="#cfeefa" fill-opacity=".45" {...K} stroke-width="5" /><path d="M120 76q6-10 16-9" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" /></svg></>;
 const gleam = (e: HTMLElement) => { pose(e.querySelector('.lens'), [{ transform: 'translate(0,0)' }, { transform: 'translate(-24%,-14%)', offset: 0.3 }, { transform: 'translate(-26%,10%)', offset: 0.6 }, { transform: 'translate(0,0)' }], 2200); return 2.5; };
+
+// ---- up in the riddle tree ----
+/** Leaves all around, and the trunk with a bough on every side. It repeats down the page. */
+const Inside = <svg class="grass" viewBox="0 0 1200 760"><path d="M0 0h1200v760H0z" fill="#1f5a49" />{Array.from({ length: 46 }, (_, k) => <circle cx={(k * 233 + 40) % 1200} cy={(k * 149 + 30) % 760} r={52 + (k % 4) * 14} fill={['#256653', '#1b5142', '#2b705a'][k % 3]} />)}<path d="M548 0q14 190 0 380t0 380h104q-14-190 0-380T652 0z" fill="#6b4630" /><path d="M548 0q14 190 0 380t0 380h26q-10-190 0-380T574 0z" fill="#553625" /><path d="M596 40q10 60 0 130M622 260q-10 70 2 150M590 470q10 60-2 120M620 640q-6 40 0 90" stroke="#4a2e1f" stroke-width="5" fill="none" stroke-linecap="round" />
+  <g fill="none" stroke="#6b4630" stroke-linecap="round" stroke-width="22"><path d="M560 150Q430 170 300 110T40 130M640 340Q780 350 900 290T1170 310M560 560Q420 560 290 510T20 540M640 700Q760 690 880 660T1180 690" /></g>{Array.from({ length: 30 }, (_, k) => { const left = k % 2, x = left ? (k * 97) % 500 : 700 + ((k * 97) % 500), y = 40 + ((k * 173) % 690); return <g transform={`translate(${x} ${y}) rotate(${(k * 47) % 360})`}><path d="M0 0q14-16 30 0-16 16-30 0z" fill={['#3f9468', '#58ad77', '#2f7a58'][k % 3]} /></g>; })}</svg>;
+export const TreeBack = () => <span class="glade-back tree-back" aria-hidden="true"><span class="d-lawn"><Still id="inside">{Inside}</Still><Still id="inside">{Inside}</Still><Still id="inside">{Inside}</Still><Still id="inside">{Inside}</Still></span></span>;
+const Rim = <svg class="rim" viewBox="0 0 100 100">{[-1.5, -1.1, -0.72, -0.34, 0, 0.34, 0.72, 1.1, 1.5].map((a, j) => <circle cx={(50 + Math.sin(a) * 45).toFixed(1)} cy={(50 + Math.cos(a) * 45).toFixed(1)} r={j % 2 ? 13 : 10} fill={j % 2 ? '#3f9468' : '#58ad77'} />)}</svg>;
+/** A hollow with leaves around it, and a friend who looks out and now and then ducks. */
+export function Hollow({ id, sleepy }: { id: string; sleepy?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null), body = useRef<Body | null>(null);
+  useTurn(() => ref.current, () => { const e = ref.current!.querySelector<HTMLElement>('.peek > span')!; if (Math.random() < 0.4) { perform(e, sleepy ? 'yawn' : 'habit'); return 1.8; } const b = (body.current ??= new Body(e)), at = mid(ref.current!); b.to({ y: 70, s: -0.1 }); if (at) burst(at, { kind: 'leaf', n: 3, speed: 110, dir: -90, fan: 160, size: 12, colors: ['#63b87f', '#3f9468'] }); beats([[0.8, () => { b.to({ y: 0, s: 0 }); b.kick({ y: -200, s: 1.5 }); }], [1.1, () => perform(e, 'wave')]]); return 2.4; });
+  return <span class="hollow" ref={ref} aria-hidden="true"><span class="peek"><span><Critter kind={botById(id).animal} bare size="100%" mood={sleepy ? 'think' : 'happy'} /></span></span>{Rim}</span>;
+}
+
+// ---- where tricks are shown ----
+const Stage = <svg class="grass" viewBox="0 0 1200 760"><path d="M0 0h1200v760H0z" fill="#3a2568" />{Array.from({ length: 13 }, (_, k) => <path d={`M${k * 100 - 50} 0q26 380 0 760h50q-22-380 0-760z`} fill="#46307c" />)}{Array.from({ length: 36 }, (_, k) => { const x = (k * 197 + 30) % 1200, y = (k * 131 + 40) % 740, r = 4 + (k % 3) * 3; return <path d={`M${x} ${y - r * 2}q${r * 0.4} ${r * 1.6} ${r * 2} ${r * 2}-${r * 1.6} ${r * 0.4}-${r * 2} ${r * 2}-${r * 0.4}-${r * 1.6}-${r * 2}-${r * 2} ${r * 1.6}-${r * 0.4} ${r * 2}-${r * 2}z`} fill="#ffe27a" opacity={0.16 + (k % 3) * 0.1} />; })}</svg>;
+export const StageBack = () => <span class="glade-back stage-back" aria-hidden="true"><span class="d-lawn">{[0, 1, 2, 3, 4].map((k) => <Still id="stage" key={k}>{Stage}</Still>)}</span></span>;
+/** Two who sit on the branch and wait for somebody to shake it. */
+export function Sitters() {
+  const ref = useRef<HTMLSpanElement>(null); useTurn(() => ref.current, () => { const [q, d] = all(ref.current, 'span'); lookAt(q, mid(d), 1500); lookAt(d, mid(q), 1500); perform(d, 'hop'); setTimeout(() => perform(q, 'nod'), 500); return 2; });
+  return <span class="on-branch" ref={ref} aria-hidden="true"><span class="sit-q"><Critter kind="owl" whole size="100%" /></span><span class="sit-d"><Critter kind="ladybird" whole size="100%" /></span></span>;
+}
+export function Conjurer() { const p = me(), ref = useRef<HTMLSpanElement>(null); useTurn(() => ref.current, () => conjure(ref.current!)); return <span class="d-trick hat-show" ref={ref} aria-hidden="true"><span class="art"><Hat set={p.pieces} /></span></span>; }
+
+// ---- the sky of the day ----
+export const DayBack = () => <span class="day-back" aria-hidden="true"><Still id="twinkles">{Twinkles}</Still><Still id="far">{Far}</Still></span>;
