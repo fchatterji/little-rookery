@@ -1,5 +1,6 @@
 // The small things the friends give for their challenges. Each is drawn on 48 x 48, by the id of the challenge.
 import type { ComponentChildren } from 'preact';
+import '../styles/friends.css';
 
 const K = '#22304a', line = (c: string, w = 3) => ({ fill: 'none', stroke: c, 'stroke-width': w } as const), shine = (d: string) => <path d={d} {...line('#fff', 2.4)} opacity=".75" />;
 /** The same thing turned around the middle, n times. */

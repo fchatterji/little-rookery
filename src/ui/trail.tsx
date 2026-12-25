@@ -8,6 +8,7 @@ import { burst, mid, type Pt } from '../anim/particles';
 import { useTurn } from '../anim/acting';
 import { awake, wood } from '../core/sound';
 import { me } from '../state/store';
+import '../styles/trail.css';
 
 /** The way through all places: a path for a drawing, and points on it that are equally far apart. `at[i]` is the number of the point at place i. */
 export interface Way { d: string[]; pts: Pt[]; at: number[]; w: number; h: number }

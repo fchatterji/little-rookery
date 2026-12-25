@@ -9,6 +9,7 @@ import { useWave } from '../ui/wave';
 import { rankOpen } from '../core/pace';
 import { sfx, say, autoSay } from '../core/sound';
 import { useMe, update } from '../state/store';
+import '../styles/desk.css';
 
 const colour = (t: Topic) => TOPICS.find((x) => x.id === t)!.c;
 export function Words() {

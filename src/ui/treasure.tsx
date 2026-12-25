@@ -4,7 +4,7 @@ import { Btn, Sheet } from './common';
 import { Bird, type Mood } from './critters';
 import { Twigs } from './nest';
 import { Alone } from './alone';
-import { SPOT, hand } from './wardrobe';
+import { SPOT, hand } from './hand';
 import { act, calm, middle, useScript } from './motion';
 import { burst, mid } from '../anim/particles';
 import { glide, pose } from '../anim/keys';

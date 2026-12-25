@@ -1,0 +1,5 @@
+/* ---- a way that is drawn through things on a page, see ui/trail.tsx ---- */
+.trail { position: absolute; inset: 0; z-index: -1; pointer-events: none; } .trail > svg { position: absolute; left: 0; top: 0; overflow: visible; } .trail path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.trail.boards .t-edge { stroke: #22304a; stroke-width: 25; } .trail.boards .t-top { stroke: #dcab6c; stroke-width: 19; } .trail.boards .t-planks { stroke: #a87442; stroke-width: 19; stroke-dasharray: 2.500 12; stroke-linecap: butt; } .trail.boards .t-dots { display: none; }
+.trail.boards .t-shine { stroke: #ffd54a; stroke-width: 9; opacity: .55; } .trail.boards .t-lamps { stroke: #fff6c8; stroke-width: 7; stroke-dasharray: 0 14.500; stroke-dashoffset: -6; }
+.t-fly { position: absolute; z-index: 2; pointer-events: none; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; opacity: 0; will-change: transform; background: radial-gradient(closest-side, #fff 26%, #ffe27a 34%, #ffd54a80 55%, #ffd54a00); }

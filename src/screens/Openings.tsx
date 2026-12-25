@@ -12,6 +12,7 @@ import { begin } from '../core/games';
 import { suggested } from '../core/pace';
 import { useWave } from '../ui/wave';
 import { useMe } from '../state/store';
+import '../styles/desk.css';
 
 const shown = new Map<string, string>();
 /** The position an opening is named after. */

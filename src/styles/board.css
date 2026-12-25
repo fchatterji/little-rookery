@@ -68,7 +68,7 @@
 @keyframes lamp-swing { 15% { transform: rotate(13deg); } 38% { transform: rotate(-9deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
 .thing.friend { inset: 0; overflow: hidden; } .thing.friend > svg { animation: come-out .6s .08s cubic-bezier(.3, 1.4, .5, 1) backwards; } @keyframes come-out { from { transform: translateY(105%); } }
 .thing.chest > svg { transform-origin: 50% 90%; animation: dug-up .55s cubic-bezier(.3, 1.5, .5, 1) backwards; } @keyframes dug-up { from { transform: translateY(34%) scale(.3, .2); opacity: 0; } } .jewel { animation: jewel .6s .32s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes jewel { from { transform: translateY(26px); } 55% { transform: translateY(-9px); } }
-.thing.prize > svg { animation: won-star .55s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes won-star { from { transform: scale(0) rotate(-140deg); } }
+.thing.found-star > svg { animation: won-star .55s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes won-star { from { transform: scale(0) rotate(-140deg); } }
 
 /* Calm mode and reduced motion: things are simply there. */
 .calm .board *, .calm .board *::before { animation: none !important; transition: none !important; }
