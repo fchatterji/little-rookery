@@ -243,7 +243,7 @@ export class BoardFx {
   private play(v: View, was: View | null, moved: { key: number; w: Seen; n: Seen }[], born: Seen[], gone: Seen[], grown: { w: Seen; n: Seen }[], quiet: boolean): number {
     // Between two steps of a lesson nobody has moved: pieces just go to their new places.
     const step = !was, real = !step && moved.length + grown.length > 0 && !born.length && gone.length < 2, pair = moved.length === 2 && moved.some((m) => (m.n.p & 7) === 6 && Math.abs(m.w.at[0] - m.n.at[0]) >= 1) && moved.some((m) => (m.n.p & 7) === 4) && moved[0].n.p >> 3 === moved[1].n.p >> 3;
-    const c = v.pos.turn, king = v.pos.king[c], undone = !!was && moved.some((m) => was.marks[sqName(m.w.s)] === 'bad'), done = !step && !undone && king >= 0 && (real ? (moved[0]?.n ?? grown[0].n).p >> 3 !== c : born.length === 1 && !moved.length && !gone.length), check = done && v.pos.inCheck(), stuck = done && !v.pos.legal().length, forward = real && !undone && done;
+    const c = v.pos.turn, king = v.pos.king[c], undone = !!was && moved.some((m) => was.marks[sqName(m.w.s)] === 'bad'), done = !step && !undone && king >= 0 && (real ? (moved[0]?.n ?? grown[0].n).p >> 3 !== c : born.length === 1 && !moved.length && !gone.length), check = done && v.pos.inCheck(), stuck = done && !v.pos.legal().length, shown = !step && !undone && !!v.last && moved.some((m) => m.w.s === sqOf(v.last!) && m.n.s === sqOf(v.last!.slice(2))), /* On the first boards of a child there are no kings, and one side moves again and again. A move is a move there, too. */ forward = real && !undone && (done || shown);
     this.boxed = 0; let land = 0, down = 0, kind = 0, how: How | undefined, main: Seen | undefined; const left = new Set(gone);
     for (const m of moved) {
       const { el, p } = m.n, k = p & 7, drop = this.drop?.key === m.key ? this.drop : null, from = drop ? drop.at : this.where(el) ?? m.w.at;
@@ -419,7 +419,7 @@ export class BoardFx {
       if (was.marks[s] === m || (m !== 'good' && m !== 'bad') || first) continue; const q = sqOf(s), at = v.xy(q), w = this.on(q), mine = s === own || !v.pos.b[q] || !own;
       if (!v.quiet && mine) this.later(seen, () => { this.box = null; this.tell(m === 'good' ? 'right' : 'wrong', { at: this.screen(at) }); });
       if (still()) continue;
-      if (m === 'good') { if (!v.quiet) { if (!v.solved) this.wave(at, mate ? wait - 360 : seen, false); this.spray(land, this.screen(at, 0.35), { kind: ['star', 'spark', 'spark'], n: 9, speed: 260, colors: gold, size: this.box!.width / 26 }); } if (w && !this.scene.length) { const h = hop(26, 8); run(this.body(w.el), h.body, { duration: h.all, delay: land + 170 }); } }
+      if (m === 'good') { if (!v.quiet) { const found = !own && !v.solved, B = this.screen(at, 0.35), W = this.box!.width; /* One of many squares that were found is worth a ring, a good move a wave of light. */ if (found) this.spray(land, this.screen(at), { kind: 'ring', n: 1, size: W / 3.6, life: 0.4, colors: ['#fff6cf'] }); else if (!v.solved) this.wave(at, mate ? wait - 360 : seen, false); this.spray(land, B, { kind: found ? 'spark' : ['star', 'spark', 'spark'], n: found ? 6 : 9, speed: found ? 190 : 260, colors: gold, size: W / 26 }); } if (w && !this.scene.length) { const h = hop(26, 8); run(this.body(w.el), h.body, { duration: h.all, delay: land + 170 }); } }
       else if (w) run(this.body(w.el), poses(420, (t) => ({ ...pose(0, shake(t)), x: shake(t) * 0.4 })), { duration: 420, delay: land + 120 });
     }
     if (still()) return; const caught = was.stars.filter((s) => !v.stars.includes(s));

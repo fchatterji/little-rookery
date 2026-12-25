@@ -5,20 +5,20 @@ type C = ComponentChildren;
 export interface Scene { sky?: () => C; land: () => C; far?: () => C; near?: () => C }
 
 // ---- shapes ----
-const wave = (y: number, a: number, f: number, ph: number) => (x: number) => y + a * Math.sin(x / f + ph) + a * 0.38 * Math.sin((x / f) * 2.3 + ph * 2);
+export const wave = (y: number, a: number, f: number, ph: number) => (x: number) => y + a * Math.sin(x / f + ph) + a * 0.38 * Math.sin((x / f) * 2.3 + ph * 2);
 /** The top of a hill, as a smooth line from one side of the scene to the other. */
-function line(at: (x: number) => number, step = 40) { let d = `M-440 ${at(-440).toFixed(1)}`; for (let x = -440; x < 840; x += step) d += `Q${x} ${at(x).toFixed(1)} ${x + step / 2} ${((at(x) + at(x + step)) / 2).toFixed(1)}`; return d; }
+export function line(at: (x: number) => number, step = 40) { let d = `M-440 ${at(-440).toFixed(1)}`; for (let x = -440; x < 840; x += step) d += `Q${x} ${at(x).toFixed(1)} ${x + step / 2} ${((at(x) + at(x + step)) / 2).toFixed(1)}`; return d; }
 /** A hill with a rim of light. */
 const Hill = ({ at, f, rim = 0.3 }: { at: (x: number) => number; f: string; rim?: number }) => { const d = line(at); return <><path d={`${d}V960H-440z`} fill={f} /><path d={d} fill="none" stroke="#fff" stroke-width="5" opacity={rim} transform="translate(0 3)" /></>; };
 /** The same thing in several places: x, y, size. */
-const many = (P: number[][], f: (k: number) => C) => P.map(([x, y, s = 1], k) => <g transform={`translate(${x} ${y.toFixed(1)}) scale(${s})`}>{f(k)}</g>);
-const on = (at: (x: number) => number, X: number[][], dy = 5) => X.map(([x, s = 1]) => [x, at(Math.abs(x)) + (x < 0 ? at(x) - at(Math.abs(x)) : 0) + dy, s]);
-const tree = (c: string, c2: string) => <><ellipse cy="4" rx="17" ry="4" fill="#000" opacity=".12" /><path d="M-4 4l2-26h4l2 26z" fill="#7a5238" /><circle cy="-34" r="20" fill={c} /><circle cx="-13" cy="-25" r="12" fill={c} /><circle cx="13" cy="-24" r="12" fill={c} /><circle cx="5" cy="-41" r="9" fill={c2} /></>;
-const pine = (c: string, snow = false) => <><ellipse cy="4" rx="16" ry="4" fill="#000" opacity=".1" /><path d="M-3-6h6V5h-6z" fill="#7a5238" /><path d="M0-62L15-36H9L20-18H10L24-2H-24L-10-18H-20L-9-36H-15z" fill={c} />{snow && <path d="M0-62L9-46q-5 4-9 0-5 4-9 1zM-9-36q5 5 9 1 5 4 9 0l5 8q-7 5-13 0-7 5-15 0z" fill="#fff" opacity=".9" />}</>;
-const bush = (c: string) => <><circle cx="-12" cy="-6" r="11" fill={c} /><circle cx="10" cy="-7" r="12" fill={c} /><circle cy="-13" r="12" fill={c} /></>;
-const flower = (c: string) => <><path d="M0 0v-10" stroke="#3f8a45" stroke-width="2.500" /><g fill={c}><circle cy="-17" r="3.600" /><circle cx="-4.500" cy="-13" r="3.600" /><circle cx="4.500" cy="-13" r="3.600" /><circle cx="-2.800" cy="-8" r="3.600" /><circle cx="2.800" cy="-8" r="3.600" /></g><circle cy="-12" r="2.800" fill="#f5b52e" /></>;
-const reed = (c: string) => <><path d="M0 0q-3-40 2-70M10 2q4-34 0-56M-10 2q-6-26-2-44" stroke={c} stroke-width="4" fill="none" stroke-linecap="round" /><path d="M2-88v20M10-70v16" stroke="#7a4a2a" stroke-width="8" stroke-linecap="round" /></>;
-const kelp = (c: string) => <path d="M0 0q-16-34 0-66t-2-70q18 34 6 70 10 30 6 66z" fill={c} />;
+export const many = (P: number[][], f: (k: number) => C) => P.map(([x, y, s = 1], k) => <g transform={`translate(${x} ${y.toFixed(1)}) scale(${s})`}>{f(k)}</g>);
+export const on = (at: (x: number) => number, X: number[][], dy = 5) => X.map(([x, s = 1]) => [x, at(Math.abs(x)) + (x < 0 ? at(x) - at(Math.abs(x)) : 0) + dy, s]);
+export const tree = (c: string, c2: string) => <><ellipse cy="4" rx="17" ry="4" fill="#000" opacity=".12" /><path d="M-4 4l2-26h4l2 26z" fill="#7a5238" /><circle cy="-34" r="20" fill={c} /><circle cx="-13" cy="-25" r="12" fill={c} /><circle cx="13" cy="-24" r="12" fill={c} /><circle cx="5" cy="-41" r="9" fill={c2} /></>;
+export const pine = (c: string, snow = false) => <><ellipse cy="4" rx="16" ry="4" fill="#000" opacity=".1" /><path d="M-3-6h6V5h-6z" fill="#7a5238" /><path d="M0-62L15-36H9L20-18H10L24-2H-24L-10-18H-20L-9-36H-15z" fill={c} />{snow && <path d="M0-62L9-46q-5 4-9 0-5 4-9 1zM-9-36q5 5 9 1 5 4 9 0l5 8q-7 5-13 0-7 5-15 0z" fill="#fff" opacity=".9" />}</>;
+export const bush = (c: string) => <><circle cx="-12" cy="-6" r="11" fill={c} /><circle cx="10" cy="-7" r="12" fill={c} /><circle cy="-13" r="12" fill={c} /></>;
+export const flower = (c: string) => <><path d="M0 0v-10" stroke="#3f8a45" stroke-width="2.500" /><g fill={c}><circle cy="-17" r="3.600" /><circle cx="-4.500" cy="-13" r="3.600" /><circle cx="4.500" cy="-13" r="3.600" /><circle cx="-2.800" cy="-8" r="3.600" /><circle cx="2.800" cy="-8" r="3.600" /></g><circle cy="-12" r="2.800" fill="#f5b52e" /></>;
+export const reed = (c: string) => <><path d="M0 0q-3-40 2-70M10 2q4-34 0-56M-10 2q-6-26-2-44" stroke={c} stroke-width="4" fill="none" stroke-linecap="round" /><path d="M2-88v20M10-70v16" stroke="#7a4a2a" stroke-width="8" stroke-linecap="round" /></>;
+export const kelp = (c: string) => <path d="M0 0q-16-34 0-66t-2-70q18 34 6 70 10 30 6 66z" fill={c} />;
 const dots = (n: number, a: number, b: number, r = 1, c = '#fff') => Array.from({ length: n }, (_, i) => <circle cx={-400 + ((i * 137.5 * (1 + a)) % 1200)} cy={20 + ((i * 83.3 + b) % 400)} r={r + (i % 3) * 0.7} fill={c} opacity={0.5 + (i % 2) * 0.4} />);
 /** Darker towards the bottom, so the front feels near. */
 const deep = <><linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity="0" /><stop offset="1" stop-opacity=".2" /></linearGradient><rect x="-440" y="640" width="1280" height="320" fill="url(#deep)" /></>;
@@ -35,7 +35,7 @@ const Birds = ({ f = '#22304a' }) => <>{[[60, 96, 26], [96, 112, 20]].map(([x, y
 const Strip = ({ y, h, secs, back, children }: { y: number; h: number; secs: number; back?: boolean; children: C }) => <L x={-500} y={y} w={1500} vb={`0 0 1500 ${h}`} c="l-strip" s={{ animationDuration: `${secs}s`, animationDirection: back ? 'reverse' : 'normal' }}>{children}</L>;
 const ripple = (h: number) => `M0 ${h}${'q25-12 50 0t50 0'.repeat(15)}`;
 const Smoke = ({ x, y, f = '#fff', o = 0.75 }: { x: number; y: number; f?: string; o?: number }) => <>{[0, 1, 2].map((k) => <L x={x} y={y} w={26} vb="0 0 40 40" c="l-smoke" s={{ ...late(k, 1.6), '--o': o }}><circle cx="20" cy="20" r="16" fill={f} /></L>)}</>;
-const gear = (n: number, r: number, f: string, hole: string) => <g fill={f}>{Array.from({ length: n }, (_, k) => <rect x={-r * 0.17} y={-r * 1.22} width={r * 0.34} height={r * 0.5} rx={r * 0.07} transform={`rotate(${(k * 360) / n})`} />)}<circle r={r} /><circle r={r * 0.62} fill={hole} opacity=".55" /><circle r={r * 0.24} fill={hole} /></g>;
+export const gear = (n: number, r: number, f: string, hole: string) => <g fill={f}>{Array.from({ length: n }, (_, k) => <rect x={-r * 0.17} y={-r * 1.22} width={r * 0.34} height={r * 0.5} rx={r * 0.07} transform={`rotate(${(k * 360) / n})`} />)}<circle r={r} /><circle r={r * 0.62} fill={hole} opacity=".55" /><circle r={r * 0.24} fill={hole} /></g>;
 const Gear = ({ x, y, r, n, f, hole, secs, back }: { x: number; y: number; r: number; n: number; f: string; hole: string; secs: number; back?: boolean }) => <L x={x - r * 1.25} y={y - r * 1.25} w={r * 2.5} vb={`${-r * 1.25} ${-r * 1.25} ${r * 2.5} ${r * 2.5}`} c="l-turn" s={{ animationDuration: `${secs}s`, animationDirection: back ? 'reverse' : 'normal' }}>{gear(n, r, f, hole)}</L>;
 const Glint = ({ x, y, w = 20, k = 0, f = '#fff6d0' }: { x: number; y: number; w?: number; k?: number; f?: string }) => <L x={x} y={y} w={w} vb="0 0 24 24" c="l-wink" s={late(k, 0.8)}><path d="M12 1q1.500 9.500 11 11-9.500 1.500-11 11Q10.500 13.500 1 12q9.500-1.500 11-11z" fill={f} /></L>;
 /** The stars themselves are painted in the sky; a few of them twinkle. */
@@ -48,7 +48,7 @@ const m0 = wave(378, 24, 150, 1.2), m1 = wave(425, 22, 120, 3.4), m2 = wave(552,
 const b3 = wave(742, 14, 120, 0.2), s1 = wave(560, 26, 110, 2), s2 = wave(715, 20, 130, 0.4), w1 = wave(470, 16, 110, 0.3), w2 = wave(580, 18, 125, 2.2), w3 = wave(735, 16, 120, 4.4), t2 = wave(600, 16, 120, 1), t3 = wave(735, 18, 130, 3), l2 = wave(620, 18, 115, 0.6), l3 = wave(750, 16, 120, 2.4), e2 = wave(590, 20, 120, 2.2), e3 = wave(752, 18, 125, 0.4), o1 = wave(500, 20, 130, 1), o2 = wave(615, 22, 115, 3), o3 = wave(745, 18, 125, 5);
 const p0 = wave(424, 20, 120, 2.4), p1 = wave(505, 24, 115, 0.8), p2 = wave(640, 20, 120, 3), p3 = wave(760, 16, 122, 1.4), h1 = wave(520, 22, 118, 1.8), h2 = wave(650, 22, 112, 4), h3 = wave(800, 18, 125, 0.6), c1 = wave(530, 18, 110, 1.2), c2 = wave(676, 20, 118, 3.2), c3 = wave(836, 12, 120, 0.4), d1 = wave(488, 20, 120, 2.8), d2 = wave(610, 24, 116, 0.6), d3 = wave(770, 18, 124, 3.6);
 /** A bank of clouds one can walk on. */
-const puffy = <path d="M-86 40q-22-34 14-46 2-36 40-34 22-32 54-8 36-10 42 26 34 6 24 40-4 22-30 22H-60q-20 0-26 0z" />;
+export const puffy = <path d="M-86 40q-22-34 14-46 2-36 40-34 22-32 54-8 36-10 42 26 34 6 24 40-4 22-30 22H-60q-20 0-26 0z" />;
 export const SCENES: Record<string, Scene> = {
   meadow: {
     sky: () => <>{halo(322, 118, 34, '#ffe08a')}</>,

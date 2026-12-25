@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { part } from '../ui/parts';
 import { Btn, Bar, Top, Toggle, Sheet } from '../ui/common';
 import { Icon } from '../ui/icons';
@@ -10,17 +10,19 @@ import { botById } from '../content/bots';
 import { Purse } from './Home';
 import { GrownUpGate, NewPlayer, PlayerChip } from './Players';
 import { NESTS, Twigs } from '../ui/nest';
-import { Fitting, Thing } from '../ui/treasure';
+import { Alone } from '../ui/alone';
+import { Salon, Shelf, type Take } from '../ui/wardrobe';
 import { Parcel } from '../ui/tokens';
 import { GIFTS, giftByKey, worldOf, type Gift } from '../content/gifts';
 import { WRAP } from '../content/friends';
 import { WORLDS } from '../content/worlds';
 import '../content/worlds2';
-import { Medal } from '../ui/notes';
-import { act, calm, fly, middle } from '../ui/motion';
+import '../styles/shop.css';
+import '../styles/medals.css';
+import { Medals } from '../ui/medals';
+import { Room } from '../ui/room';
+import { calm, fly, middle } from '../ui/motion';
 import { burst } from '../anim/particles';
-import { glide } from '../anim/keys';
-import { perform } from '../anim/actor';
 import { feel, jump, mark, plop } from '../anim/joy';
 import { Card } from '../ui/small';
 import { useMe, useStore, update, updateSave, importSave, level, streak, today, dayOf, secondsLeft, MOST, type Outfit, type Profile } from '../state/store';
@@ -39,10 +41,9 @@ function Switches({ p }: { p: Profile }) {
 }
 
 export function Me() {
-  const p = useMe(), lv = level(p.stars);
-  return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
-    <section class="nest big"><div class={`nest-spot small ${lv.level > 15 ? 'starry' : ''}`}><Twigs lining={p.outfit.nest} /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} lining={p.outfit.nest} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div><PlayerChip p={p} /></section>
-    <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, a softer nest, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
+  const p = useMe();
+  return <main class="page my-nest"><Top title="My nest" read><Purse p={p} /></Top>
+    <Room p={p} chip={<PlayerChip p={p} />} />
     <section class="panel"><h2>Settings</h2>
       <Switches p={p} /></section>
     <div class="row center"><Btn kind="plain" icon="gear" href="#/grownups">Grown-ups</Btn></div></main>;
@@ -53,37 +54,32 @@ const Report = part(() => import('./Report'))('Report');
 type Tab = 'hat' | 'eyes' | 'neck' | 'body' | 'bg' | 'nest' | 'board' | 'pieces';
 const TABS: [Tab, string][] = [['hat', 'Hats'], ['eyes', 'Glasses'], ['neck', 'Scarves'], ['body', 'Colours'], ['bg', 'Places'], ['nest', 'Nest'], ['board', 'Boards'], ['pieces', 'Pieces']];
 export function Shop() {
-  const p = useMe(); const [tab, setTab] = useState<Tab>('hat'), [trying, setTry] = useState<{ id: string; cost: number; name: string } | null>(null), [joy, setJoy] = useState(false); const glass = useRef<HTMLDivElement>(null), off = useRef(0); useEffect(() => () => clearTimeout(off.current), []);
-  /** The bird likes what it sees in the mirror. */
-  const wow = (n: number, kind: 'spark' | 'heart' = 'spark') => { const g = glass.current, m = middle(g); burst(m, { n, speed: 470, size: kind === 'heart' ? 24 : 18, kind }); act(g?.querySelector('svg.rig'), 'poke', 700); plop(g, 1); void perform(g, kind === 'heart' ? 'dance' : 'spin'); };
-  const all: { id: string; name: string; cost: number }[] = tab === 'hat' ? HATS : tab === 'eyes' ? GLASSES : tab === 'neck' ? NECKS : tab === 'body' ? BODIES : tab === 'bg' ? SCENES : tab === 'nest' ? NESTS : tab === 'board' ? BOARDS : PIECE_SETS;
+  const p = useMe(); const [tab, setTab] = useState<Tab>('hat'), [trying, setTry] = useState<{ id: string; cost: number; name: string } | null>(null), [take, setTake] = useState<Take | null>(null), [joy, setJoy] = useState(0), [mine, setMine] = useState(''), [pays, setPays] = useState<{ name: string; cost: number } | null>(null), tag = useRef<HTMLDivElement>(null), off = useRef(0); useEffect(() => () => clearTimeout(off.current), []);
+  const all: { id: string; name: string; cost: number }[] = tab === 'hat' ? HATS : tab === 'eyes' ? GLASSES : tab === 'neck' ? NECKS : tab === 'body' ? BODIES : tab === 'bg' ? SCENES : tab === 'nest' ? NESTS : tab === 'board' ? BOARDS : PIECE_SETS, table = tab === 'board' || tab === 'pieces';
   const key = (id: string) => `${tab}:${id}`, has = (id: string) => p.owned.includes(key(id)), own = (x: { id: string; cost: number }) => (giftByKey(key(x.id)) ? has(x.id) : !x.cost || has(x.id)); const wearing = tab === 'board' ? p.board : tab === 'pieces' ? p.pieces : p.outfit[tab as keyof Outfit] ?? 'none';
   /** What a world or a friend gives is not for sale: it is here once the child has it. The others wait, still wrapped. */
   const items = all.filter((x) => !giftByKey(key(x.id)) || has(x.id)), waits = GIFTS.filter((g) => g.key.startsWith(tab + ':') && !p.owned.includes(g.key));
   const wear = (id: string) => update((q) => { if (tab === 'board') q.board = id; else if (tab === 'pieces') q.pieces = id; else q.outfit = { ...q.outfit, [tab]: id }; });
-  const choose = (x: { id: string; cost: number; name: string }) => { sfx('tap'); if (own(x)) { wear(x.id); setTry(null); } else setTry(x); if (wearing !== x.id) wow(8); };
-  const buy = () => { if (!trying || p.gems < trying.cost) return; const id = trying.id; update((q) => { q.gems -= trying.cost; q.owned.push(key(id)); }); wear(id); setTry(null); sfx('lift'); setJoy(true); clearTimeout(off.current); off.current = window.setTimeout(() => setJoy(false), 3200);
-    // The gems hop out of the purse into the mirror, one by one. With the last one it belongs to the child.
-    const to = () => glass.current ?? document.querySelector('.mini-board'), from = middle(document.querySelector('.shop .purse a, .shop .purse')); if (!from || calm()) { sfx('win'); return; } plop(document.querySelector('.shop .purse'), 2);
-    void fly('gem', Math.min(8, Math.ceil(trying.cost / 6)), from, () => middle(to()), (k, of) => { plop(to(), k / 2); feel('slide'); if (k < of) return; sfx('win'); feel('win'); mark(middle(to()), 84, true); wow(11, 'heart'); jump(to()?.querySelector('.rig, .fitting'), 24, 60, 2); burst(middle(to()), { kind: ['paper', 'feather'], n: 20, speed: 640 }); jump(document.querySelector('.items .on'), 10, 160); }, 60); };
-  // The mirror makes room for the price and comes back, instead of jumping.
-  const spot = useRef<number | null>(null); useLayoutEffect(() => { const e = glass.current; if (!e) { spot.current = null; return; } const x = e.offsetLeft, a = spot.current; spot.current = x; if (a !== null && Math.abs(a - x) > 2) glide(e, (k) => ({ translate: `${((a - x) * (1 - k)).toFixed(1)}px 0` }), { hz: 3, z: 0.6 }); });
-  // Another shelf: its things hop onto it one after the other.
-  const shelf = useRef<HTMLDivElement>(null), old = useRef<Tab>(tab); useLayoutEffect(() => { if (old.current === tab) return; old.current = tab; [...shelf.current!.children].slice(0, 15).forEach((e, i) => glide(e, (k) => ({ scale: String(+(0.72 + 0.28 * k).toFixed(3)), translate: `0 ${(22 * (1 - k)).toFixed(1)}px` }), { hz: 3.6, z: 0.48, delay: i * 20 })); }, [tab]);
-  const show: Outfit = trying && !['board', 'pieces'].includes(tab) ? { ...p.outfit, [tab]: trying.id } : p.outfit; const bd = BOARDS.find((b) => b.id === (tab === 'board' && trying ? trying.id : p.board))!, ps = tab === 'pieces' && trying ? trying.id : p.pieces;
-  return <main class="page shop"><Top title="Dress up" back="#/me" read><Purse p={p} /></Top>
-    <div class="shop-top">{tab === 'board' || tab === 'pieces' ? <div class="mini-board" style={{ '--sq-l': bd.l, '--sq-d': bd.d, '--edge': bd.edge }}>{[12, 11, 10, 14, 6, 5, 2, 4].map((k, i) => <span key={`${bd.id}${ps}${i}`} class={(i + (i >> 2)) % 2 ? 'd' : 'l'} style={{ animationDelay: `${i * 0.035}s` }}><Piece p={k} set={ps} /></span>)}</div> : <div class="mirror" ref={glass}><Fitting outfit={show} nest={tab === 'nest'} mood={trying || joy ? 'cheer' : 'happy'} /></div>}
-      {trying && <div class="buy"><b>{trying.name}</b>{p.gems >= trying.cost ? <Btn kind="gold" icon="gem" onClick={buy}>Buy for {trying.cost}</Btn> : <p>You need {trying.cost - p.gems} more gems. Solve puzzles to earn some!</p>}<Btn kind="plain" onClick={() => setTry(null)}>Not now</Btn></div>}</div>
-    <div class="chips">{TABS.map(([t, n]) => <button type="button" aria-pressed={tab === t} key={t} class={tab === t ? 'on' : ''} onClick={() => { setTab(t); setTry(null); sfx('tap'); }}>{n}</button>)}</div>
-    <div class="items" ref={shelf}>{items.map((x) => <button type="button" key={x.id} class={`${wearing === x.id ? 'on' : ''} ${trying?.id === x.id ? 'try' : ''}`} aria-pressed={wearing === x.id} onClick={() => choose(x)}>
-      {tab === 'board' ? <span class="sw" style={{ background: `conic-gradient(${(x as (typeof BOARDS)[0]).d} 25%, ${(x as (typeof BOARDS)[0]).l} 0 50%, ${(x as (typeof BOARDS)[0]).d} 0 75%, ${(x as (typeof BOARDS)[0]).l} 0)` }} /> : tab === 'pieces' ? <span class="sw2"><Piece p={6} set={x.id} /><Piece p={10} set={x.id} /></span> : tab === 'nest' ? <Thing g={{ key: key(x.id) }} size={84} /> : <Bird outfit={{ ...p.outfit, [tab]: x.id }} size={84} />}
-      <b>{x.name}</b><small>{wearing === x.id ? 'On' : own(x) ? 'Yours' : <><Icon n="gem" size={15} class="blue" /> {x.cost}</>}</small></button>)}</div>
-    {waits.length > 0 && <section class="panel waits"><h2>Presents that wait for you</h2><p>You cannot buy these. A world gives one when all its lanterns shine. A friend gives one for four tokens.</p><div>{waits.map((g) => <Waiting key={g.key} g={g} />)}</div></section>}</main>;
+  const choose = (x: { id: string; cost: number; name: string }, e: Element) => { if (pays) return; sfx('lift'); feel('take'); setMine(''); const now = trying?.id ?? wearing; if (own(x)) { wear(x.id); setTry(null); } else setTry(x); if (now !== x.id && !table) setTake((t) => ({ n: (t?.n ?? 0) + 1, slot: tab, from: x.id === 'none' ? null : e.querySelector('.alone'), own: own(x) })); };
+  const buy = () => { if (!trying || p.gems < trying.cost) return; const { id, cost, name } = trying; update((q) => { q.gems -= cost; q.owned.push(key(id)); }); wear(id); setTry(null); setPays({ name, cost }); clearTimeout(off.current);
+    // The gems hop out of the purse onto the price, one by one. With the last one it belongs to the child.
+    const to = () => middle(tag.current), from = middle([...document.querySelectorAll('.purse a')].find((e) => e.getClientRects().length)), done = () => { setPays(null); setMine(name); off.current = window.setTimeout(() => setMine(''), 3200); sfx('win'); feel('win'); setJoy((j) => j + 1); }; if (!from || calm()) { done(); return; } sfx('lift'); plop(document.querySelector('.dress-up .purse'), 2);
+    void fly('gem', Math.min(8, Math.ceil(cost / 6)), from, to, (k, of) => { plop(tag.current, k / 2); feel('slide'); if (k < of) { if (k % 2) sfx('put'); return; } mark(to(), 50, true); done(); if (table) burst(middle(document.querySelector('.mini-board')), { kind: ['paper', 'feather'], n: 24, speed: 640 }); jump(document.querySelector('.wares .on .ware-pic'), 12, 160); }, 60); };
+  const swap = (t: Tab) => { if (t === tab || pays) return; setTab(t); setTry(null); setMine(''); sfx('tap'); };
+  const show: Outfit = trying && !table ? { ...p.outfit, [tab]: trying.id } : p.outfit; const bd = BOARDS.find((b) => b.id === (tab === 'board' && trying ? trying.id : p.board))!, ps = tab === 'pieces' && trying ? trying.id : p.pieces, on = all.find((x) => x.id === wearing);
+  return <main class="page dress-up"><Top title="Dress up" back="#/me" read><Purse p={p} /></Top>
+    <div class="front"><Salon outfit={show} take={take} joy={joy} nest={tab === 'nest'} key={tab === 'nest' ? 'nest' : table ? 'table' : 'bird'}>{table && <div class="mini-board" style={{ '--sq-l': bd.l, '--sq-d': bd.d, '--edge': bd.edge }}>{[12, 11, 10, 14, 6, 5, 2, 4].map((k, i) => <span key={`${bd.id}${ps}${i}`} class={(i + (i >> 2)) % 2 ? 'd' : 'l'} style={{ animationDelay: `${i * 0.035}s` }}><Piece p={k} set={ps} /></span>)}</div>}</Salon>
+      <div class={`price ${trying ? 'asks' : ''} ${mine ? 'mine' : ''}`} ref={tag} key={trying?.id ?? pays?.name ?? mine} aria-live="polite">{trying ? <><b>{trying.name}</b>{p.gems >= trying.cost ? <Btn kind="gold" icon="gem" onClick={buy}>Buy for {trying.cost}</Btn> : <p>You need {trying.cost - p.gems} more gems. Solve puzzles to earn some!</p>}<Btn kind="plain" onClick={() => { setTry(null); sfx('tap'); }}>Not now</Btn></> : pays ? <><b>{pays.name}</b><small class="cost"><Icon n="gem" size={20} class="blue" /> {pays.cost}</small></> : mine ? <><b>{mine}</b><em><Icon n="check" size={20} /> It is yours!</em></> : <><b>{on?.name}</b><small><Icon n="check" size={18} /> On</small></>}</div></div>
+    <div class="closet"><div class="chips">{TABS.map(([t, n]) => <button type="button" aria-pressed={tab === t} key={t} class={tab === t ? 'on' : ''} onClick={() => swap(t)}>{n}</button>)}</div>
+      <Shelf at={TABS.findIndex(([t]) => t === tab)}>{items.map((x) => <button type="button" key={tab + x.id} class={`ware ${wearing === x.id ? 'on' : ''} ${trying?.id === x.id ? 'try' : ''}`} aria-pressed={wearing === x.id} onClick={(e) => choose(x, e.currentTarget)}>
+        <span class="ware-pic gives">{tab === 'board' ? <span class="sw" style={{ background: `conic-gradient(${(x as (typeof BOARDS)[0]).d} 25%, ${(x as (typeof BOARDS)[0]).l} 0 50%, ${(x as (typeof BOARDS)[0]).d} 0 75%, ${(x as (typeof BOARDS)[0]).l} 0)` }} /> : tab === 'pieces' ? <span class="sw2"><Piece p={6} set={x.id} /><Piece p={10} set={x.id} /></span> : <Alone slot={tab} id={x.id} />}</span>
+        <b>{x.name}</b><small>{wearing === x.id ? <><Icon n="check" size={15} /> On</> : own(x) ? 'Yours' : <><Icon n="gem" size={15} class="blue" /> {x.cost}</>}</small></button>)}</Shelf>
+      {waits.length > 0 && <section class="panel waits"><h2>Presents that wait for you</h2><p>You cannot buy these. A world gives one when all its lanterns shine. A friend gives one for four tokens.</p><div>{waits.map((g) => <Waiting key={g.key} g={g} />)}</div></section>}</div></main>;
 }
 const Waiting = ({ g }: { g: Gift }) => { const w = WORLDS[g.world ?? 0], b = g.friend ? botById(g.friend) : null; return <a href={b ? `#/friend/${b.id}` : '#/worlds'} onClick={() => sfx('tap')}>{b ? <Parcel paper={WRAP[b.id][0]} ribbon={WRAP[b.id][1]} size={48} /> : <Parcel paper={w.hills[1]} ribbon="#ffcf4a" size={48} />}<span>{b ? b.name : worldOf(g)}</span></a>; };
 export function Badges() {
   const p = useMe();
-  return <main class="page"><Top title="My badges" back="#/me"><span class="count">{Object.keys(p.badges).length} / {BADGES.length}</span></Top><ul class="badges">{BADGES.map((b) => { const got = p.badges[b.id], v = Math.min(b.have(p), b.need); return <li key={b.id} class={`${got ? 'got' : ''} ${got && Date.now() - got < 6e5 ? 'fresh-one' : ''}`} style={{ '--c': b.color }}><Medal icon={b.icon} color={got ? b.color : '#b9c2d0'} plain={!got} /><b>{b.name}</b><small>{b.how}</small>{!got && b.need > 1 && <Bar v={v} max={b.need} color={b.color} label={b.name} />}</li>; })}</ul></main>;
+  return <main class="page"><Top title="My badges" back="#/me"><span class="count">{Object.keys(p.badges).length} / {BADGES.length}</span></Top><Medals p={p} /></main>;
 }
 
 // ---- grown-ups ----

@@ -9,7 +9,7 @@ let said: string[] = [];
 /** A line for an event that was not heard lately. */
 export function lineFor(bot: Bot, e: Event, fill: { n?: string; o?: string } = {}, rnd = Math.random): string {
   const L = bot.voice[e], fresh = L.filter((x) => !said.includes(bot.id + x)), t = fresh.length ? fresh[Math.floor(rnd() * fresh.length)] : [...L].sort((a, b) => said.lastIndexOf(bot.id + a) - said.lastIndexOf(bot.id + b))[0];
-  said = [...said.filter((x) => x !== bot.id + t), bot.id + t].slice(-90); return t.replace('{n}', fill.n ?? '').replace('{o}', fill.o ?? '').replace(' ,', ',').replace(' !', '!');
+  said = [...said.filter((x) => x !== bot.id + t), bot.id + t].slice(-90); return t.replace(/\{n\}/g, fill.n ?? '').replace('{o}', fill.o ?? '').replace(' ,', ',').replace(' !', '!');
 }
 /** Everything this one could say about it was heard a moment ago. */
 export const stale = (bot: Bot, e: Event) => bot.voice[e].every((t) => said.slice(-5).includes(bot.id + t));

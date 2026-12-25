@@ -1,7 +1,9 @@
 /* The characters. How they move is in anim/puppet.ts, which writes the transforms itself. Here is only what has nothing to do with a body: the letters of sleep, a drop of sweat. */
 :where(.rig) { display: block; } .rig.bare { overflow: visible; }
 /* A big one is painted for almost every picture, so it gets a layer of its own. */
-.rig.big { will-change: transform; }
+.rig[data-big] { will-change: transform; }
+/* While the canvas is there, the drawing under it is not laid out at all. */
+.ink { pointer-events: none; overflow: visible; } .ink > canvas { display: block; width: 100%; height: 100%; } .rig:not([data-ink]) > .ink, .rig:not([data-ink]) .ink { visibility: hidden; } [data-ink] .c-all { display: none; } .rig[data-big][data-ink] { will-change: auto; } [data-ink] :is(.ink > canvas, .c-shade) { will-change: transform; }
 .rig text { user-select: none; }
 .nest-spot .c-shade { display: none; }
 .c-zzz path { transform-box: fill-box; transform-origin: center; } .m-sleep[data-on] .c-zzz path { animation: zzz 3.6s linear infinite; } .c-zzz path:nth-child(2) { animation-delay: .5s !important; } .c-zzz path:nth-child(3) { animation-delay: 1s !important; } .c-drop { animation: drip 1.1s var(--out) both; }

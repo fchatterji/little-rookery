@@ -11,7 +11,7 @@ let down: Down | null = null;
 /** How far something gives: sideways, up and down, how many pixels it sinks, and how much it tips. */
 function give(el: HTMLElement, x: number): [number, number, number, number] {
   const r = el.getBoundingClientRect(), side = Math.max(-1, Math.min(1, (x - r.left - r.width / 2) / (r.width / 2 || 1)));
-  if (el.closest('.swatches')) return [0.84, 0.78, 0, 0]; if (el.matches('.btn')) return [1 + Math.min(0.05, 5 / r.width), 1 - Math.min(0.13, 6 / r.height), 1, 0];
+  if (el.closest('.swatches, .gives')) return [0.88, 0.8, 0, 0]; if (el.matches('.btn')) return [1 + Math.min(0.05, 5 / r.width), 1 - Math.min(0.13, 6 / r.height), 1, 0];
   const px = 12 / Math.max(110, r.width), py = 9 / Math.max(64, r.height); return [1 - px, 1 - py, 2, side * Math.min(1.3, 220 / r.width)];
 }
 const look = ([sx, sy, y, turn]: Down['to'], k: number): Keyframe => ({ scale: `${(1 + (sx - 1) * k).toFixed(4)} ${(1 + (sy - 1) * k).toFixed(4)}`, translate: `0 ${(y * k).toFixed(2)}px`, rotate: `${(turn * k).toFixed(2)}deg` });
@@ -36,10 +36,11 @@ export function startPress() {
   document.addEventListener('click', sure, { capture: true });
   for (const x of ['keydown', 'change']) document.addEventListener(x, () => { last.t = -1e4; }, true); // something else came in between, so this is no double tap
   document.addEventListener('pointerdown', (e) => {
-    if (e.button > 0 || calm()) return; const el = (e.target as Element).closest?.<HTMLElement>(CAN); if (!el || el.closest(NOT) || (el as HTMLButtonElement).disabled) return; up(false);
+    // What stands on a shelf gives way itself, and the shelf stays where it is.
+    if (e.button > 0 || calm()) return; const b = (e.target as Element).closest?.<HTMLElement>(CAN); if (!b || b.closest(NOT) || (b as HTMLButtonElement).disabled) return; up(false); const el = b.querySelector<HTMLElement>(':scope > .gives') ?? b;
     const to = give(el, e.clientX); el.classList.add('dn'); down = { el, id: e.pointerId, t: performance.now(), to, a: HAS ? el.animate([look(to, 0.45), look(to, 1)], { duration: 60, easing: 'ease-out', fill: 'forwards' }) : null };
   }, { capture: true, passive: true });
-  document.addEventListener('pointerup', (e) => { if (down?.id === e.pointerId) up(down.el.contains(e.target as Element)); }, { capture: true, passive: true });
+  document.addEventListener('pointerup', (e) => { if (down?.id === e.pointerId) up((down.el.closest(CAN) ?? down.el).contains(e.target as Element)); }, { capture: true, passive: true });
   document.addEventListener('pointercancel', () => up(false), { capture: true, passive: true });
   document.addEventListener('click', (e) => { const el = (e.target as Element).closest?.(CAN); if (el && !el.closest('.tabs, .board *')) feel('tap'); }, { capture: true, passive: true });
 }
