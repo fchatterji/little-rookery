@@ -30,6 +30,12 @@ const count = (p: Profile, L: Lesson[]) => L.filter((l) => p.lessons[l.id]).leng
 const Beads = ({ list, now, size = 15 }: { list: Lesson[]; now?: string; size?: number }) => { const p = useMe(); return <span class="beads" aria-hidden="true">{list.map((l) => <i key={l.id} class={`${p.lessons[l.id] ? 'on' : ''} ${l.id === now ? 'now' : ''}`}><Icon n={l.icon} size={size} /></i>)}</span>; };
 /** All lessons, as the way up the big tree: see ui/climb.tsx. */
 export function Learn() { return <main class="page climb"><Top title="Lessons" read /><Climb parts={chapters} /></main>; }
+/** What is said at the end, for one, two and three stars. Not the same words every day. */
+const ENDS = [
+  ['You did it! That was a tricky one.', 'You kept going to the end. Bravo!', 'All the way through! It gets easier each time.', 'You made it! Fly it again another day.'],
+  ['Well done! Another day you may find the third star.', 'Good flying! Only a few wobbles.', 'Two stars! The third one waits for you.', 'Nice work! You found your way.'],
+  ['Perfect flying!', 'Wow! Hardly a wobble!', 'Three stars! Pip is amazed.', 'What a beautiful flight!'],
+];
 export function LessonPlayer({ id }: { id: string }) {
   const lesson = lessonById(id); const p = useMe(); const place = p.place?.id === id && lesson && p.place.i < lesson.steps.length ? p.place : null;
   const [i, setI] = useState(place?.i ?? 0); const [done, setDone] = useState(false); const slips = useRef(place?.slips ?? 0);
@@ -45,7 +51,7 @@ export function LessonPlayer({ id }: { id: string }) {
   if (done) {
     const s = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; const l = nextLesson(p), t = nextTest(p), more = l ? { text: `Next: ${l.name}`, to: `/lesson/${l.id}` } : t >= 0 ? { text: `${RANKS[t].name} test`, to: `/test/${RANKS[t].id}` } : null, up = nextUp(p, id) ?? more;
     const part = chapters(RANKS[lesson.rank].lessons).find((c) => c.lessons.some((x) => x.id === id))!, whole = count(p, part.lessons) === part.lessons.length;
-    const how = whole && part.name ? `You finished the chapter "${part.name}"!` : s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.';
+    const how = whole && part.name ? `You finished the chapter "${part.name}"!` : ENDS[s - 1][LESSONS.indexOf(lesson) % 4];
     return (
       <main class="page finish">{(s === 3 || whole) && <Confetti n={whole ? 90 : 56} delay={starAt(s - 1)} />}<Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><Cheer outfit={p.outfit} at={starAt(s - 1) + 1180} /><h1>Lesson done!</h1><Stars n={s} size={62} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
         <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
