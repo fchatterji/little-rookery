@@ -138,9 +138,10 @@ export class BoardFx {
   }
   /** What the hand wrote on a piece goes away. */
   private free(el: HTMLElement) { for (const e of [this.body(el), el.children[0]] as HTMLElement[]) { e.style.transform = ''; e.style.opacity = ''; } }
-  private play1(el: HTMLElement, t: Trip, up = false) { const n = t.body.length - 1, body = up ? t.body.map((p, i) => { const k = seg((i / n) * t.all, t.land + 40, t.land + 230); return { ...p, y: p.y + UP.y * k, w: p.w * (1 + (UP.w - 1) * k), h: p.h * (1 + (UP.h - 1) * k) }; }) : t.body; halt(el); halt(this.body(el)); halt(el.children[0]); this.fly(el, run(el, t.path, { duration: t.all }), t.land + 60); run(this.body(el), frames(body), { duration: t.all }); run(el.children[0], t.shade, { duration: t.all }); }
+  private play1(el: HTMLElement, t: Trip, up = false, z = '4') { const n = t.body.length - 1, body = up ? t.body.map((p, i) => { const k = seg((i / n) * t.all, t.land + 40, t.land + 230); return { ...p, y: p.y + UP.y * k, w: p.w * (1 + (UP.w - 1) * k), h: p.h * (1 + (UP.h - 1) * k) }; }) : t.body; halt(el); halt(this.body(el)); halt(el.children[0]); run(el, t.path, { duration: t.all }); this.fly(el, t.land + 60, z); run(this.body(el), frames(body), { duration: t.all }); run(el.children[0], t.shade, { duration: t.all }); }
   /** It flies above the others, until it has landed. */
-  private fly(el: HTMLElement, a: Animation, ms: number) { el.style.zIndex = '4'; const end = () => { if (acts.get(el)?.some((x) => x !== a && x.playState === 'running')) return; el.style.zIndex = ''; }, f = a.onfinish, c = a.oncancel; window.setTimeout(() => { if (a.playState !== 'idle') end(); }, ms); a.onfinish = (e) => { f?.call(a, e); end(); }; a.oncancel = (e) => { c?.call(a, e); end(); }; }
+  private fly(el: HTMLElement, ms: number, z: string) { el.style.zIndex = z; clearTimeout(this.above.get(el)); this.above.set(el, window.setTimeout(() => (el.style.zIndex = ''), ms)); }
+  private above = new WeakMap<HTMLElement, number>();
 
   /** "I cannot go there", with a shake of the head. A piece that cannot go anywhere pulls and pulls, but its foot sticks to the board. */
   no(key: number, stuck: boolean) {
@@ -184,17 +185,18 @@ export class BoardFx {
   /** Pieces come onto an empty board: two armies march in, or the pieces of a puzzle fall down like out of a box. */
   private setUp(born: Seen[], quiet: boolean, first: boolean, v: View) {
     if (quiet) { born.forEach((n) => run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 })); return; }
+    if (v.pos.inCheck()) this.alarm(v.pos.king[v.pos.turn], 560);
     const rank = (n: Seen) => (n.p > 8 ? 7 - (n.s >> 3) : n.s >> 3), army = born.length > 12 && born.length === this.seen.size && born.every((n) => rank(n) < 2);
     if (army) {
       const end = 830; for (const n of born) {
         const file = Math.abs(n.at[0] - 3.5) - 0.5, down = n.at[1] > 3.5 ? 1 : -1, wait = (first ? 40 : 0) + file * 62 + (rank(n) ? 0 : 150) + (down > 0 ? 0 : 28), m = march(n.p & 7, [n.at[0], n.at[1] + down * (rank(n) ? 2 : 1)], n.at, wait, end + (down > 0 ? 0 : 0));
-        run(n.el, m.path, { duration: m.all }); run(this.body(n.el), m.body, { duration: m.all }); run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: wait, fill: 'backwards' });
+        run(n.el, m.path, { duration: m.all }); run(this.body(n.el), m.body, { duration: m.all }); run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 60, delay: wait, fill: 'backwards' });
       }
       if (first && !v.quiet) { sfx('setup'); this.later(end, () => feel('slide'), false); } return;
     }
     // The lowest rows first, so that nobody falls through somebody else.
     const list = [...born].sort((a, b) => b.at[1] - a.at[1] || a.at[0] - b.at[0]), gap = Math.min(26, 300 / Math.max(1, list.length));
-    list.forEach((n, i) => { const f = fall(n.p & 7, 130, (first ? 50 : 70) + i * gap + ((i * 7) % 5) * 9), start = f.land - Math.sqrt(130) * 21; run(this.body(n.el), f.body, { duration: f.all }); run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: start, fill: 'backwards' }); run(n.el.children[0], [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.16 }], { duration: Math.sqrt(130) * 21, delay: start, fill: 'backwards', easing: 'ease-in' }); });
+    list.forEach((n, i) => { const f = fall(n.p & 7, 130, (first ? 50 : 70) + i * gap + ((i * 7) % 5) * 9), start = f.land - Math.sqrt(130) * 21; run(this.body(n.el), f.body, { duration: f.all }); run(n.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 34, delay: start, fill: 'backwards' }); run(n.el.children[0], [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.16 }], { duration: Math.sqrt(130) * 21, delay: start, fill: 'backwards', easing: 'ease-in' }); });
     if (first && born.length > 3 && !v.quiet) sfx('drops');
   }
   /** Stars come up one by one when a task starts. */
@@ -223,7 +225,7 @@ export class BoardFx {
       const prey = [...left].find((g) => g.s === m.n.s) ?? (k === 1 ? [...left].find((g) => (g.p & 7) === 1 && (g.s & 7) === (m.n.s & 7) && g.s >> 3 === m.w.s >> 3) : undefined), passing = !!prey && prey.s !== m.n.s; if (prey) left.delete(prey);
       if (quiet) { halt(el); halt(this.body(el)); run(el, [{ transform: place(from) }, { transform: place(m.n.at) }], { duration: 130, easing: 'ease-out' }); land = down = 90; if (prey) this.fade(prey, 40); kind = k; main = m.n; continue; }
       const hit = !!prey && forward && !passing, start = this.stand(el) ?? (m.key === v.up && !drop ? UP : undefined), t = pair && forward && !drop ? castle(k, from, m.n.at, v.own) : trip(k, from, m.n.at, { own: v.own, start, prey: hit ? prey!.p : undefined, plain: step || undone || !real, drop: drop ?? undefined, grand: stuck && check && !v.own });
-      this.play1(el, t); if (pair && k === 6) el.style.zIndex = '5'; const dir: XY = [m.n.at[0] - m.w.at[0], m.n.at[1] - m.w.at[1]], lead = !pair || k === 6;
+      this.play1(el, t, false, pair && k === 6 ? '5' : '4'); const dir: XY = [m.n.at[0] - m.w.at[0], m.n.at[1] - m.w.at[1]], lead = !pair || k === 6;
       if (lead) { land = hit ? t.hit : t.land; down = t.land; kind = k; main = m.n; if (hit) how = HOW[k]; }
       if (!step && !v.quiet) this.ground(m.n, t, dir, lead ? !!drop : false, hit);
       if (!v.quiet && !drop && !hit && k === 5 && forward) this.trail(m.w.at, m.n.at, t.land);
@@ -251,7 +253,7 @@ export class BoardFx {
       if (check) { const K = this.screen(v.xy(king)); this.later(now, () => { this.tell(mate ? 'mate' : 'check', { king: K, own }); if (!mate) feel('check'); }); if (mate && !quiet) this.later(now + FALL, () => feel('big'), false); }
     }
     // The square of the king turns red when the piece is there, not before.
-    if (check) this.root.querySelector<HTMLElement>(`[data-sq="${sqName(king)}"]`)?.style.setProperty('--say', `${Math.round(now)}ms`);
+    if (check) this.alarm(king, now);
     if (stuck) this.caught(v, king, check, now, quiet, main ?? null); else if (check && !quiet) this.shiver(v, king, now);
     this.landed = performance.now() + land; return land;
   }
@@ -259,6 +261,7 @@ export class BoardFx {
   /** The whole puzzle is solved. Told when the last piece is down. */
   won(sq: string | null, clean: boolean) { const v = this.v; if (!v || v.quiet) return; this.later(Math.max(0, this.landed - performance.now()), () => { this.box = null; this.tell('solved', { at: sq ? this.screen(v.xy(sqOf(sq))) : null, clean }); }); }
 
+  private alarm(king: number, ms: number) { if (king >= 0) this.root.querySelector<HTMLElement>(`[data-sq="${sqName(king)}"]`)?.style.setProperty('--say', `${Math.round(ms)}ms`); }
   /** Dust under it, and the neighbours feel it when somebody heavy comes down. */
   private ground(n: Seen, t: Trip, dir: XY, dropped: boolean, hit: boolean) {
     const k = n.p & 7, L = Math.hypot(...dir) || 1; if (!hit) t.touch.forEach((ms, i) => this.puff(n.at, i < t.touch.length - 1 ? 2 : [0, 3, 6, 2, 5, 4, 3][k] + (dropped ? 1 : 0), ms, i < t.touch.length - 1 ? [-dir[0] * (1 - (i + 1) / t.touch.length), -dir[1] * (1 - (i + 1) / t.touch.length)] : undefined));
