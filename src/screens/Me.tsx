@@ -17,6 +17,7 @@ import { WRAP } from '../content/friends';
 import { WORLDS } from '../content/worlds';
 import '../content/worlds2';
 import { Medal } from '../ui/notes';
+import { Room } from '../ui/room';
 import { act, calm, fly, middle } from '../ui/motion';
 import { burst } from '../anim/particles';
 import { glide } from '../anim/keys';
@@ -39,10 +40,9 @@ function Switches({ p }: { p: Profile }) {
 }
 
 export function Me() {
-  const p = useMe(), lv = level(p.stars);
-  return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
-    <section class="nest big"><div class={`nest-spot small ${lv.level > 15 ? 'starry' : ''}`}><Twigs lining={p.outfit.nest} /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} lining={p.outfit.nest} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div><PlayerChip p={p} /></section>
-    <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, a softer nest, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
+  const p = useMe();
+  return <main class="page my-nest"><Top title="My nest" read><Purse p={p} /></Top>
+    <Room p={p} chip={<PlayerChip p={p} />} />
     <section class="panel"><h2>Settings</h2>
       <Switches p={p} /></section>
     <div class="row center"><Btn kind="plain" icon="gear" href="#/grownups">Grown-ups</Btn></div></main>;
