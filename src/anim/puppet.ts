@@ -137,8 +137,8 @@ export class Puppet implements Actor {
     const g = this.g, s = this.s, w = this.nature, x = s.x.x + g.X + s.hx.x + s.lean.x * 1.3, y = this.airY - s.y.x - s.hy.x + s.sq.x * 70, r = s.hr.x + s.lean.x + s.r.x + this.roll * 0.3 + s.tx.x * 14, v = this.vel, k = Math.min(1, dt * 26);
     v.x += ((x - this.last.x) / dt - v.x) * k; v.y += ((y - this.last.y) / dt - v.y) * k; v.r += (wrap(r - this.last.r) / dt - v.r) * k; this.last = { x, y, r };
     const e = w.ear, u0 = clamp(v.y * 0.12 * Math.sign(e || 1), -44, 40), side = clamp(v.x * 0.15 + v.r * 0.16 * Math.sign(e || 1), -30, 30);
-    // Ears that stand up are pressed down by the way up, and only stretched by the way down.
-    const up = e > 0 && u0 < 0 ? u0 * 0.2 : u0; g.el += (up + side) * Math.abs(e); g.er += (up - side) * Math.abs(e); g.kl += (up * 1.1 + side * 1.3) * Math.abs(e); g.kr += (up * 1.1 - side * 1.3) * Math.abs(e);
+    // Going up presses the ears down a little; coming down makes them fly.
+    const up = u0 < 0 ? u0 * 0.2 : u0; g.el += (up + side) * Math.abs(e); g.er += (up - side) * Math.abs(e); g.kl += (up * 1.1 + side * 1.3) * Math.abs(e); g.kr += (up * 1.1 - side * 1.3) * Math.abs(e);
     const arm = clamp(-v.y * 0.13, -14, 44), sway = clamp(v.x * 0.07 + v.r * 0.05, -12, 12); if (g.al > -30 && g.al < 90) g.al += arm + sway; if (g.ar > -30 && g.ar < 90) g.ar += arm - sway;
     const dl = s.al.v, dr = s.ar.v; g.gl += clamp(-dl * 0.075, -42, 42); g.gr += clamp(-dr * 0.075, -42, 42); g.fan += clamp((Math.abs(dl) + Math.abs(dr)) * 0.0011, 0, 0.7);
     g.tail += clamp(-v.x * 0.16 - v.r * 0.1 - v.y * 0.1, -34, 34); g.curl += clamp(-s.tail.v * 0.1 - v.y * 0.1, -50, 50); g.hat += clamp(-v.r * 0.045 - v.x * 0.04, -13, 13); g.hup += clamp(v.y * 0.035, -9, 1.5);
@@ -244,7 +244,7 @@ export class Puppet implements Actor {
   }
   private arm(r: Rope, raise: number, far: number, lag: number, z: number, f: (v: number) => number, k: (v: number) => number) {
     // High up the arm goes beside the head, and a little further than it could.
-    const [x, y, len] = r.n, high = clamp((raise - 80) / 60, 0, 1), t = (13 + (raise > 100 ? 100 + (raise - 100) * 0.6 : raise)) * R, L = len * 2, out = clamp(far * (1 + high * 0.2), 0.25, 1.4), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
+    const [x, y, len] = r.n, high = clamp((raise - 80) / 60, 0, 1), t = (13 + (raise > 100 ? 100 + (raise - 100) * 0.6 : raise)) * R, L = len * 2, out = clamp(far * (1 + high * 0.2), 0.25, 1.6), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
     // The elbow hangs down and outwards, and goes through the straight arm when it changes the side.
     const e = Math.sqrt(Math.max(0, 1 - Math.min(1, out) ** 2)) * len * 1.7 * (raise < 0 ? 1 : clamp(Math.cos(t + 0.3) * 2.4, -1, 1)), cx = (x + hx) / 2 + z * cs * e, cy = (y + hy) / 2 - sn * e, d = `M${f(x)} ${f(y)}Q${f(cx)} ${f(cy)} ${f(hx)} ${f(hy)}`, turn = Math.atan2(hy - cy, hx - cx) / R - 90 + clamp(lag, -45, 45) * -z * 0.8;
     if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(hx)}px,${f(hy)}px) rotate(${turn.toFixed(1)}deg)`; this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`);

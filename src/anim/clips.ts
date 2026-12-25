@@ -89,8 +89,8 @@ export const OWN: Record<string, Self> = {
   // Tumble sniffs, and rolls up. After a while one eye looks out.
   hedgehog: {
     habit: score(2.4, (t, g) => { const k = on(t, 0.1, 0.95), m = on(t, 1.1, 1.75), s = pulse(t, 6); g.sq2 = (k + m) * (s > 0 ? 1 : -0.3); g.ty += 0.3 * k - 0.5 * m; g.tx += -0.7 * k + 0.7 * m; g.px = -0.8 * k + 0.8 * m; g.hx += (-k + m) * 2.6; g.hy += k * 3 - m; g.lean += (-k + m) * 2.6; g.mw = 0.7; both(g, -34 * (k + m) + 4, 0.75); }),
-    poke: score(2.9, (t, g) => { const c = on(t, 0.12, 2.15), out = on(t, 1.5, 2.15); if (t < 0.12) { g.sq += 0.05; g.wide = 1.2; g.hy -= 3; } g.sp = c ? (out ? 0.72 : 1) : 0; g.hs = c ? (out ? 0.72 : 0.5) : 1; g.hy += c ? (out ? 6 : 14) : 0; both(g, c ? -60 : 6, c ? 0.4 : 0.9); g.roll = 13 * sin((t - 0.4) * 7.6) * arc(t, 0.4, 1.5); g.sq += on(t, 0.12, 0.26) * -0.1; if (out) { g.ll = t < 1.85 ? 0.9 : 0; g.lr = 0; g.px = sin(t * 9) > 0 ? 0.8 : -0.8; } smile(g, on(t, 2.25, 2.8), 0.6); }),
-    draw: (p, f, a, k) => { const s = Math.max(0, p.now('sp')), n = p.now('sq2'); p.put('x-ball', `scale(${k(s < 0.05 ? 0 : s)}) rotate(${a(s * -24)}deg)`, s < 0.05 ? 0 : 1); const b = Math.min(1.12, 1 + Math.abs(p.now('sq')) * 0.35); p.put('x-quill', `scale(${k(b)}) rotate(${a(p.now('er') * 0.12 - p.now('el') * 0.12)}deg)`); p.put('x-quill b', `scale(${k(b * 1.01)}) rotate(${a(p.now('el') * 0.14 - p.now('er') * 0.14)}deg)`); p.put('c-nose', `translate(${f(p.now('tx') * 1.7)}px,${f(p.now('ty') * 1.3 - n * 2.4)}px) scale(${k(1 + n * 0.13)},${k(1 - n * 0.06)})`); },
+    poke: score(2.9, (t, g) => { const c = on(t, 0.12, 2.15), out = on(t, 1.5, 2.15); if (t < 0.12) { g.sq += 0.05; g.wide = 1.2; g.hy -= 3; } g.sp = c ? 1 : 0; g.hs = c ? 0.5 : 1; g.hy += c ? 14 : 0; g.uy = out * (t > 1.86 && t < 1.95 ? 0.1 : 1); g.ux = t < 1.84 ? -3 : 3; both(g, c ? -80 : 6, c ? 0.25 : 0.9); g.roll = 13 * sin((t - 0.4) * 7.6) * arc(t, 0.4, 1.5); g.sq += on(t, 0.12, 0.26) * -0.1; smile(g, on(t, 2.25, 2.8), 0.6); }),
+    draw: (p, f, a, k) => { const s = Math.max(0, p.now('sp')), n = p.now('sq2'); p.put('x-ball', `scale(${k(s < 0.05 ? 0 : s)}) rotate(${a(s * -24 + 24)}deg)`, s < 0.05 ? 0 : 1); p.put('x-peek', `scale(1,${k(p.g.uy)})`, p.g.uy > 0.05 ? 1 : 0); p.put('x-look', `translate(${f(p.g.ux * 0.7)}px,0)`); const b = Math.min(1.12, 1 + Math.abs(p.now('sq')) * 0.35); p.put('x-quill', `scale(${k(b)}) rotate(${a(p.now('er') * 0.12 - p.now('el') * 0.12)}deg)`); p.put('x-quill b', `scale(${k(b * 1.01)}) rotate(${a(p.now('el') * 0.14 - p.now('er') * 0.14)}deg)`); p.put('c-nose', `translate(${f(p.now('tx') * 1.7)}px,${f(p.now('ty') * 1.3 - n * 2.4)}px) scale(${k(1 + n * 0.13)},${k(1 - n * 0.06)})`); },
   },
   // Waffles wags with everything.
   puppy: {
@@ -100,7 +100,8 @@ export const OWN: Record<string, Self> = {
   // Pebble does everything slowly, except going home.
   turtle: {
     habit: score(3.3, (t, g, p) => { const a = on(t, 0, 2.5), b = on(t, 0.7, 1.5) - on(t, 1.5, 2.3); g.hy -= 9 * a; g.ty -= 0.35 * a; g.tx += b * p.side; g.px = b * p.side; g.hr += b * p.side * 5; g.ll = g.lr = 0.3 * a + 0.7 * on(t, 1.35, 1.65); }),
-    poke: score(3.1, (t, g) => { const c = on(t, 0.05, 1.15), m = on(t, 1.15, 2.1); g.hy += c * 58 + m * 27; g.hs = 1 - c * 0.42 - m * 0.16; g.sq -= 0.1 * on(t, 0.05, 0.22); both(g, c ? -46 : m ? -20 : 2, c ? 0.36 : m ? 0.55 : 0.92); g.fl = g.fr = c * 4; g.x += sin(t * 44) * 0.8 * on(t, 0.3, 0.7); if (m) { g.px = t < 1.6 ? -0.9 : 0.9; g.py = -0.4; g.wide = 1.12; } if (t > 2.1) smile(g, 1, 0.3); }),
+    poke: score(3.1, (t, g) => { const c = on(t, 0.05, 1.15), m = on(t, 1.15, 2.1); g.hy += c * 44 + m * 27; g.hs = 1 - c * 0.5 - m * 0.16; g.sq -= 0.1 * on(t, 0.05, 0.22); both(g, c ? -46 : m ? -20 : 2, c ? 0.36 : m ? 0.55 : 0.92); g.fl = g.fr = c * 4; g.x += sin(t * 44) * 0.8 * on(t, 0.3, 0.7); if (m) { g.px = t < 1.6 ? -0.9 : 0.9; g.py = -0.4; g.wide = 1.12; } if (t > 2.1) smile(g, 1, 0.3); }),
+    draw: (p, _f, _a, k) => p.put('x-neck', `scale(1,${k(Math.max(0.05, 1 - Math.max(0, p.now('hy')) / 40))})`),
   },
   // Ziggy croaks, and jumps higher than anybody.
   frog: {
@@ -117,11 +118,12 @@ export const OWN: Record<string, Self> = {
   // Bramble says hmm, and digs.
   badger: {
     habit: score(2.6, (t, g, p) => { const k = on(t, 0.15, 2.1), s = sin(t * 5.2); if (k) up(g, p.side, -122 + s * 7, 0.96 + s * 0.05); g.hr += p.side * 5 * k; g.px = p.side * -0.5 * k; g.py = -0.7 * k; g.bl -= 1.5 * k; g.br += 2.4 * k; g.ll = 0.12; g.lr = 0.32 * k; g.mw = 0.7; g.mk = 0.8 * k; g.ty -= 0.2 * k; }),
-    poke: score(2, (t, g) => { const k = on(t, 0.18, 1.35), s = pulse(t, 4.4); if (t < 0.18) { g.sq += 0.06; both(g, 104, 0.9); } g.hy += 9 * k; g.ty += 0.7 * k; g.sq -= 0.13 * k; g.lean += s * 5 * k; if (k) { g.al = -20 + s * 46; g.ar = -20 - s * 46; g.xl = 1 + s * 0.12; g.xr = 1 - s * 0.12; } g.ll = g.lr = 0.35 * k; g.mc = 0.6; if (t > 1.35) { g.wide = 1.08; smile(g, 1, 0.4); } }),
+    poke: score(2, (t, g) => { const k = on(t, 0.18, 1.35), s = pulse(t, 4.4); if (t < 0.18) { g.sq += 0.06; both(g, 104, 0.9); } g.hy += 9 * k; g.ty += 0.7 * k; g.sq -= 0.13 * k; g.lean += s * 5 * k; if (k) { g.al = -20 + s * 46; g.ar = -20 - s * 46; g.xl = 1 + s * 0.12; g.xr = 1 - s * 0.12; } g.ll = g.lr = 0.35 * k; g.mc = 0.6; if (t > 1.35) { g.wide = 1.08; smile(g, 1, 0.4); } g.ur = t; }),
+    draw: (p, f, a, k) => { const u = p.playing === 'poke' ? p.g.ur : 0; for (let i = 0; i < 4; i++) { const v = u ? (u - 0.3 - i * 0.23) / 0.55 : 0, z = i % 2 ? 1 : -1; p.put(`x-clod ${i}`, `translate(${f(z * (26 + v * (30 + i * 5)))}px,${f(-150 * v * (1 - v))}px) rotate(${a(v * 300 * z)}deg)`, v > 0 && v < 1 ? k(Math.min(1, (1 - v) * 5)) : 0); } },
   },
   // Captain Fizz has two good eyes, but do not tell.
   fox: {
-    habit: score(2.2, (t, g, p) => { const k = on(t, 0.3, 1.5), a = on(t, 0.05, 0.3); if (a || k) up(g, 1, a ? 150 : 156, a ? 0.86 : 1.02); g.hup = -13 * k; g.hat = 16 * k; g.hr -= 5 * a; g.hr += 7 * k; g.lean += 3 * k; g.hy += 3 * k; g.ty += 0.4 * k; g.ll = g.lr = 0.6 * k; g.mc = 1.3; g.tail += pulse(t, 1.7) * 16; void p; }),
+    habit: score(2.2, (t, g, p) => { const k = on(t, 0.3, 1.5), a = on(t, 0.05, 0.3); if (a || k) up(g, 1, a ? 150 : 160, a ? 1 : 1.3); g.hup = -9 * k; g.hat = 15 * k; g.hr -= 5 * a; g.hr += 13 * k; g.lean += 3 * k; g.hy += 8 * k; g.ty += 0.4 * k; g.ll = g.lr = 0.6 * k; g.mc = 1.3; g.tail += pulse(t, 1.7) * 16; void p; }),
     poke: score(2.2, (t, g) => { const k = on(t, 0.2, 1.55); if (t < 0.2) { g.wide = 1.14; g.hy -= 2; } g.sp = k; if (k || t < 0.2) { g.al = k ? 160 : 60; g.xl = k ? 0.78 : 0.9; } g.hr -= 5 * k; g.ty -= 0.15 * k; g.lr = on(t, 0.75, 1.3); g.px = -0.1; g.ck = k; smile(g, k, 0.5); g.er -= 12 * k; g.el -= 12 * k; }),
     draw: (p, f, a) => { const s = p.now('sp'); p.put('x-patch', `translate(${f(s * 2)}px,${f(s * -17)}px) rotate(${a(s * -9)}deg)`); },
   },
