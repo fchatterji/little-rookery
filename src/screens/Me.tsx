@@ -7,7 +7,8 @@ import { Piece, PIECE_SETS, BOARDS } from '../ui/pieces';
 import { BADGES } from '../content/badges';
 import { RANKS } from '../content/lessons';
 import { botById } from '../content/bots';
-import { Purse, NewPlayer } from './Home';
+import { Purse } from './Home';
+import { GrownUpGate, NewPlayer, PlayerChip } from './Players';
 import { NESTS, Twigs } from '../ui/nest';
 import { Fitting, Thing } from '../ui/treasure';
 import { Parcel } from '../ui/tokens';
@@ -18,22 +19,28 @@ import '../content/worlds2';
 import { Medal } from '../ui/notes';
 import { act, burst, calm, fly, middle } from '../ui/motion';
 import { Card } from '../ui/small';
-import { useMe, useStore, update, updateSave, importSave, level, type Outfit } from '../state/store';
+import { useMe, useStore, update, updateSave, importSave, level, streak, today, dayOf, secondsLeft, MOST, type Outfit, type Profile } from '../state/store';
 import { sfx, canSpeak } from '../core/sound';
 import { useInstall, saveBackup, isIos, standalone } from '../pwa';
+
+/** The switches that a child and a grown-up can both set. Every child has its own. */
+function Switches({ p }: { p: Profile }) {
+  const set = (k: keyof Profile['set']) => (v: boolean) => updateSave(() => { p.set[k] = v; });
+  return <><Toggle on={p.set.sound} set={set('sound')}><b>Sounds</b></Toggle>
+    {canSpeak && <Toggle on={p.set.voice} set={set('voice')}><b>Read to me</b><small>Pip reads lessons and tips out loud</small></Toggle>}
+    <Toggle on={p.set.dots} set={set('dots')}><b>Show where pieces can go</b></Toggle>
+    <Toggle on={p.set.coords} set={set('coords')}><b>Letters and numbers on the board</b></Toggle>
+    <Toggle on={p.set.calm} set={set('calm')}><b>Calm mode</b><small>Less movement, no confetti</small></Toggle></>;
+}
 
 export function Me() {
   const p = useMe(), lv = level(p.stars);
   return <main class="page"><Top title="My nest" read><Purse p={p} /></Top>
-    <section class="nest big"><div class={`nest-spot small ${lv.level > 15 ? 'starry' : ''}`}><Twigs lining={p.outfit.nest} /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} lining={p.outfit.nest} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div></section>
+    <section class="nest big"><div class={`nest-spot small ${lv.level > 15 ? 'starry' : ''}`}><Twigs lining={p.outfit.nest} /><span class="nest-bird"><Bird outfit={p.outfit} round={false} size="100%" /></span><Twigs front level={lv.level} lining={p.outfit.nest} /></div><div class="nest-info"><h2>{p.name}</h2><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /><small>{lv.need - lv.have} stars to level {lv.level + 1}</small></div><PlayerChip p={p} /></section>
     <div class="cards"><Card to="#/shop" icon="gift" c="#ef6351" t="Dress up and shop" d="Hats, a softer nest, boards and pieces" /><Card to="#/badges" icon="crown" c="#7d4fb0" t="Badges" d={`${Object.keys(p.badges).length} of ${BADGES.length}`} /><Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={`${p.games.length} saved`} /></div>
     <section class="panel"><h2>Settings</h2>
-      <Toggle on={p.set.sound} set={(v) => update((q) => { q.set.sound = v; })}><b>Sounds</b></Toggle>
-      {canSpeak && <Toggle on={p.set.voice} set={(v) => update((q) => { q.set.voice = v; })}><b>Read to me</b><small>Pip reads lessons and tips out loud</small></Toggle>}
-      <Toggle on={p.set.dots} set={(v) => update((q) => { q.set.dots = v; })}><b>Show where pieces can go</b></Toggle>
-      <Toggle on={p.set.coords} set={(v) => update((q) => { q.set.coords = v; })}><b>Letters and numbers on the board</b></Toggle>
-      <Toggle on={p.set.calm} set={(v) => update((q) => { q.set.calm = v; })}><b>Calm mode</b><small>Less movement, no confetti</small></Toggle></section>
-    <div class="row center"><Btn kind="soft" icon="team" onClick={() => updateSave((s) => { s.active = null; })}>Change player</Btn><Btn kind="plain" icon="gear" href="#/grownups">Grown-ups</Btn></div></main>;
+      <Switches p={p} /></section>
+    <div class="row center"><Btn kind="plain" icon="gear" href="#/grownups">Grown-ups</Btn></div></main>;
 }
 
 const Report = part(() => import('./Report'))('Report');
@@ -70,10 +77,20 @@ export function Badges() {
 
 // ---- grown-ups ----
 export function Grownups() {
-  const [ok, setOk] = useState(false), [v, setV] = useState(''), [bad, setBad] = useState(false); const q = useMemo(() => [6 + Math.floor(Math.random() * 4), 6 + Math.floor(Math.random() * 4)], [bad]);
-  const s = useStore(); const back = s.active ? '#/me' : '#/';
-  if (!ok) return <main class="page"><Top title="Grown-ups" back={back} /><form class="gate" onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) { setOk(true); sfx('good'); } else { setBad(!bad); setV(''); sfx('oops'); } }}><Icon n="lock" size={44} /><h2>For grown-ups only</h2><label class="field">What is {q[0]} × {q[1]}?<input inputMode="numeric" autocomplete="off" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value.replace(/\D/g, ''))} /></label><button class="btn main big"><span>Open</span></button></form></main>;
-  return <Corner back={back} />;
+  const [ok, setOk] = useState(false), s = useStore(), back = s.active ? '#/me' : '#/';
+  return ok ? <Corner back={back} /> : <main class="page"><Top title="Grown-ups" back={back} /><GrownUpGate onOpen={() => setOk(true)} /></main>;
+}
+/** What a child did in the last seven days, in a few words. */
+function lately(p: Profile) {
+  const d = new Date(); let sec = 0, lessons = 0, puzzles = 0, games = 0;
+  for (let i = 0; i < 7; i++) { const x = dayOf(p, today(d)); sec += x.sec; lessons += x.lessons; puzzles += x.puzzles; games += x.games; d.setDate(d.getDate() - 1); }
+  const n = (k: number, w: string) => (k ? [`${k} ${w}${k > 1 ? 's' : ''}`] : []);
+  return { mins: Math.round(sec / 60), what: [...n(lessons, 'lesson'), ...n(puzzles, 'puzzle'), ...n(games, 'game')].join(', ') };
+}
+/** One child among the others. Tapping it opens the report and the settings below. */
+function Child({ p, on, pick }: { p: Profile; on: boolean; pick: () => void }) {
+  const w = lately(p), st = streak(p), now = Math.round(dayOf(p).sec / 60);
+  return <button type="button" class={`child ${on ? 'on' : ''}`} aria-pressed={on} onClick={pick}><Bird outfit={p.outfit} size={64} /><span><b>{p.name}</b><small>Nest level {level(p.stars).level}{st > 1 ? `, ${st} days in a row` : ''}</small><small>Today {now} min{p.limit ? ` of ${p.limit}` : ''}{secondsLeft(p) <= 0 ? ', time is up' : ''}</small><small>This week {w.mins} min{w.what && `: ${w.what}`}</small></span></button>;
 }
 function Corner({ back }: { back: string }) {
   const s = useStore(); const [id, setId] = useState(s.active ?? s.profiles[0]?.id), p = s.profiles.find((x) => x.id === id) ?? s.profiles[0]; const [del, setDel] = useState(false), [msg, setMsg] = useState(''), [imp, setImp] = useState<string | null>(null), [add, setAdd] = useState(false); const { offline } = useInstall(); const file = useRef<HTMLInputElement>(null);
@@ -81,18 +98,18 @@ function Corner({ back }: { back: string }) {
   const load = async (e: Event) => { const f = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = ''; if (!f) return; const t = await f.text(); try { const r = JSON.parse(t); if (r.v !== 1 || !r.profiles?.length) throw 0; setImp(t); } catch { setMsg('That file is not a Little Rookery backup.'); } };
   if (add) return <NewPlayer onDone={() => setAdd(false)} />;
   return <main class="page"><Top title="Grown-ups" back={back} />
-    <div class="chips">{s.profiles.length > 1 && s.profiles.map((x) => <button type="button" key={x.id} class={x.id === p?.id ? 'on' : ''} onClick={() => setId(x.id)}>{x.name}</button>)}{s.profiles.length < 8 && <button type="button" onClick={() => setAdd(true)}>+ Add a player</button>}</div>
+    <section class="children" aria-label="Your children">{s.profiles.map((x) => <Child key={x.id} p={x} on={x.id === p?.id} pick={() => setId(x.id)} />)}{s.profiles.length < MOST && <button type="button" class="child new" onClick={() => setAdd(true)}><span class="addbird"><Icon n="plus" size={34} /></span><span><b>Add a child</b><small>With their own bird, lessons and settings</small></span></button>}</section>
     {p ? <><Report key={p.id} p={p} />
       <section class="panel"><h2>Settings for {p.name}</h2>
         <label class="field">Name<input value={p.name} maxLength={14} onChange={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (v) updateSave(() => { p.name = v; }); }} /></label>
         <label class="field">Lessons open from the start<select value={p.startRank} onChange={(e) => updateSave(() => { p.startRank = +(e.target as HTMLSelectElement).value; })}>{RANKS.map((r, i) => <option key={r.id} value={i}>{i ? `Up to ${r.name}: ${r.about.toLowerCase()}` : `${r.name}: ${r.about.toLowerCase()}`}</option>)}</select></label>
-        <Btn kind="danger" icon="trash" onClick={() => setDel(true)}>Delete this player</Btn></section></> : <p>No players yet.</p>}
-    <section class="panel"><h2>Everyone</h2>
-      <label class="field">Play time each day<select value={s.limit} onChange={(e) => updateSave((q) => { q.limit = +(e.target as HTMLSelectElement).value; q.extra = {}; })}>{[0, 15, 20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m ? `${m} minutes` : 'No limit'}</option>)}</select></label>
-      <h3>Backup</h3><p>Progress is stored only on this device. Clearing the browser's data removes it, so save a copy now and then. You can also use the copy to move to another device.</p>{isIos() && !standalone() && <p><b>On an iPhone or iPad:</b> Safari clears a page that nobody has opened for a week, and the progress with it. Add Little Rookery to the Home Screen, where it is safe. That app starts empty, so save a backup here first and open it there.</p>}
+        <label class="field">Play time each day<select value={p.limit} onChange={(e) => updateSave((q) => { p.limit = +(e.target as HTMLSelectElement).value; for (const k in q.extra) if (k.startsWith(p.id)) delete q.extra[k]; })}>{[...new Set([0, 15, 20, 30, 45, 60, 90, p.limit])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m ? `${m} minutes` : 'No limit'}</option>)}</select></label>
+        <Switches p={p} />
+        <Btn kind="danger" icon="trash" onClick={() => setDel(true)}>Delete {p.name}</Btn></section></> : <p>No children yet.</p>}
+    <section class="panel"><h2>Backup</h2><p>Progress is stored only on this device. Clearing the browser's data removes it, so save a copy now and then. You can also use the copy to move to another device.</p>{isIos() && !standalone() && <p><b>On an iPhone or iPad:</b> Safari clears a page that nobody has opened for a week, and the progress with it. Add Little Rookery to the Home Screen, where it is safe. That app starts empty, so save a backup here first and open it there.</p>}
       <div class="row"><Btn kind="soft" icon="down" onClick={save}>Save a backup</Btn><Btn kind="soft" onClick={() => file.current?.click()}>Open a backup</Btn><input ref={file} type="file" accept="application/json,.json" hidden onChange={load} /></div>{msg && <p class="note" role="status">{msg}</p>}</section>
     <section class="panel"><h2>About</h2><p>Little Rookery has no ads, no accounts, no chat and no tracking. {offline ? 'This device has the whole app, so it works without internet.' : 'After the first visit it works without internet.'}</p><p>Puzzles come from the Lichess puzzle database, which is in the public domain. Fonts: Andika and Grandstander, under the SIL Open Font License. Everything else was made for this app.</p></section>
-    {del && p && <Sheet label="Delete player" onClose={() => setDel(false)}><h2>Delete {p.name}?</h2><p>All of {p.name}'s progress will be gone. This cannot be undone.</p><div class="row center"><Btn onClick={() => setDel(false)}>Keep</Btn><Btn kind="danger" onClick={() => { updateSave((q) => { q.profiles = q.profiles.filter((x) => x.id !== p.id); if (q.active === p.id) q.active = null; }); setDel(false); setId(undefined as unknown as string); }}>Delete</Btn></div></Sheet>}
-    {imp && <Sheet label="Open a backup" onClose={() => setImp(null)}><h2>Open this backup?</h2><p>It replaces every player on this device with the players in the file.</p><div class="row center"><Btn onClick={() => setImp(null)}>Cancel</Btn><Btn kind="danger" onClick={() => { try { importSave(imp); setMsg('Backup opened.'); } catch { setMsg('That file could not be opened.'); } setImp(null); }}>Replace</Btn></div></Sheet>}
+    {del && p && <Sheet label="Delete a child" onClose={() => setDel(false)}><h2>Delete {p.name}?</h2><p>All of {p.name}'s progress will be gone. This cannot be undone.</p><div class="row center"><Btn onClick={() => setDel(false)}>Keep</Btn><Btn kind="danger" onClick={() => { updateSave((q) => { q.profiles = q.profiles.filter((x) => x.id !== p.id); if (q.active === p.id) q.active = null; }); setDel(false); setId(undefined as unknown as string); }}>Delete</Btn></div></Sheet>}
+    {imp && <Sheet label="Open a backup" onClose={() => setImp(null)}><h2>Open this backup?</h2><p>It replaces every child on this device with the children in the file.</p><div class="row center"><Btn onClick={() => setImp(null)}>Cancel</Btn><Btn kind="danger" onClick={() => { try { importSave(imp); setMsg('Backup opened.'); } catch { setMsg('That file could not be opened.'); } setImp(null); }}>Replace</Btn></div></Sheet>}
   </main>;
 }

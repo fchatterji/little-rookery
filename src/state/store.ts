@@ -44,11 +44,13 @@ export interface Profile {
   learned: Record<string, string>; // the day each lesson was finished for the first time
   warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
+  limit: number; // minutes to play each day, 0 for no limit
 }
-export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean }
+/** `limit` is from the time when all children shared one. It is only read when a child has none of their own yet. */
+export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean; /** The question whether more children play here was answered. */ moreHint: boolean }
 
 const KEY = 'little-rookery', COPY = KEY + '-copy';
-const blank: Save = { v: 1, profiles: [], active: null, limit: 0, extra: {}, installHint: false };
+const blank: Save = { v: 1, profiles: [], active: null, limit: 0, extra: {}, installHint: false, moreHint: false };
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const emptyDay = (): Day => ({ sec: 0, puzzles: 0, lessons: 0, games: 0, training: 0 });
@@ -61,7 +63,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
     positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '', friends: {}, tokens: {}, learned: {}, shows: {},
-    set: { sound: true, voice, coords: true, dots: true, calm: false },
+    set: { sound: true, voice, coords: true, dots: true, calm: false }, limit: 0,
   };
 }
 
@@ -79,7 +81,7 @@ const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Ar
 function repair(raw: any): Save {
   const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); s.extra = Object.fromEntries(Object.entries(s.extra ?? {}).filter(([k, v]) => k.endsWith(today()) && typeof v === 'number')); // minutes added today
   s.profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter(isProfile).map((p) => {
-    const d = newProfile(p.name, p.outfit.body, 0, false);
+    const d = newProfile(p.name, p.outfit.body, 0, false); d.limit = s.limit;
     // A field of the wrong kind gets its starting value; the rest of the profile is kept.
     const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
     for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
@@ -87,7 +89,7 @@ function repair(raw: any): Save {
     for (const [k, len] of [['bots', 3], ['themes', 2], ['riddles', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
     q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); q.mine = q.mine.filter((x: any) => x && opens(x.fen) && Array.isArray(x.ok) && x.ok.length); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
-    q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));
+    q.limit = Math.max(0, Number(q.limit) || 0); q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));
     return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;
@@ -133,6 +135,21 @@ export function update(f: (p: Profile) => void) { const p = me(); if (!p) return
   if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
 export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
 export function useMe(): Profile { useStore(); return me(); }
+
+
+// ---- who is playing ----
+const HERE = 'little-rookery-here', LONG = 30 * 60000;
+const here = () => { try { return sessionStorage.getItem(HERE); } catch { return null; } };
+/** When the app is opened, or taken up again after half an hour, it asks who is there. A page that is only loaded again does not ask. */
+let known = save.profiles.length < 2 || (!!save.active && here() === save.active), hidden = 0;
+export const asking = () => !known && save.profiles.length > 1;
+const stay = (id: string) => { known = true; try { sessionStorage.setItem(HERE, id); } catch { /* then it asks again next time */ } };
+export function choose(id: string) { stay(id); updateSave((s) => { s.active = id; }); }
+if (known && save.active) stay(save.active);
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidden = Date.now(); else if (hidden && Date.now() - hidden > LONG && save.profiles.length > 1) { known = false; subs.forEach((f) => f()); } });
+/** Seconds that are left to play today. */
+export const secondsLeft = (p: Profile) => (p.limit ? (p.limit + (save.extra[p.id + today()] ?? 0)) * 60 - dayOf(p).sec : Infinity);
+export const MOST = 8;
 
 export function exportSave(): string { return JSON.stringify(save); }
 export function importSave(text: string) {

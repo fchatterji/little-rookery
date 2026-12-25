@@ -10,11 +10,12 @@ import './styles/motion.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
 import { Icon } from './ui/icons';
 import { Bird, Critter } from './ui/critters';
-import { Home, Who, Purse, Logo } from './screens/Home';
+import { Home, Purse, Logo } from './screens/Home';
+import { Who, Newcomer } from './screens/Players';
 import './content/worlds2'; // Home shows the world a child is in, and it can be one of these
 import { loadSteps } from './content/lessons';
 import { part, loadParts } from './ui/parts';
-import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast, type Profile } from './state/store';
+import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast, asking, secondsLeft, type Profile } from './state/store';
 import { waiting } from './content/gifts';
 import { earnedNow } from './content/badges';
 import { startPwa, useInstall, applyUpdate, standalone } from './pwa';
@@ -87,7 +88,7 @@ function useClock() {
   const [, tick] = useState(0);
   useEffect(() => {
     let last = Date.now();
-    const t = setInterval(() => { const n = Date.now(), s = (n - last) / 1000; last = n; if (document.hidden || s > 30 || !me()) return; updateSave(() => { const p = me(); (p.days[today()] ??= emptyDay()).sec += s; const keys = Object.keys(p.days).sort(); for (const k of keys.slice(0, -400)) delete p.days[k]; }); const S = getSave(), p = me(), left = S.limit * 60 + (S.extra[p.id + today()] ?? 0) * 60 - dayOf(p).sec; if (S.limit && left > 0 && left <= 300 && left + s > 300) toast({ kind: 'reward', text: 'Five more minutes to play today' }); tick((x) => x + 1); }, 10000);
+    const t = setInterval(() => { const n = Date.now(), s = (n - last) / 1000; last = n; if (document.hidden || s > 30 || !me() || asking()) return; updateSave(() => { const p = me(); (p.days[today()] ??= emptyDay()).sec += s; const keys = Object.keys(p.days).sort(); for (const k of keys.slice(0, -400)) delete p.days[k]; }); const left = secondsLeft(me()); if (left > 0 && left <= 300 && left + s > 300) toast({ kind: 'reward', text: 'Five more minutes to play today' }); tick((x) => x + 1); }, 10000);
     return () => clearInterval(t);
   }, []);
 }
@@ -95,9 +96,10 @@ function App() {
   const s = useStore(), r = useRoute(), p = me(), { update: fresh } = useInstall(); useClock();
   useEffect(() => { document.documentElement.classList.toggle('calm', !!p?.set.calm); }, [p?.set.calm]);
   if (r[0] === 'grownups') return <Grownups />;
-  if (!p) return <Who />;
+  if (r[0] === 'new' && s.profiles.length) return <Newcomer />;
+  if (!p || asking() || r[0] === 'who') return <Who asked={!!p && !asking()} />;
   const tab = GROUP[r[0]] ?? r[0] ?? '', focus = FOCUS.has(r[0]) || (r[0] === 'world' && r[2] !== undefined) || (r[0] === 'openings' && r[1] !== undefined);
-  const over = s.limit > 0 && dayOf(p).sec >= (s.limit + (s.extra[p.id + today()] ?? 0)) * 60;
+  const over = secondsLeft(p) <= 0;
   return (
     <div class={`app ${focus ? 'focus' : ''}`}>
       <nav class="tabs" aria-label="Main">
@@ -115,7 +117,7 @@ function App() {
 }
 function Break() {
   const [q] = useState(() => [6 + Math.floor(Math.random() * 4), 6 + Math.floor(Math.random() * 4)]), [v, setV] = useState(''), [ask, setAsk] = useState(false); const p = me();
-  return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - getSave().limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
+  return <Sheet label="Time for a break"><Critter kind="hedgehog" size={130} /><h1>Time for a break!</h1><p>You played well today, {p.name}. Your friends will be here tomorrow.</p>{ask ? <form onSubmit={(e) => { e.preventDefault(); if (+v === q[0] * q[1]) updateSave((s) => { const k = p.id + today(); s.extra = { ...s.extra, [k]: Math.max(s.extra[k] ?? 0, Math.ceil(dayOf(p).sec / 60) - p.limit) + 15 }; }); else setV(''); }}><label class="field">Grown-up: what is {q[0]} × {q[1]}?<input ref={(el) => { if (el && !v) el.focus(); }} inputMode="numeric" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label><button class="btn main"><span>15 more minutes</span></button></form> : <div class="row center"><Btn onClick={() => updateSave((s) => { s.active = null; })}>Bye for now</Btn><Btn kind="plain" onClick={() => setAsk(true)}>Ask a grown-up</Btn></div>}</Sheet>;
 }
 render(<><App /><Toasts /></>, document.getElementById('app')!);
 if (!CSS.supports('width', '1cqw')) void import('./older');
