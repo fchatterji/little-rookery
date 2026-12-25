@@ -4,7 +4,7 @@
 // and the weather is drawn in a worker. Without OffscreenCanvas (Safari 15) the page draws it, 30 times a second.
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { calm, quality, run } from './loop';
+import { alone, calm, quality, run, whenAlone } from './loop';
 import { Spring, clamp, lerp } from './spring';
 import { Air, type Look } from './air';
 import { gusts, seconds, windAt } from './wind';
@@ -33,7 +33,7 @@ function plan(r: Reed, now: number, kick = 0) {
 }
 /** A few of them get a new plan at a time, so that no picture has to wait for it. */
 function tick() {
-  beat = 0; if (document.hidden || !reeds.size && !stages.size) return; const now = seconds(); weather(now); let some = 2; for (const r of reeds.values()) if (r.seen && r.end <= now) { if (r.fine && (quality.level < 2 || innerWidth < 720)) r.end = Infinity; else if (some-- > 0) plan(r, now); }
+  beat = 0; if (document.hidden || alone() || !reeds.size && !stages.size) return; const now = seconds(); weather(now); let some = 2; for (const r of reeds.values()) if (r.seen && r.end <= now) { if (r.fine && (quality.level < 2 || innerWidth < 720)) r.end = Infinity; else if (some-- > 0) plan(r, now); }
   if (q !== quality.level) { q = quality.level; order({ id: 0, q }); } wake(some < 0 ? 24 : 110);
 }
 const wake = (ms: number) => { if (beat && ms) return; clearTimeout(beat); beat = window.setTimeout(tick, ms); };
@@ -66,7 +66,7 @@ const up = (x: number, y: number) => { if (!from) return; const dx = x - from.x,
 function hear() {
   wake(60); if (hears) return; hears = true; const o = { passive: true };
   document.addEventListener('pointerdown', down, o); document.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(e.clientX, e.clientY); }, o); document.addEventListener('touchend', (e) => { const t = e.changedTouches[0]; if (t) up(t.clientX, t.clientY); }, o);
-  addEventListener('scroll', () => { if (stages.size) order({ id: 0, top: scrollY }); }, o); document.addEventListener('visibilitychange', () => { order({ id: 0, rest: document.hidden }); wake(60); });
+  addEventListener('scroll', () => { if (stages.size) order({ id: 0, top: scrollY }); }, o); const rest = () => { order({ id: 0, rest: document.hidden || alone() }); wake(60); }; document.addEventListener('visibilitychange', rest); whenAlone(rest);
 }
 /** The weather of a place, on a canvas. `kind` is a world (see `airOf`), a time of the day (`day`, `day-sky` ...) or one single thing (`snow`). `quiet` is for the land behind a board: few, pale, slow. `seats` are places on the screen where a butterfly may sit down. */
 export function Ambience({ kind, quiet = false, class: cls = '', seats }: { kind: string; quiet?: boolean; class?: string; seats?: () => Pt[] }) {

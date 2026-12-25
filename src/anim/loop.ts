@@ -20,7 +20,7 @@ function measure(ms: number) {
 }
 let rose = false;
 function frame(t: number) {
-  const ms = last ? t - last : 16; last = t; measure(ms); const dt = Math.min(0.05, Math.max(0, ms) / 1000);
+  const ms = last ? t - last : 16; last = t; if (!nobody) measure(ms); const dt = Math.min(nobody ? 0.13 : 0.05, Math.max(0, ms) / 1000);
   busy = true; for (const f of [...all.keys()]) { let on: boolean | void = false; try { on = f(dt, t / 1000); } catch (e) { console.error(e); } if (on === false) all.delete(f); }
   busy = false; id = 0; next(); if (!id && !asked) last = 0;
 }
@@ -33,10 +33,22 @@ let beat: ((ask: number) => void) | null = null, asked = 0, asks = 0;
 export const beatBy = (f: typeof beat) => { beat = f; asked = 0; };
 export const tick = (n: number, t: number) => { if (n !== asked) return; asked = 0; if (!document.hidden) frame(t); };
 function next() {
-  if (busy || id || !all.size || document.hidden) return; let quiet = !!beat; if (quiet) for (const q of all.values()) if (!q?.()) { quiet = false; break; }
+  if (busy || id || nap || !all.size || document.hidden) return; if (nobody) { nap = window.setTimeout(() => { nap = 0; frame(performance.now()); }, 125); return; } let quiet = !!beat; if (quiet) for (const q of all.values()) if (!q?.()) { quiet = false; break; }
   if (!quiet) { asked = 0; id = requestAnimationFrame(frame); } else if (!asked) beat!((asked = ++asks));
 }
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (id) cancelAnimationFrame(id); id = asked = last = 0; next(); });
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { stop(); next(); });
+const stop = () => { cancelAnimationFrame(id); clearTimeout(nap); id = nap = asked = last = 0; };
+// A device that has been put down must not get warm. After three minutes without a touch only breath is left, eight pictures a second; the weather and the wind stand still, and nobody does tricks. The first touch wakes everything.
+let nobody = false, nap = 0, touched = 0; const sleepers: ((on: boolean) => void)[] = [];
+/** Nobody has touched the device for some minutes. */
+export const alone = () => nobody;
+/** Tells when that begins and when it ends. */
+export const whenAlone = (f: (on: boolean) => void) => { sleepers.push(f); };
+function leave(on: boolean) { if (nobody === on) return; nobody = on; stop(); document.documentElement.toggleAttribute('data-hidden', on || document.hidden); sleepers.forEach((f) => f(on)); next(); }
+if (typeof document !== 'undefined') {
+  const here = () => { touched = performance.now(); if (nobody) leave(false); }; for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'visibilitychange']) document.addEventListener(k, here, { passive: true, capture: true });
+  setInterval(() => { if (!nobody && !document.hidden && performance.now() - touched > 180000 && !document.querySelector('.show')) leave(true); }, 15000); // a play in the theatre is there to be watched
+}
 /** Joins the clock. The step is called for every picture until it returns false, or until the function that comes back is called. `quiet` says whether the step leaves the page alone at the moment. */
 export function run(f: Step, quiet?: () => boolean): () => void { all.set(f, quiet); next(); return () => { all.delete(f); }; }
 /** How many are moving now. For tests. */

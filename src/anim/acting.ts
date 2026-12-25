@@ -1,6 +1,6 @@
 // Acting without a puppet: things and whole figures that hop, lean and duck as one body, and whose turn it is to do something.
 import { useEffect } from 'preact/hooks';
-import { calm, run } from './loop';
+import { alone, calm, run } from './loop';
 import { Spring } from './spring';
 
 /** Does one thing after the other, on the shared clock. Times are in seconds. Returns a way to stop it. */
@@ -47,7 +47,7 @@ const turns = new Set<Turn>(), BEAT = 0.2; let clock = 0, wait = 1.6, playing: T
 /** Somebody did something: the next little scene waits. */
 export const hush = (sec = 2.5) => { wait = Math.max(wait, sec); };
 function next() {
-  if (!turns.size) { clearInterval(clock); clock = 0; return; } if (document.hidden || (wait -= BEAT) > 0) return; playing = null; wait = 1; if (document.querySelector('.veil')) return;
+  if (!turns.size) { clearInterval(clock); clock = 0; return; } if (document.hidden || alone() || (wait -= BEAT) > 0) return; playing = null; wait = 1; if (document.querySelector('.veil')) return;
   const now = performance.now(), here = [...turns].filter((t) => { if (!t.el.isConnected || t.el.closest('.pg-old')) return false; const r = t.el.getBoundingClientRect(); return r.width && r.top > -r.height * 0.3 && r.bottom < innerHeight + r.height * 0.3; }); if (!here.length) return;
   // Whoever has waited longest comes first, but not always in the same order.
   playing = here.sort((a, b) => (now - b.last) * b.often * (0.7 + Math.random() * 0.6) - (now - a.last) * a.often * (0.7 + Math.random() * 0.6))[0]; playing.last = now; wait = playing.play() + 0.7 + Math.random() * 1.5;

@@ -1,7 +1,7 @@
 // The puppet: gives every drawn character a body. For every picture it works out a pose (what the mood is, breath, where the weight is,
 // where it looks, what it says, the clip that plays) and lets all parts follow on springs. So everything goes over into everything else, and
 // what hangs on something (ears, tail, scarf, hat, hands) comes later than what carries it. The clips are in anim/clips.ts, the drawings in ui/critters.tsx.
-import { calm, quality, run } from './loop';
+import { alone, calm, quality, run } from './loop';
 import { clamp, drift, Spring } from './spring';
 import { enroll, type Actor, type Clip, type Play } from './actor';
 import type { Pt } from './particles';
@@ -312,7 +312,7 @@ function direct(dt: number, now: number): boolean {
   if (now > tick) {
     tick = now + 0.4; order = [...cast].sort((a, b) => b.w - a.w); order.forEach((p, i) => { p.rank = i; }); for (const p of order) p.reread();
     // One at a time does its little habit. In a crowd the turn goes round faster.
-    if (now > nextTurn) { const free = order.filter((p) => !p.active && p.w >= 40 && (p.mood === 'happy' || p.mood === 'think') && !p.held).sort((a, b) => a.turnAt - b.turnAt + (Math.random() - 0.5) * 3)[0]; nextTurn = now + (cast.size > 5 ? 1.4 + Math.random() * 1.6 : 3.4 + Math.random() * 4); if (free && !quiet()) { free.turnAt = now; if (free.mood === 'happy') void free.play(Math.random() < 0.72 ? 'habit' : 'look'); } }
+    if (now > nextTurn) { const free = order.filter((p) => !p.active && p.w >= 40 && (p.mood === 'happy' || p.mood === 'think') && !p.held).sort((a, b) => a.turnAt - b.turnAt + (Math.random() - 0.5) * 3)[0]; nextTurn = now + (cast.size > 5 ? 1.4 + Math.random() * 1.6 : 3.4 + Math.random() * 4); if (free && !quiet() && !alone()) { free.turnAt = now; if (free.mood === 'happy') void free.play(Math.random() < 0.72 ? 'habit' : 'look'); } }
   }
   // The biggest ones get every picture, the others take turns. Small ones only move when there is something to do, and in a crowd three breathe at a time while the rest hold still and blink,
   // and all of them together in every second picture: that leaves the other one free. Only who was asked to do something gets them all.
