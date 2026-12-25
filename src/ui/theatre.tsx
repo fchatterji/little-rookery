@@ -77,7 +77,7 @@ const DOING: Record<string, [Keyframe[], number]> = {
 };
 export const ACTS = [...Object.keys(DOING), 'poke', 'habit'];
 /** Ships take their time, and so does everything that floats in space. */
-const SLOW: Record<string, number> = { ship: 3, camel: 2.2, sandwich: 1.6, woodpawn: 1.8 };
+const SLOW: Record<string, number> = { ship: 2, camel: 2.2, sandwich: 1.6, woodpawn: 1.8 };
 export type Orders = { current: Record<string, (what: string) => void> };
 function Who({ m, g, s, talk, look, still, orders, tap }: { m: Member; g: Geo; s: Snap; talk: boolean; look: { x: number; y: number } | null; still: boolean; orders: Orders; tap: (id: string) => void }) {
   const out = useRef<HTMLDivElement>(null), inn = useRef<HTMLDivElement>(null), was = useRef<(Spot & { on: boolean; sq: string | null }) | null>(null), run = useRef<Animation | null>(null), [walk, setWalk] = useState(false);
@@ -101,7 +101,7 @@ function Who({ m, g, s, talk, look, still, orders, tap }: { m: Member; g: Geo; s
   const face = m.kind === 'man' || !PROPS[m.kind], turn = m.sq && m.kind === 'man' ? 1 : m.turn, dx = look ? look.x - stand.x : 0, dy = look ? look.y - (stand.y - h * stand.k * 0.6) : 0, d = Math.hypot(dx, dy) || 1, prop = PROPS[m.kind];
   return <div ref={out} class={`th-who ${face ? 'face' : 'thing'} ${m.sq ? 'on-sq' : ''}`} style={{ width: w + 'px', height: h + 'px', left: -w / 2 + 'px', top: -h + 'px', zIndex: m.on ? here.z : 60, '--lx': face && look && d > 24 ? ((dx / d) * turn).toFixed(2) : undefined, '--ly': face && look && d > 24 ? (dy / d).toFixed(2) : undefined }} onClick={face ? (e) => { e.stopPropagation(); tap(m.id); } : undefined}>
     {!m.back && <i class="th-shade" />}
-    <div class="th-turn" style={{ transform: `translateY(${-m.up}%) scaleX(${turn}) rotate(${m.flat ? (stand.x > g.W * 0.72 && turn > 0 ? -82 : 82) : 0}deg)` }}><div class={`th-in ${walk && m.kind !== 'pip' ? 'walks' : ''} ${prop && talk ? 'talks' : ''}`} ref={inn}>
+    <div class="th-turn" style={{ transform: `translateY(${-m.up}%) scaleX(${turn}) rotate(${m.flat ? (stand.x > g.W * 0.72 && turn > 0 ? -82 : 82) : 0}deg)` }}><div class={`th-in ${walk && m.kind !== 'pip' ? 'walks' : ''} ${prop && talk ? 'talks' : ''} ${s.scene === 'space' && m.up && !m.sq ? 'floats' : ''}`} ref={inn}>
       {m.kind === 'man' ? <Man p={m.p} mood={m.mood} talk={talk} wear={m.wear} star={m.star} /> : prop ? <svg viewBox={`0 0 ${prop.w} ${prop.h}`} width={prop.w} height={prop.h}>{prop.art(m.mood)}</svg> : <Friend m={m} talk={talk} walk={walk} />}
     </div></div>
   </div>;
@@ -150,7 +150,7 @@ function StageBoard({ g, s, still }: { g: Geo; s: Snap; still: boolean }) {
 function Scenery({ s, g, still }: { s: Snap; g: Geo; still: boolean }) {
   const p = PLACES[s.scene] ?? PLACES.stage, k = clamp(g.H / 640, 0.62, 1.25) * (g.wide ? 1.15 : 1), y = g.back + (g.H - g.back) * 0.1;
   return <>
-    <In on={!still} class="th-cloth" key={s.scene} style={{ height: g.back + 2 + 'px' }}>{p.w !== undefined ? <Backdrop w={p.w} class="th-paint" lit={1} live={!calm()} /> : <svg class="th-paint" viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">{p.art?.()}</svg>}</In>
+    <In on={!still} class="th-cloth" key={s.scene} style={{ height: g.back + 2 + 'px' }}>{p.w !== undefined ? <Backdrop w={p.w} class="th-paint" lit={1} live={!calm()} /> : <svg class="th-paint" viewBox="-440 0 1680 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">{p.art?.()}</svg>}</In>
     <div class="th-floor" style={{ top: g.back + 'px', '--fl': p.floor[0], '--fd': p.floor[1] }} />
     {[...(p.left ?? []).map((x) => [...x, 'l'] as const), ...(p.right ?? []).map((x) => [...x, 'r'] as const)].map(([id, x, side], i) => { const d = PROPS[id]; return d && <In on={!still} key={s.scene + i} class={`th-flat ${side}`} style={{ left: (x / 100) * g.W - (d.w * k) / 2 + 'px', top: y - d.h * k + 'px', width: d.w * k + 'px', height: d.h * k + 'px', '--i': i }}><svg viewBox={`0 0 ${d.w} ${d.h}`} width="100%" height="100%">{d.art()}</svg></In>; })}
   </>;
@@ -203,7 +203,7 @@ export function Stage({ snap: s, talk, still, w: W, h: H, lamps, lit, api, onTap
       </div>
       {LIGHTS.map((n) => <i key={n} class={`th-light ${n} ${s.light === n ? 'on' : ''}`} />)}
       {s.sky && !still && <div class={`th-sky ${s.sky}`} key={s.sky} style={{ '--h': H + 'px', '--w': W + 'px' }}>{Array.from({ length: SKY[s.sky] ?? 0 }, (_, i) => <i style={{ left: `${(i * 61.8) % 100}%`, top: `${(i * 38.2) % 88}%`, animationDelay: `${-(i * 0.73) % 6}s`, '--k': 0.7 + ((i * 7) % 10) / 14 }} />)}</div>}
-      <div class={`th-card ${s.card ? 'on' : ''}`} aria-hidden={!s.card}><i /><i /><b>{useLastText(s.card)}</b></div>
+      <div class={`th-card ${s.card ? 'on' : ''}`} style={{ paddingTop: g.top * 1.42 + 'px' }} aria-hidden={!s.card}><i /><i /><b>{useLastText(s.card)}</b></div>
       <Drape side="l" w={W} h={H - g.lip + 4} /><Drape side="r" w={W} h={H - g.lip + 4} />
       {bow && bow.length > 0 && <div class="th-bow" style={{ bottom: g.lip + 4 + 'px' }}>{bow.map((m, i) => { const z = Math.min(H * 0.34, (W * 1.2) / bow.length, 190); return <div key={m.id} style={{ width: z + 'px', height: z + 'px', '--i': i }}><div style={{ transform: `scale(${z / 120})` }}>{m.kind === 'man' ? <div class="th-in" style={{ width: '108px', height: '108px', margin: '12px 6px 0' }}><Man p={m.p} mood="cheer" talk={false} wear={m.wear} star /></div> : PROPS[m.kind] ? <Thing id={m.kind} mood="cheer" size={118} /> : <Friend m={{ ...m, mood: 'cheer' }} talk={false} walk={false} />}</div></div>; })}</div>}
       {children}
