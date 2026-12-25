@@ -4,7 +4,7 @@ import { calm } from './loop';
 import { glide } from './keys';
 import { feel } from './haptics';
 
-const CAN = 'button, a[href], label.toggle, .option, summary', NOT = '.tabs > a, .board *, .nest-bird, .face, .x, .veil';
+const CAN = 'button, a[href], label.toggle, .option, summary', NOT = '.tabs > a, .board *, .nest-bird, .face, .x';
 const HAS = typeof CSS !== 'undefined' && CSS.supports('scale', '1 1');
 interface Down { el: HTMLElement; id: number; t: number; to: [number, number, number, number]; a: Animation | null }
 let down: Down | null = null;
