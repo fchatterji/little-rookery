@@ -5,6 +5,7 @@ import './styles/board.css';
 import './styles/lessons.css';
 import './styles/puzzles.css';
 import './styles/play.css';
+import './styles/places.css';
 import './styles/motion.css';
 import { useRoute, Btn, Sheet, Safe, keepFocus, oneTap } from './ui/common';
 import { Icon } from './ui/icons';

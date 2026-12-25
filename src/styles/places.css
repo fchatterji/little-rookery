@@ -1,0 +1,40 @@
+/* Where things stand: the land behind the pages, and how a page with a board uses a tablet or a wide screen. */
+
+/* ---- the land ---- */
+/* One picture for every page without a scene of its own. Painted once, never moves. Its colours stay light, so that small grey words can be read on it. */
+.app::before { content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none; background: url("../land.svg") center bottom / max(100%, 1150px) auto no-repeat, linear-gradient(var(--bg) 150px, #ecf7f4 82%); }
+/* While a lantern is being lit, its own world is there, behind a light mist. */
+.around { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; } .around > svg { width: 100%; height: 100%; display: block; } .around::after { content: ''; position: absolute; inset: 0; background: #eef7f6; opacity: .66; } .around.dark::after { opacity: .72; }
+@media print { .app::before, .around { display: none; } }
+
+@media (max-width: 719px) { .stick { padding-top: 26px; background: linear-gradient(#0000, #d9efe4 26px); } }
+
+/* ---- a page with a board, on its side: the board gets the height, the words get a column that is wide enough ---- */
+@media (min-width: 900px) and (orientation: landscape) {
+  .focus .page.game { max-width: 1340px; padding: 10px 28px 14px; gap: 10px; } .focus .side .bubble { font-size: 1.18rem; }
+  .app.focus { --bw: min(100vw - var(--nav) - 400px, 100dvh - 86px, 860px); --mw: min(100vw - var(--nav) - 400px, 100dvh - 208px, 860px); } .app.focus:has(.game > .bar, .game > .pips) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 109px, 860px); } .app.focus:has(.game > .lights) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 116px, 860px); }
+}
+/* A tablet on its side has no room for the menu beside a board. The arrow leads back to it, as on a phone. */
+@media (min-width: 900px) and (max-width: 1279px) and (orientation: landscape) { .app.focus { --nav: 0px; grid-template-columns: minmax(0, 1fr); } .app.focus .tabs { display: none; } }
+@media (min-width: 900px) and (max-width: 1100px) and (min-height: 600px) and (orientation: landscape) { .side .pip { flex-direction: column; gap: 14px; } .side .pip .bubble { width: 100%; flex: none; } .side .pip .bubble::before { left: 30px; top: -10px; border: 10px solid transparent; border-bottom-color: #fff; border-top: 0; } }
+
+/* ---- a tablet that stands up: Pip is big and stands on the grass, everything he says and asks is beside him ---- */
+@media (min-width: 700px) and (min-height: 860px) and (orientation: portrait) {
+  .app.focus { --bw: min(100vw - 28px, 100dvh - 470px); --face: 128px; } .focus .page { padding: 8px 14px 14px; } .focus .top h1 { font-size: 1.5rem; } .focus .count { font-size: 1.15rem; padding: 8px 16px 5px; }
+  .duo > .board-frame, .match .table { width: min(100%, var(--bw)); min-width: 0; } .focus .duo:not(.solo) > .side { width: min(100%, var(--bw)); max-width: none; gap: 14px; padding: 6px 0 0; }
+  .duo:not(.solo, .match) > .side:has(> .pip) { padding-left: calc(var(--face) + 18px); min-height: calc(var(--face) + 20px); } .duo:not(.solo, .match) > .side > .pip { position: relative; margin-left: calc(var(--face) * -1 - 18px); padding-left: calc(var(--face) + 18px); } .duo:not(.solo, .match) > .side > .pip > .pip-face { position: absolute; left: 0; top: 0; width: var(--face); }
+  .focus .side .bubble { font-size: 1.28rem; padding: 15px 52px 15px 20px; } .focus .side .bubble::before { top: 36px; } .focus .side :is(.q, .found, .tray, .turn) { font-size: 1.2rem; } .focus .side .option { font-size: 1.22rem; padding: 14px 20px 12px; min-height: 58px; } .focus .side .btn { font-size: 1.16rem; min-height: 52px; } .focus .side .btn.big { font-size: 1.36rem; min-height: 64px; min-width: 170px; }
+  .side > :is(.btn.big, .row:has(> .btn.big)) { position: sticky; bottom: 14px; z-index: 3; justify-self: start; }
+  .focus .side .options { gap: 10px; } .page.game > .bar { width: min(100%, var(--bw)); align-self: center; }
+}
+
+/* Once it is answered, the question makes room for the way on. */
+@media (orientation: portrait) { .step .side:has(.option.yes) > .q { display: none; } }
+/* The purse comes down over the title, so the title steps aside for it. */
+.top h1 { transition: opacity .2s; } @media (max-width: 719px) { #app:has(.toast:not(.away, .badge)) .focus .top h1 { opacity: 0; } }
+
+/* ---- a phone: the way on is as wide as the page everywhere, and what is said uses the whole bubble ---- */
+@media (max-width: 719px) and (orientation: portrait) {
+  .side > .row > .btn.big { flex: 1 1 auto; }
+  :is(.solver, .ask, .riddle) .bubble { padding: 10px 13px; min-height: 54px; } :is(.solver, .ask, .riddle) .bubble > p { width: 100%; } :is(.solver, .ask, .riddle) .bubble > p::before { content: ''; float: right; width: 34px; height: 30px; }
+}
