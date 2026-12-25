@@ -16,9 +16,10 @@ function measure(ms: number) {
   if (slow > 0.45 && quality.level) { quality.level--; slow = 0; fast = 0; } else if (fast > 900 && quality.level < 2) { quality.level++; fast = 0; }
 }
 function frame(t: number) {
-  id = 0; const ms = last ? t - last : 16; last = t; measure(ms); const dt = Math.min(0.05, ms / 1000);
+  const ms = last ? t - last : 16; last = t; measure(ms); const dt = Math.min(0.05, ms / 1000);
   for (const f of [...all]) { let on: boolean | void = false; try { on = f(dt, t / 1000); } catch (e) { console.error(e); } if (on === false) all.delete(f); }
-  if (all.size && !document.hidden) id = requestAnimationFrame(frame); else last = 0;
+  // The number is kept until here: who joins during a picture must not ask for a second one.
+  id = all.size && !document.hidden ? requestAnimationFrame(frame) : 0; if (!id) last = 0;
 }
 const wake = () => { if (!id && all.size && !document.hidden) { last = 0; id = requestAnimationFrame(frame); } };
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wake);

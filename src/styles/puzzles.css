@@ -24,7 +24,7 @@
 
 /* ---- the map ---- */
 .world-card .new { position: absolute; top: 12px; left: 12px; background: var(--gold); color: #3b2703; font: 800 .86rem/1 var(--head); padding: 7px 11px 5px; border-radius: 99px; } .world-card.here-now { box-shadow: 0 0 0 4px var(--gold); }
-.tale-card { margin-bottom: 14px; } .spot .dare { position: absolute; right: -6px; top: -4px; border-radius: 50%; box-shadow: 0 0 0 3px var(--gold); line-height: 0; background: #fff; }
+.tale-card { margin-bottom: 14px; }
 .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .tasks li { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 16px; padding: 8px 14px 8px 8px; font-weight: 700; } .tasks b { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #3b2703; display: grid; place-items: center; font: 800 1.05rem/1 var(--head); flex: none; }
 
 .not-yet > .rig { width: min(170px, 24dvh); height: auto; }
@@ -36,12 +36,12 @@ html:has(.page.stage) { scrollbar-gutter: auto; }
 .page.stage { max-width: none; min-height: calc(100dvh - var(--tabs)); display: grid; grid-template-rows: minmax(0, 1fr) auto auto; align-content: end; justify-items: center; gap: 0; padding: 16px 16px 22px; position: relative; overflow: hidden; }
 .stage-spot { align-self: end; width: clamp(120px, min(38vw, 30dvh), 260px); margin-bottom: -6px; } .stage-spot .lit { filter: drop-shadow(0 0 34px #ffe27a); } .stage-spot .spot-art:not(.lit) { filter: brightness(.72) saturate(.6); }
 .cast { display: flex; justify-content: center; align-items: flex-end; gap: clamp(4px, 3vw, 34px); }
-.actor { width: clamp(88px, min(27vw, 22dvh), 172px); display: grid; justify-items: center; transform: scale(.84); transform-origin: 50% 100%; opacity: .82; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .3s; } .actor.on { transform: none; opacity: 1; animation: speak .5s; } .actor svg { display: block; max-width: 100%; }
+.actor { width: clamp(88px, min(27vw, 22dvh), 172px); display: grid; justify-items: center; transform: scale(.84); transform-origin: 50% 100%; opacity: .82; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .3s; } .actor.on { transform: none; opacity: 1; } .actor svg { display: block; max-width: 100%; }
 .actor small { background: #fffffff0; color: var(--ink); border-radius: 99px; padding: 4px 12px 2px; font: 800 .92rem/1.2 var(--head); margin-top: -4px; position: relative; } .actor.on small { background: var(--gold); color: #3b2703; }
 .actor.a-glim { width: clamp(64px, min(20vw, 16dvh), 118px); } .actor.a-dot { width: clamp(72px, min(22vw, 18dvh), 130px); }
 .tale { width: 100%; max-width: 620px; display: grid; gap: 14px; margin-top: 14px; color: var(--ink); } .tale .bubble { min-height: 104px; align-content: center; box-shadow: 0 8px 30px #0003; } .tale .pip-face { display: none; } .finish .tale { max-width: 480px; margin-top: 0; } .finish .tale .bubble { min-height: 0; text-align: left; justify-items: start; } .tale .bubble::before { left: calc(var(--tail, 50%) - 10px); top: -10px; border: 10px solid transparent; border-bottom-color: #fff; border-top: 0; }
 .moth .wing { transform-origin: 50px 52px; animation: wings 1.5s ease-in-out infinite alternate; } .glim .halo { transform-origin: 50px 52px; animation: halo 2.4s ease-in-out infinite alternate; }
-@keyframes speak { 0% { transform: scale(.84); } 45% { transform: translateY(-14px) scale(1.04); } 100% { transform: none; } }
+
 @keyframes wings { from { transform: scaleX(1); } to { transform: scaleX(.84); } }
 @keyframes halo { from { transform: scale(.86); opacity: .3; } to { transform: scale(1.08); opacity: .6; } }
 .tale-book { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }

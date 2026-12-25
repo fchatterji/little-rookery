@@ -7,7 +7,14 @@ import { STORY, sceneAt, recap, type Scene } from '../content/story';
 import { THEMES } from '../content/themes';
 import { Btn, Pip, Top, Loading, Trouble, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Journey, LanternLit } from '../ui/journey';
+import { Balloon, Journey } from '../ui/journey';
+import { Ambience, airOf } from '../anim/ambience';
+import { airIn } from '../ui/lantern';
+import { Body, useTurn } from '../anim/acting';
+import { lookAt, perform } from '../anim/actor';
+import { calm } from '../anim/loop';
+import { burst, mid } from '../anim/particles';
+import { LanternLit } from '../ui/lantern';
 import { Critter } from '../ui/critters';
 import { Piece } from '../ui/pieces';
 import { Stage } from '../ui/story';
@@ -45,8 +52,16 @@ export function Worlds() {
   return <main class="page"><Top title="Lantern Journey" back="#/puzzles" read />
     <a class="card tale-card" href="#/story" style={{ '--c': '#7d4fb0' }} onClick={() => sfx('tap')}><span class="card-ic"><Icon n="learn" size={32} /></span><span><b>The story so far</b><small>Who took the lights? Read it again from the start.</small></span></a>
     <div class="worlds">{ORDER.map((w, i) => { const W = WORLDS[w], ok = worldOpen(p, w), n = lit(p, w), fresh = ok && !p.worlds[w] && i < r; return (
-      <a key={W.id} class={`world-card ${ok ? '' : 'locked'} ${W.dark ? 'dark' : ''} ${w === here ? 'here-now' : ''}`} href={ok ? `#/world/${w}` : undefined} aria-disabled={!ok}><Backdrop w={w} class="hero-bg" lit={ok ? p.worlds[w] / 30 : 0} /><Spot w={w} i={5} lit={n >= 6} size={104} />{fresh && <span class="new">New place</span>}<div><b>{W.name}</b><small>{ok ? W.theme : `Light 4 lanterns in ${WORLDS[BEFORE[w]].name} first`}</small><span class="lights">{W.spots.map((_, k) => <i key={k} class={k < n ? 'on' : ''} />)}{!ok && <Icon n="lock" size={20} />}</span></div></a>); })}</div></main>;
+      <a key={W.id} class={`world-card ${ok ? '' : 'locked'} ${W.dark ? 'dark' : ''} ${w === here ? 'here-now' : ''}`} href={ok ? `#/world/${w}` : undefined} aria-disabled={!ok}><Backdrop w={w} class="hero-bg" lit={ok ? p.worlds[w] / 30 : 0} />{ok && <Ambience kind={airOf(W.id)} class="in-card" />}<Spot w={w} i={5} lit={n >= 6} size={104} />{fresh && <span class="new">New place</span>}<div><b>{W.name}</b><small>{ok ? W.theme : `Light 4 lanterns in ${WORLDS[BEFORE[w]].name} first`}</small><span class="lights">{W.spots.map((_, k) => <i key={k} class={k < n ? 'on' : ''} />)}{!ok && <Icon n="lock" size={20} />}</span></div></a>); })}<Balloon at={ORDER.indexOf(here)} fresh={!p.worlds[here] && here !== ORDER[0]} bird={p.outfit} /></div></main>;
 }
+/** The friend of a world stands at its last lantern, waves, and looks out for the child's bird. */
+function Host({ id }: { id: string }) {
+  const ref = useRef<HTMLSpanElement>(null), b = useRef<Body | null>(null); useEffect(() => { b.current = new Body(ref.current!); return () => b.current!.free(); }, []);
+  useTurn(() => ref.current, () => { const el = ref.current!, k = Math.floor(Math.random() * 3), bird = document.querySelector('.traveller'); if (k === 0) { lookAt(el, mid(bird), 2200); perform(el, 'wave'); b.current!.to({ r: -9 }); setTimeout(() => b.current?.to({ r: 0 }), 1300); return 1.8; } if (k === 1) { b.current!.hop(15, 0.32, undefined, () => b.current?.hop(9, 0.26)); return 1.2; } perform(el, 'habit'); b.current!.to({ x: 5, r: 6 }); setTimeout(() => b.current?.to({ x: 0, r: 0 }), 1500); return 1.9; });
+  return <span ref={ref} class="host" aria-hidden="true"><Critter kind={botById(id).animal} bare size="100%" /></span>;
+}
+/** A place that still sleeps turns over when it is touched, and sleeps on. */
+const stir = (e: PointerEvent) => { if (calm()) return; for (const a of document.querySelectorAll('.spot.dim .spot-art')) { const r = a.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue; a.animate([{ transform: 'none' }, { transform: 'scale(1.08, .88)', offset: 0.14 }, { transform: 'rotate(-5deg) scale(.96, 1.06)', offset: 0.34 }, { transform: 'rotate(4deg)', offset: 0.56 }, { transform: 'rotate(-2deg)', offset: 0.78 }, { transform: 'none' }], { duration: 760, easing: 'ease-in-out' }); burst(mid(a, 0.5, 0.95), { kind: 'dust', n: 4, speed: 80, dir: -90, fan: 190, size: 12 }); sfx('tap'); } };
 const TALL = [[24, 86], [72, 74], [28, 60], [73, 46], [27, 32], [66, 17]], WIDE = [[9, 72], [25, 38], [42, 70], [58, 34], [75, 66], [91, 32]], hello = new Set<string>();
 export function World({ w }: { w: number }) {
   const p = useMe(), W = WORLDS[w]; const [intro, setIntro] = useState(() => p.worlds[w] === 0 && !hello.has(p.id + w));
@@ -56,11 +71,11 @@ export function World({ w }: { w: number }) {
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><Btn kind="plain" icon="learn" label="Hear the story of this world" href={`#/story/${w}`} /><span class="count">{Math.min(6, cur)} / 6</span></Top>
-      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} />
+      <div class="scene" onPointerDown={stir}><Backdrop w={w} class="scene-bg" lit={n / 30} air={airIn(w, cur)} seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
         <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const on = i < cur, now = i === cur, k = now ? n % 5 : on ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${on ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!on && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${on ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>
-            <Spot w={w} i={i} lit={on} size="100%" />{i === 5 && <span class="dare"><Friend id={W.guide} size={38} /></span>}<span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span></button>); })}
+            <Spot w={w} i={i} lit={on} size="100%" />{i === 5 && <Host id={W.guide} />}<span class="spot-name">{s.name}</span><span class="lights">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k ? 'on' : ''} />)}</span></button>); })}
       </div>
     </main>
   );
@@ -68,7 +83,7 @@ export function World({ w }: { w: number }) {
 
 const label = (x: Item) => (isRiddle(x) ? KINDS[x.kind].name : THEMES[x.themes[0] === 'z' && x.themes[1] ? x.themes[1] : x.themes[0]].name);
 /** The puzzles of a lantern are solved in its own world. */
-const Around = ({ w, lit }: { w: number; lit: number }) => <div class={`around ${WORLDS[w].dark ? 'dark' : ''}`} aria-hidden="true"><Backdrop w={w} lit={lit} /></div>;
+const Around = ({ w, lit }: { w: number; lit: number }) => <div class={`around ${WORLDS[w].dark ? 'dark' : ''}`} aria-hidden="true"><Backdrop w={w} lit={lit} /><Ambience kind={airIn(w, Math.floor(lit * 6))} quiet class="in-around" /></div>;
 export function WorldStop({ w, i }: { w: number; i: number }) {
   const p = useMe(); const W = WORLDS[w]; const [all, bad, again] = useLoad(worldItems, []);
   const replay = useRef(p.worlds[w] >= (i + 1) * 5); const [k, setK] = useState(() => (replay.current ? 0 : p.worlds[w] % 5)); const [ok, setOk] = useState(false), [fin, setFin] = useState(false), [tell, setTell] = useState<Scene | null>(null), [brave, setBrave] = useState(false), [met, setMet] = useState(-1), [dared, setDared] = useState(false), hard = useRef(0);
