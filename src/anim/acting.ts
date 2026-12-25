@@ -48,11 +48,11 @@ const turns = new Set<Turn>(), BEAT = 0.2; let clock = 0, wait = 1.6, playing: T
 export const hush = (sec = 2.5) => { wait = Math.max(wait, sec); };
 function next() {
   if (!turns.size) { clearInterval(clock); clock = 0; return; } if (document.hidden || (wait -= BEAT) > 0) return; playing = null; wait = 1; if (document.querySelector('.veil')) return;
-  const now = performance.now(), here = [...turns].filter((t) => { const r = t.el.getBoundingClientRect(); return r.width && r.top > -r.height * 0.3 && r.bottom < innerHeight + r.height * 0.3; }); if (!here.length) return;
+  const now = performance.now(), here = [...turns].filter((t) => { if (!t.el.isConnected || t.el.closest('.pg-old')) return false; const r = t.el.getBoundingClientRect(); return r.width && r.top > -r.height * 0.3 && r.bottom < innerHeight + r.height * 0.3; }); if (!here.length) return;
   // Whoever has waited longest comes first, but not always in the same order.
   playing = here.sort((a, b) => (now - b.last) * b.often * (0.7 + Math.random() * 0.6) - (now - a.last) * a.often * (0.7 + Math.random() * 0.6))[0]; playing.last = now; wait = playing.play() + 0.7 + Math.random() * 1.5;
 }
 /** Things on a page that can do something by themselves take turns, so that there is one thing to look at and never two. Only what can be seen gets a turn. */
 export function useTurn(el: () => Element | null | undefined, play: () => number, often = 1, deps: unknown[] = []) {
-  useEffect(() => { const e = el(); if (!e || calm()) return; const t: Turn = { el: e, play, last: performance.now() - 20000 * Math.random(), often }; turns.add(t); if (!clock) { wait = 1.4; clock = window.setInterval(next, BEAT * 1000); } return () => { turns.delete(t); }; }, deps);
+  useEffect(() => { const e = el(); if (!e || calm()) return; const t: Turn = { el: e, play: () => (el() ? play() : 0.5), last: performance.now() - 20000 * Math.random(), often }; turns.add(t); if (!clock) { wait = 1.4; clock = window.setInterval(next, BEAT * 1000); } return () => { turns.delete(t); }; }, deps);
 }

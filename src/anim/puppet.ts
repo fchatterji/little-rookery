@@ -7,7 +7,7 @@ import { enroll, type Actor, type Clip, type Play } from './actor';
 import type { Pt } from './particles';
 import { CLIPS, on, OWN, type Score } from './clips';
 import { NATURE, type Nature } from './nature';
-import { canInk, InkOf, inkOf, post, touched } from './ink';
+import { canInk, InkOf, inkOf, knows, looks, post, touched } from './ink';
 
 export type Mood = 'happy' | 'think' | 'cheer' | 'oops' | 'sad' | 'sleep';
 /** What a drawing tells its puppet. */
@@ -75,15 +75,16 @@ export class Puppet implements Actor {
   constructor(readonly el: SVGSVGElement, readonly kind: string) {
     this.nature = NATURE[kind] ?? NATURE.bird; const q = this.nature.q;
     for (const c of CH) { const [hz, z] = FEEL[c] ?? [5, 0.7]; this.list.push((this.s[c] = new Spring(REST[c], FACE.has(c) ? hz : hz * q, FACE.has(c) ? z : clamp(z * this.nature.z, 0.15, 1)))); }
-    this.whole = el.matches('.whole, .bird.bare'); inkOf(el)?.end(); const one = (e: Element): Part => ({ el: e as SVGElement, was: '?', no: -1 });
+    this.whole = el.matches('.whole, .bird.bare'); inkOf(el)?.end(); if (!been.has(el)) { been.add(el); if (canInk()) this.look0 = looks(el); } const one = (e: Element): Part => ({ el: e as SVGElement, was: '?', no: -1 });
     for (const e of el.querySelectorAll<SVGElement>('[class]')) {
       const key = e.getAttribute('class')!; if (!/^[cx]-/.test(key)) continue;
       if (e.dataset.rope) { const end = e.querySelector('.end, .c-hand'); this.rope.set(key, { lines: [...e.children].filter((x) => x.localName === 'path').map(one), n: e.dataset.rope.split(' ').map(Number), end: end && one(end), was: '' }); continue; }
       if (e.dataset.lips) { const [a, b] = [...e.children].map(one); this.lips = { a, b, n: e.dataset.lips.split(' ').map(Number), was: '' }; continue; }
       const l = this.part.get(key); if (l) l.push(one(e)); else this.part.set(key, [one(e)]);
     }
-    this.off = enroll(this); watch.see(this);
+    this.off = enroll(this); watch.see(this); if (knows(this.look0)) { el.setAttribute('data-ink', ''); if (!births.length) queueMicrotask(birth); births.push(this); }
   }
+  /** How the drawing looked when it was new. */ private look0 = '';
   free() { this.off(); watch.leave(this); this.clip?.done(); this.clip = null; clearTimeout(this.away); this.ink?.later(); this.ink = null; }
 
   // ---- what others can ask for ----
@@ -92,9 +93,9 @@ export class Puppet implements Actor {
     const was = this.mood, first = this.fresh; this.move = move;
     if (talk) { const text = typeof talk === 'string' ? talk : (this.el.closest('.pip')?.querySelector('.bubble p')?.textContent ?? ''); if (!this.words || (text && text !== this.said)) { this.said = text; this.words = rhythm(text || babble()); this.wordT = 0; } } else this.words = null;
     if (mood !== was || first) { this.mood = mood; this.since = 0; if (!first && !calm()) { this.blink(); this.react(was); } }
-    if (first || calm()) { this.fresh = false; this.settle(); } this.busy(1.2); if (this.ink && !this.ink.on) this.ink.stale = true; wake();
+    if (first) this.mood0 = mood; if (first || calm()) { this.fresh = false; this.settle(); } this.busy(1.2); if (this.ink && !this.ink.on) this.ink.stale = true; wake();
   }
-  private said = '';
+  private said = ''; private mood0: Mood = 'happy';
   /** The body answers when the mood changes. */
   private react(was?: Mood) { const m = this.mood; if (m === 'cheer') this.play('cheer'); else if (m === 'oops') this.play('flinch'); else if (m === 'sad') this.play('slump'); else if (m === 'think' && was) { this.blink(); this.dartAt = 0; } else if (m === 'happy' && (was === 'sad' || was === 'oops')) this.play('nod'); }
   play(name: Clip, o: Play = {}): Promise<void> {
@@ -204,7 +205,7 @@ export class Puppet implements Actor {
   /** What it follows with its eyes may have moved. */
   reread() { if (this.wantEl && this.t < this.wantTill) this.want = this.wantEl.isConnected ? this.toward(this.wantEl) : null; }
   show(on: boolean) {
-    if (on === this.shown) return; this.shown = on; this.el.toggleAttribute('data-on', on); clearTimeout(this.away); if (!on) { cast.delete(this); if (this.ink) this.away = window.setTimeout(() => { this.dry(); post(); }, 4000); return; } cast.add(this); if (!order.includes(this)) order.push(this); this.el.classList.toggle('big', this.w >= 104);
+    if (on === this.shown) return; this.shown = on; this.el.toggleAttribute('data-on', on); clearTimeout(this.away); if (!on) { cast.delete(this); if (this.ink) this.away = window.setTimeout(() => { this.dry(); post(); }, 4000); return; } cast.add(this); if (!order.includes(this)) order.push(this); this.el.toggleAttribute('data-big', this.w >= 104);
     if (this.greeted) return; this.greeted = true; if (!this.clip && this.mood !== 'happy' && this.mood !== 'think' && !calm()) setTimeout(() => { if (this.shown && !this.clip) this.react(); }, 120);
   }
   private greeted = false;
@@ -230,8 +231,15 @@ export class Puppet implements Actor {
   paint(now: number): boolean {
     const i = this.ink; if (i && !i.stale) return false; if (now < this.inkAt || !this.shown || this.w < 22 || !canInk()) return false; this.inkAt = now + 0.6; if (touched(this.el)) { this.dry(); return false; }
     const at = new Map<Element, string>(); for (const p of this.knots) if (p.was !== '?') at.set(p.el, p.was); for (const p of this.lines) this.line1(p); if (this.body) at.set(this.body.el, this.bodyWas);
-    if (i) { if (!i.again((e) => at.get(e))) { this.dry(); this.inkAt = Infinity; return false; } } else if (!(this.ink = InkOf.make(this.el, (e) => at.get(e)))) { this.inkAt = Infinity; return false; }
-    const ink = this.ink!; ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); this.draw(false); return true;
+    if (i) { if (!i.again((e) => at.get(e))) { this.dry(); this.inkAt = Infinity; return false; } } else if (!(this.ink = InkOf.make(this.el, (e) => at.get(e), this.mood === this.mood0 ? this.look0 : ''))) { this.inkAt = Infinity; return false; }
+    this.wetted(this.ink!); this.draw(false); return true;
+  }
+  private wetted(ink: InkOf) { ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); }
+  /** Starts on the canvas. Who is not seen in the next seconds gives it back, one after the other. */
+  born(nr: number) {
+    if (!this.el.isConnected || nr > 14 || !(this.ink = InkOf.born(this.el, this.look0))) { this.ink = null; this.el.removeAttribute('data-ink'); return; } const ink = this.ink; this.wetted(ink); this.inkAt = 0;
+    for (const p of this.knots) if (p.no >= 0 && p !== this.body && p.was !== '?') ink.put(p.no, p.was); for (const p of this.lines) if (p.no >= 0 && p.was && p.was !== '?') ink.put(p.no, p.was); this.bodyWas = ''; this.draw(false);
+    this.away = window.setTimeout(() => { if (!this.shown) { this.dry(); post(); } }, 4000 + nr * 130);
   }
   private wet(i: InkOf | null) { for (const p of this.knots) p.no = i ? i.no(p.el) : -1; for (const p of this.lines) p.no = i ? i.line(p.el) : -1; if (!i) { for (const p of this.knots) this.show1(p); for (const p of this.lines) this.line1(p); } }
   get light() { return this.w < 22 || (!!this.ink?.on && !this.ink.stale && !this.airY); }
@@ -293,6 +301,8 @@ export class Puppet implements Actor {
   }
 }
 
+/** Everybody on a new page who has been painted before gets the canvas in one go, before the page is seen. */
+let births: Puppet[] = []; const been = new WeakSet<Element>(); function birth() { const all = births; births = []; all.forEach((p, i) => p.born(i)); post(); }
 // ---- who is on, and whose turn it is ----
 const cast = new Set<Puppet>(); let going: (() => void) | null = null, beat = false, tick = 0, nextTurn = 0, turn = 0, order: Puppet[] = [];
 /** While a child thinks about a position nobody does tricks. */

@@ -1,7 +1,7 @@
 /* Pages that come and go, things that feel good to touch, and everything that is earned. */
 /* ---- one page changes into the next, see anim/turn.ts ---- */
 .pages, .pg, .pgi { min-width: 0; } .app:has(.pages .home) { padding-bottom: var(--tabs); } .app.bare { display: block; padding: 0; } .app.bare::before { display: none; }
-html.turning .pages { overflow: hidden; overflow: clip; } .pg:is(.pg-new, .pg-old) { will-change: transform; z-index: 1; } .pg.pg-new { position: relative; } .pg.pg-old { pointer-events: none; margin: 0; } .pg.pg-top.pg-top { z-index: 2; }
+html.turning .pages { overflow: hidden; overflow: clip; } .pg:is(.pg-new, .pg-old) { will-change: transform; z-index: 1; } .pg.pg-new { position: relative; } .pg.pg-old { margin: 0; } .pg.pg-top.pg-top { z-index: 2; }
 .pg.pg-lock, .pg.pg-lock > .pgi { overflow: hidden; } .pg.pg-lock > .pgi { transform-origin: 0 0; } .pg.pg-top > .pgi { will-change: transform; } .pg.pg-round { border-radius: 26px; } .pg-still, .pg-still * { animation: none !important; transition: none !important; } .pg.pg-top { box-shadow: 0 12px 44px #12243c66; }
 .pg.pg-top { background: url("../land.svg") center bottom / max(100%, 1150px) auto no-repeat, linear-gradient(var(--bg) 150px, #ecf7f4 82%); } .app.bare .pg.pg-top { background: var(--bg); }
 @keyframes arrive { from { opacity: 0; transform: translateX(var(--wx, 0)); } } @keyframes arrive-up { from { opacity: 0; transform: translate(calc(var(--wx, 0px) * .5), 16px) scale(.97); } } @keyframes fade { from { opacity: 0; } } @keyframes rise { from { opacity: 0; transform: translateY(18px); } } @keyframes pop-in { from { opacity: 0; transform: scale(.7); } }

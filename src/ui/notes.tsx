@@ -1,5 +1,6 @@
 // What drops in from the top when something is earned: the purse that fills up, a badge, a new nest level.
 // Notes lie over the page but never catch a tap. A tap anywhere sends them away early.
+import { copy } from '../anim/turn';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
@@ -24,7 +25,7 @@ function Note({ x, class: cls, wait = 0, children }: { x: Toast; class: string; 
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!, home = el.parentElement!, born = Date.now() + wait, away = () => { if (Date.now() - born > 700) el.classList.add('away'); }; document.addEventListener('pointerdown', away, { passive: true });
-    return () => { document.removeEventListener('pointerdown', away); if (calm() || el.classList.contains('away') || !home.isConnected) return; const g = el.cloneNode(true) as HTMLElement; g.classList.add('away'); g.setAttribute('aria-hidden', 'true'); g.style.top = el.offsetTop + 'px'; g.style.position = 'absolute'; home.append(g); setTimeout(() => g.remove(), 260); };
+    return () => { document.removeEventListener('pointerdown', away); if (calm() || el.classList.contains('away') || !home.isConnected) return; const g = copy(el as HTMLElement); g.classList.add('away'); g.setAttribute('aria-hidden', 'true'); g.style.top = el.offsetTop + 'px'; g.style.position = 'absolute'; home.append(g); setTimeout(() => g.remove(), 260); };
   }, [x.id]);
   return <div ref={ref} class={`toast ${cls}`} style={wait ? `--wait:${wait}ms` : undefined}>{children}</div>;
 }

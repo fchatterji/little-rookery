@@ -9,12 +9,14 @@ export const calm = () => typeof document === 'undefined' || !!soft?.matches || 
 const all = new Map<Step, (() => boolean) | undefined>(); let id = 0, last = 0;
 /** How much a device can take: 2 everything, 1 half of the small things, 0 only the most important ones. */
 export const quality = { level: 2 as 0 | 1 | 2 };
+/** Called once, as soon as the device turns out to be a very weak one. */
+export const whenWeak = (f: () => void) => { weak.push(f); }; const weak: (() => void)[] = [];
 let slow = 0, good = 0, need = 900;
 /** Down when almost every second picture comes late. Up again after a quarter of a minute without trouble; when that was too early, it waits four times as long the next time, so that nothing comes and goes all the time. */
 function measure(ms: number) {
   if (ms > 1000) return; // it was away, that says nothing
   slow = slow * 0.97 + (ms > 24 ? 0.03 : 0); good = ms < 19 ? good + 1 : Math.max(0, good - 40);
-  if (slow > 0.45 && quality.level) { quality.level--; slow = good = 0; if (rose) need *= 4; rose = false; } else if (good > need && quality.level < 2) { quality.level++; good = 0; rose = true; }
+  if (slow > 0.45 && quality.level) { if (!--quality.level) weak.splice(0).forEach((f) => f()); slow = good = 0; if (rose) need *= 4; rose = false; } else if (good > need && quality.level < 2) { quality.level++; good = 0; rose = true; }
 }
 let rose = false;
 function frame(t: number) {
