@@ -121,7 +121,7 @@ jobs.twotabs = async () => {
   await p.evaluate((x) => { const s = JSON.parse(x); s.profiles[0].stars = 99; localStorage.setItem('little-rookery', JSON.stringify(s)); document.dispatchEvent(new Event('visibilitychange')); }, all); await p.locator('.purse', { hasText: '99' }).first().waitFor(); await c.close();
 };
 jobs.keyboard = async () => {
-  const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(450); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
+  const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(560); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
   await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.chap-head', { hasText: 'Secret moves' }).click(); await p.locator('.tile', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');
   // From e1 to c7, choose the pawn, push it, and close and open the piece chooser.
   await press('ArrowLeft', 'ArrowLeft', ...Array(6).fill('ArrowUp'), 'Enter', 'ArrowUp', 'Enter'); await want(/queen/, 'piece chooser'); await press('Escape'); await want(/board live/, 'chooser closed'); await press('ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await want(/Next/, 'solved');
@@ -159,7 +159,7 @@ for (const kind of Object.keys(LEVELS)) if (kind !== 'tour') jobs['rounds-' + ki
     await at(p, 'train'); await at(p, 'vision/' + kind); await p.locator('.levels button').nth(lv - 1).click(); await btn(p, 'Start').click(); for (let k = 0; k < 6; k++) {
       await p.locator('.side .bubble p').first().waitFor(); const f = await fenOf(p), g = new Chess(f), text = await p.locator('.side .bubble p').first().innerText();
       if (await p.locator('.answers').count()) { const O = p.locator('.answers button'); for (let i = 0; i < 4 && !(await p.locator('.option.yes').count()); i++) await O.nth(i).click(); }
-      else if (kind === 'memory') { await btn(p, 'I know it').click(); for (let i = 0; i <= lv; i++) { const [, col, n] = /the (white|black) (\w+)/.exec(await p.locator('.side .bubble p').first().innerText())!, want = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].indexOf(n) + (col === 'black' ? 8 : 0); await p.locator(`[data-sq=${sqName([...g.b].indexOf(want))}]`).first().click({ force: true }); } }
+      else if (kind === 'memory') { await p.waitForTimeout(470); /* right where Next was: a second tap at once would count as a double tap, see oneTap in ui/common.tsx */ await btn(p, 'I know it').click(); for (let i = 0; i <= lv; i++) { const [, col, n] = /the (white|black) (\w+)/.exec(await p.locator('.side .bubble p').first().innerText())!, want = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].indexOf(n) + (col === 'black' ? 8 : 0); await p.locator(`[data-sq=${sqName([...g.b].indexOf(want))}]`).first().click({ force: true }); } }
       else if (kind === 'blind') { let q = /stands on (\w\d)/.exec(text)?.[1] ?? sqName([...g.b].findIndex((x) => x)); let s = sqOf(q); for (const [, n, d] of text.matchAll(/(\d) (up|down|left|right)/g)) s += +n * { up: 8, down: -8, left: -1, right: 1 }[d]!; await p.locator(`[data-sq=${sqName(s)}]`).first().click({ force: true }); }
       else { const a = [...g.b].findIndex((x) => x && x < 8), me = g.b[a], foes = [...g.b.keys()].filter((s) => g.b[s] > 8); let P: number[];
         if (kind === 'snack') P = [a, ...feasts(me, a, foes)[0]]; else { P = []; const to = sqOf((await p.locator('[data-sq]:has(.star)').first().getAttribute('data-sq'))!), from = new Map([[a, -1]]); let Q = [a]; const safe = (s: number) => { const h = new Chess(f); h.b[a] = 0; h.b[s] = me; return !seen(h.fen(), s).length; }; while (Q.length) { const N: number[] = []; for (const s of Q) for (const t of goes(me, s, new Set(foes))) if (!from.has(t) && safe(t)) { from.set(t, s); N.push(t); } Q = N; } for (let s = to; s >= 0; s = from.get(s)!) P.unshift(s); }
@@ -191,6 +191,25 @@ jobs.fit = async () => {
     } await c.close();
   } if (wrong.length) throw Error(wrong.join('; '));
 };
+/** The helper stands big beside the board, covers nothing and is covered by nothing, and is the same one from step to step. A friend sits behind the board with both hands on it. */
+jobs.stage = async () => {
+  const wrong: string[] = []; for (const [width, height, helper, friend] of [[412, 880, 130, 140], [390, 844, 130, 140], [360, 640, 64, 120], [320, 568, 60, 120], [820, 1180, 180, 190], [1280, 800, 150, 155]]) {
+    const [p, c] = await open(); await p.setViewportSize({ width, height }); await start(p, seed({ current: { ...game(START, true), moves: ['e2e4', 'e7e5'] }, startRank: 1, place: { id: 'rook', i: 1, slips: 0, v: 3 } }), 'learn'); await p.evaluate('window.__name = (f) => f'); // tsx gives names to the functions below
+    for (const r of ['game', 'practice', 'world/0/0', 'gym/q', 'lesson/rook']) {
+      await at(p, r); await p.locator('main .side .rig').first().waitFor(); await p.waitForTimeout(500);
+      const bad = await p.evaluate(([big, far]) => {
+        const R = (e: Element) => e.getBoundingClientRect(), hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2, out: string[] = [], one = (s: string) => document.querySelector('main ' + s);
+        const board = R(one('.board')!), rig = one('.troupe .rig'), words = one('.side .bubble'), parts = [...document.querySelectorAll('main .side :is(.btn, .bubble)')].filter((e) => R(e).width);
+        if (!rig || R(rig).width < big) out.push(`the helper is ${rig ? Math.round(R(rig).width) : 'not there'}`); if (rig && hit(R(rig), board)) out.push('the helper stands on the board');
+        for (const e of parts) { if (hit(R(e), board)) out.push('something covers the board: ' + e.className); if (words && e !== words && !words.contains(e) && hit(R(e), R(words))) out.push('a button covers the words'); if (R(e).right > innerWidth + 1) out.push('off the screen: ' + e.className); }
+        if (location.hash === '#/game') { const f = one('.seat .rig'); if (!f || R(f).width < far) out.push(`the friend is ${f ? Math.round(R(f).width) : 'not there'}`); if (document.querySelectorAll('main .seat .paw').length !== 2) out.push('no hands on the board'); } return out;
+      }, [helper, friend]); if (bad.length) wrong.push(`${r} at ${width}x${height}: ${[...new Set(bad)].join(', ')}`);
+    }
+    // One step on: it is still the same drawing.
+    if (width === 412) { await p.evaluate(() => { (document.querySelector('.troupe .rig') as any).mine = true; }); await btn(p, 'Hint').click(); await p.locator('main .side .q').waitFor(); await at(p, 'practice'); await p.locator('main .solver .troupe .rig').waitFor(); if (!(await p.evaluate(() => (document.querySelector('.troupe .rig') as any).mine))) wrong.push('the helper was exchanged'); }
+    await c.close();
+  } if (wrong.length) throw Error(wrong.join('; '));
+};
 /** A won game: the nests, the crown of a first win, and the stars and gems that were really earned. */
 jobs.won = async () => {
   const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
@@ -211,7 +230,7 @@ jobs.friend = async () => {
   const mate = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']; const [p, c] = await open(); await start(p, seed({ lessons: { setup: 3 }, worlds: [30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], current: { ...game(START), moves: mate, bot: 'dot', dare: 'dot3' }, tokens: { dot1: 1, dot2: 1, dot4: 1 }, friends: { dot: 15 } }), 'friend/dot');
   await p.locator('.dare', { hasText: 'Seven spots' }).click(); await btn(p, 'Play it again').click(); await p.getByText('is not finished').waitFor(); await p.getByRole('link', { name: 'Finish the old one' }).click(); await p.locator('.dare-tag', { hasText: 'Queen in a bubble' }).click(); await p.locator('.needs li').nth(1).waitFor(); await btn(p, 'Keep playing').click();
   await drive(p, 'h5f7'); await p.locator('.dare-end.yes', { hasText: 'a drop of dew' }).waitFor(); await p.locator('.tells-link').click(); await p.locator('.tales .untold').click(); await btn(p, 'Skip').click(); await btn(p, 'Put it on').click(); await btn(p, 'Lovely!').click(); await p.locator('.keepsake.got').waitFor(); let s = await saved(p); if (!s.tokens.dot3 || s.outfit.hat !== 'feelers' || !s.owned.includes('hat:feelers')) throw Error('the token or the present is not there');
-  await at(p, 'play'); await p.locator('.sheet', { hasText: 'Acorn cap' }).waitFor(); await btn(p, 'Later').click(); await p.waitForTimeout(400); s = await saved(p); if (!s.owned.includes('hat:acorn')) throw Error('the treasure is not kept'); await at(p, ''); await p.waitForTimeout(1500); if (await p.locator('.sheet').count()) throw Error('the treasure comes twice');
+  await at(p, 'play'); await p.locator('.sheet', { hasText: 'Acorn cap' }).waitFor({ timeout: 15000 }); /* it lets two notes about badges finish first */ await btn(p, 'Later').click(); await p.waitForTimeout(400); s = await saved(p); if (!s.owned.includes('hat:acorn')) throw Error('the treasure is not kept'); await at(p, ''); await p.waitForTimeout(1500); if (await p.locator('.sheet').count()) throw Error('the treasure comes twice');
   await at(p, 'friend/dot'); await p.locator('.dare', { hasText: 'Pip takes a nap' }).click(); await btn(p, 'Play it again').click(); await drive(p, 'e2e4'); await p.locator('.moves span').nth(1).waitFor(); if (await p.locator('.tools', { hasText: 'Hint' }).count()) throw Error('Pip does not sleep'); await c.close();
 };
 /** The report for the parents opens what it talks about, for the right child. */

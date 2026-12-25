@@ -6,6 +6,7 @@ import './styles/lessons.css';
 import './styles/puzzles.css';
 import './styles/play.css';
 import './styles/places.css';
+import './styles/stage.css';
 import './styles/motion.css';
 import './styles/characters.css';
 import './styles/scenes.css';

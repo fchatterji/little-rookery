@@ -29,8 +29,6 @@ export function remark(d: Deed, own: boolean, m: Mood, rnd = Math.random): Event
   if (!d.mate && m.worst <= -5 && m.ahead >= 0 && first('turn')) return 'turn';
   return d.promo === 5 ? 'queened' : d.took === 5 && d.gain > 1 ? 'gone' : d.fork.length && d.piece !== 6 ? now('forked', first('forked') ? 0.9 : 0.3) : d.castle ? 'castled' : d.took > 1 ? (d.back || d.gain < 1 ? now('trade', 0.5) : now('ouch', 0.9)) : d.check ? now('checked', first('checked') ? 1 : 0.4) : d.took ? now('ouch', 0.3) : null;
 }
-/** How the face moves with an event. */
-export const FACE: Partial<Record<Event, string>> = { take: 'hop', big: 'hop', fork: 'hop', queen: 'spin', check: 'nod', castle: 'nod', ouch: 'shake', gone: 'shake', checked: 'shake', forked: 'shake', turn: 'nod', castled: 'nod', queened: 'nod', poke: 'spin', lose: 'nod', win: 'hop', draw: 'nod' };
 /** What a face shows with an event. Not everybody jumps for joy, and Tumble is sorry when he takes something. */
 const LOOK: Partial<Record<Event, Look>> = { take: 'cheer', big: 'cheer', fork: 'cheer', queen: 'cheer', castle: 'cheer', ouch: 'oops', gone: 'sad', checked: 'oops', forked: 'oops', lose: 'cheer', win: 'cheer', draw: 'cheer' };
 const COOL = ['marzipan', 'bramble', 'maple', 'sable', 'quill', 'ember'];
