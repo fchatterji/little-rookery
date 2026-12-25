@@ -115,8 +115,8 @@ function App() {
       {!bare && <Tabs tab={tab} before={<a class="brand" href="#/"><Logo /><b>Little Rookery</b></a>} after={<><a class={`nav-me ${tab === 'me' ? 'on' : ''}`} href="#/me"><Bird outfit={p.outfit} size={44} /><span>{p.name}</span></a><div class="nav-purse"><Purse p={p} nav /></div></>} />}
       <Pages at={at} focus={focus}>{bare ?? <Screen r={r} />}</Pages>
       {!bare && (over ? <Break /> : waiting(p).length > 0 && quiet(r, p) && <Treasures />)}
-      {!bare && fresh && !focus && <div class="fresh" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
-      {!bare && !storageOk && <div class="fresh" role="alert">This browser is not saving progress. Private windows often block it.</div>}
+      {!bare && fresh && !focus && <div class="newsbar" role="status">A new version is ready.<Btn kind="gold" onClick={applyUpdate}>Update</Btn></div>}
+      {!bare && !storageOk && <div class="newsbar" role="alert">This browser is not saving progress. Private windows often block it.</div>}
     </div>
   );
 }
