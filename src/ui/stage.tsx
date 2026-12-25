@@ -4,16 +4,18 @@
 import { render, type ComponentChildren, type Ref } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Bird, Critter, PIP, type Mood } from './critters';
-import { Pip, rich } from './common';
+import { rich } from './common';
+import { Icon } from './icons';
+import { useTalk } from './motion';
 import { botById } from '../content/bots';
 import { on } from '../anim/bus';
 import type { Event } from '../content/voices';
 import { perform, lookAt, type Clip } from '../anim/actor';
 import { calm } from '../anim/loop';
-import { LAND } from '../core/pace';
+import { LAND, answerMs } from '../core/pace';
 import { clamp, ease, lerp } from '../anim/spring';
 import type { Pt } from '../anim/particles';
-import { sfx } from '../core/sound';
+import { autoSay, canSpeak, say as aloud, sfx } from '../core/sound';
 import { me } from '../state/store';
 
 // ---- movements of a whole figure: they run on the graphics chip, so a busy page does not hold them up ----
@@ -32,9 +34,11 @@ const rise = (k: number): Pose => { const peek = ease.out(part(k, 0, 0.2)), up =
 const duck = (k: number): Pose => { const a = Math.sin(part(k, 0, 0.36) * Math.PI), d = ease.in(part(k, 0.28, 1)); return { y: -5 * a + 112 * d, h: 1 + 0.06 * a - 0.1 * d, w: 1 - 0.04 * a + 0.08 * d }; };
 
 // ---- who helps: one figure for all pages with a board ----
-interface Part { /** One of the friends, '' for Pip, or 'me' for the bird of the child. */ who: string; mood: Mood; talk: boolean }
+/** Where the figure stands on its page: the middle of its feet, and how wide it is. */
+interface Stand { x: number; y: number; w: number }
+interface Part { /** One of the friends, '' for Pip, or 'me' for the bird of the child. */ who: string; mood: Mood; /** The words that are being said, so that the mouth keeps their rhythm. */ talk: string | false }
 interface Figure extends Part { id: number; out?: boolean; fresh?: boolean }
-let box: HTMLDivElement | undefined, holder: object | null = null, left = { at: -1e9, r: null as DOMRect | null }, put: (p: Part) => void = () => {}, again: () => void = () => {}, ids = 1;
+let box: HTMLDivElement | undefined, holder: object | null = null, left = -1e9, stood: Stand | null = null, put: (p: Part) => void = () => {}, again: () => void = () => {}, ids = 1;
 /** The drawing of the one who helps now. */
 export const guide = () => (holder && box?.isConnected ? box.querySelector('.figure:not(.out) .rig') : null);
 
@@ -52,7 +56,7 @@ function Troupe() {
   const [L, set] = useState<Figure[]>([]);
   put = (p) => set((all) => {
     const now = all.find((x) => !x.out); if (now && now.who === p.who) return now.mood === p.mood && now.talk === p.talk ? all : all.map((x) => (x === now ? { ...x, ...p } : x));
-    if (now) setTimeout(() => set((x) => x.filter((y) => y.id !== now.id)), calm() ? 0 : 310); return [...all.filter((x) => x.out).slice(-1), ...(now ? [{ ...now, out: true, talk: false }] : []), { ...p, id: ids++, fresh: true }];
+    if (now) setTimeout(() => set((x) => x.filter((y) => y.id !== now.id)), calm() ? 0 : 310); return [...all.filter((x) => x.out).slice(-1), ...(now ? [{ ...now, out: true, talk: false as const }] : []), { ...p, id: ids++, fresh: true }];
   });
   again = () => { const el = box?.querySelector('.figure:not(.out)'); if (el && !calm()) { deep(1060); glide(el, 820, rise, 240); } };
   return <>{L.map((f) => <One key={f.id} f={f} />)}</>;
@@ -61,24 +65,34 @@ const Turf = ({ back }: { back?: boolean }) => <svg class={`turf ${back ? 'back'
 function troupe() { if (!box) { box = document.createElement('div'); box.className = 'troupe'; box.setAttribute('aria-hidden', 'true'); render(<Troupe />, box); wire(); } return box; }
 
 const stands = (x: string) => { who = x || 'pip'; };
+/** The page has changed around the helper. Where the place is another one or has another size, the figure hops over instead of being there at once. The place is measured inside the page and as soon as it is settled: measured any later, the page before and the page after stand on top of each other. */
+function stay(side: Element) {
+  const el = side.querySelector('.spot-here'), page = side.closest('main'); if (!el || !page || !box) return; const r = el.getBoundingClientRect(), p = page.getBoundingClientRect(), z = { x: r.left + r.width / 2 - p.left, y: r.bottom - p.top, w: r.width }, a = stood; stood = z; if (!a || !a.w || !z.w || calm()) return;
+  const dx = a.x - z.x, dy = a.y - z.y, s = a.w / z.w, far = Math.hypot(dx, dy); if (far < 5 && Math.abs(s - 1) < 0.03) return;
+  box.animate(Array.from({ length: 21 }, (_, i) => { const t = i / 20, k = ease.inOut(part(t, 0.08, 0.72)), up = Math.sin(part(t, 0.08, 0.72) * Math.PI), sq = Math.sin(part(t, 0, 0.16) * Math.PI) * 0.06 + Math.sin(part(t, 0.7, 1) * Math.PI) * 0.07 * Math.min(1, far / 60), S = lerp(s, 1, k); return { transform: `translate(${(dx * (1 - k)).toFixed(1)}px, ${(dy * (1 - k) - up * Math.min(20, far * 0.16)).toFixed(1)}px) scale(${(S * (1 + sq)).toFixed(4)}, ${(S * (1 - sq + up * 0.04)).toFixed(4)})` }; }), { duration: 460 });
+}
 /** The place where the helper stands on this page. The figure itself moves from one place to the next and goes on with what it does. */
 function Spot({ who: w, mood, talk }: Part) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const me = {}, b = troupe(), el = ref.current!, away = performance.now() - left.at; holder = me; el.insertBefore(b, el.lastChild);
-    if (away > 400) again();
-    // The place can be bigger or smaller than on the step before. Then the figure hops over instead of jumping there.
-    else if (left.r?.width && !calm()) { const a = left.r, z = b.getBoundingClientRect(), dx = a.left + a.width / 2 - z.left - z.width / 2, dy = a.bottom - z.bottom, s = a.width / (z.width || 1); if (Math.hypot(dx, dy) > 6 || Math.abs(s - 1) > 0.04) b.animate(Array.from({ length: 21 }, (_, i) => { const t = i / 20, k = ease.inOut(part(t, 0.08, 0.72)), up = Math.sin(part(t, 0.08, 0.72) * Math.PI), sq = Math.sin(part(t, 0, 0.16) * Math.PI) * 0.06 + Math.sin(part(t, 0.7, 1) * Math.PI) * 0.07 * Math.min(1, Math.hypot(dx, dy) / 60), S = lerp(s, 1, k); return { transform: `translate(${(dx * (1 - k)).toFixed(1)}px, ${(dy * (1 - k) - up * Math.min(26, 6 + Math.hypot(dx, dy) * 0.2)).toFixed(1)}px) scale(${(S * (1 + sq)).toFixed(4)}, ${(S * (1 - sq + up * 0.04)).toFixed(4)})` }; }), { duration: 460 }); }
-    return () => { if (holder === me) { holder = null; left = { at: performance.now(), r: b.isConnected ? b.getBoundingClientRect() : null }; } };
+    const me = {}, b = troupe(), el = ref.current!; holder = me; el.insertBefore(b, el.lastChild); if (performance.now() - left > 400) { stood = null; again(); }
+    return () => { if (holder === me) { holder = null; left = performance.now(); } };
   }, []);
   useLayoutEffect(() => { stands(w); put({ who: w, mood, talk }); }, [w, mood, talk]);
   return <div class="spot-here" ref={ref}><Turf back /><Turf /></div>;
 }
-type Says = Omit<Parameters<typeof Pip>[0], 'who' | 'text'> & { /** Nothing: then the helper only watches. */ text?: string; /** The friend who speaks. Pip when there is none. */ who?: string; /** The question, while the bubble talks about an answer. */ q?: string | false };
-/** The words and buttons beside a board, with the one who says them.
+interface Says { /** Nothing: then the helper only watches. */ text?: string; /** The friend who speaks. Pip when there is none. */ who?: string; /** The question, while the bubble talks about an answer. */ q?: string | false; mood?: Mood; /** Not read out loud by itself. */ speak?: boolean; /** What to say out loud when it is more than the text. */ read?: string; /** Reads more than one line, instead of `read`. */ onSpeak?: () => void }
+/** The words and buttons beside a board, with the one who says them. While a piece is on its way the words stay as they are: first the piece, then what is said about it. The buttons are the new ones at once.
  * `full`: what is below the bubble needs the whole width, so the helper stands beside the words and looks over its edge. `few`: there is only one small button, which fits below the helper on a small screen. */
-export function Side({ who = '', q, full, few, text, children, inside, at, mood = 'happy', class: cls = '', box: out, ...say }: Says & { class?: string; box?: Ref<HTMLDivElement>; full?: boolean; few?: boolean; /** Below the words, in the bubble. */ inside?: ComponentChildren; /** The square a hint is about. */ at?: string }) {
-  const ref = useRef<HTMLDivElement>(null), first = useRef(true), mute = text === undefined, [felt, feel] = useState(mood); useLayoutEffect(() => { fit(ref.current!, full); }, [full]);
+export function Side({ who = '', q, full, few, text, children, inside, at, mood = 'happy', class: cls = '', box: out, speak = true, read, onSpeak }: Says & { children?: ComponentChildren; class?: string; box?: Ref<HTMLDivElement>; full?: boolean; few?: boolean; /** Below the words, in the bubble. */ inside?: ComponentChildren; /** The square a hint is about. */ at?: string }) {
+  const ref = useRef<HTMLDivElement>(null), first = useRef(true), [felt, feel] = useState(mood), [v, show] = useState({ text, q, cls, inside }), old = v.text !== text, [again, setAgain] = useState(0), [asks, setAsks] = useState(false);
+  const words = asks && v.q ? v.q : v.text, q2 = asks ? false : v.q, mute = words === undefined, talk = useTalk(mute ? '' : words + '\u200b'.repeat(again % 3));
+  // The board has told by now when the piece will be down.
+  useLayoutEffect(() => { if (v.text === text && v.q === q && v.cls === cls) return; const go = () => { setAsks(false); show({ text, q, cls, inside }); }, ms = lands - performance.now(); if (ms <= 0) return go(); const t = setTimeout(go, ms + 20); return () => clearTimeout(t); }, [text, q, cls]);
+  useLayoutEffect(() => { fit(ref.current!, full); }, [full]);
+  // Where an answer and the question do not fit on the page together, the answer comes first, and then the question once more. The buttons must not move or leave the page.
+  useLayoutEffect(() => { const el = ref.current!; el.classList.remove('tight'); if (!asks && full && v.q && over(el)) { el.classList.add('tight'); const t = setTimeout(() => setAsks(true), answerMs(v.text ?? '') + 1400); stay(el); return () => clearTimeout(t); } stay(el); }, [mute, words, q2, few, full, v.cls]);
+  useEffect(() => { if (words !== undefined && speak && !asks && !onSpeak) autoSay(read ?? words); }, [v.text]);
   // Glad or surprised when the piece is down, not while it is still on its way.
   useEffect(() => {
     if (felt === mood) return; const go = () => { feel(mood); if (mood === 'cheer') helperFeels('right'); else if (mood === 'oops') helperFeels(cls.includes('warn') ? 'warn' : 'wrong'); }, ms = lands - performance.now();
@@ -86,23 +100,33 @@ export function Side({ who = '', q, full, few, text, children, inside, at, mood 
   }, [mood]);
   useEffect(() => { if (!at) return; const t = setTimeout(() => { const p = place(at); if (p) { lookAt(guide(), p, 2600); helperFeels('show', p); } }, first.current ? 900 : 0); return () => clearTimeout(t); }, [at]);
   // New words: the bubble gives a little, as if somebody had breathed into it.
-  useEffect(() => { const b = ref.current!.querySelector('.bubble'); if (!first.current && b && !calm()) glide(b, 420, (k) => { const v = Math.exp(-6 * k) * Math.sin(k * 15) * 0.05; return { w: 1 + v, h: 1 - v * 1.3 }; }); first.current = false; }, [text]);
-  return <div ref={(e) => { ref.current = e; if (out && typeof out === 'object') out.current = e; }} class={`side here ${cls} ${full ? 'full' : ''} ${few ? 'few' : ''} ${mute ? 'mute' : ''}`}>
-    {mute ? <div class="pip"><div class="pip-face"><Spot who={who} mood={felt} talk={false} /></div></div> : <Pip {...say} text={text} mood={mood} who={(talk: boolean) => <Spot who={who} mood={felt} talk={talk} />}>{!full && q && <p class="q">{rich(q)}</p>}{inside}</Pip>}
-    <div class="acts">{full && q && <p class="q">{rich(q)}</p>}{children}</div></div>;
+  useEffect(() => { const b = ref.current!.querySelector('.bubble'); if (!first.current && b && !calm()) glide(b, 420, (k) => { const v = Math.exp(-6 * k) * Math.sin(k * 15) * 0.05; return { w: 1 + v, h: 1 - v * 1.3 }; }); first.current = false; }, [words]);
+  return <div ref={(e) => { ref.current = e; if (out && typeof out === 'object') out.current = e; }} class={`side here ${v.cls} ${full ? 'full' : ''} ${few ? 'few' : ''} ${mute ? 'mute' : ''}`}>
+    <div class="pip"><div class="pip-face"><Spot who={who} mood={felt} talk={talk && words ? words : false} /></div>
+      {!mute && <div class="bubble"><p aria-live="polite"><span key={words} class="line">{rich(words)}</span></p>{q2 && <p class="q">{rich(q2)}</p>}{old ? v.inside && <div inert>{v.inside}</div> : inside}{canSpeak && <button type="button" class={`speak ${talk ? 'on' : ''}`} aria-label="Read aloud" onClick={() => { setAgain(again + 1); if (onSpeak) onSpeak(); else aloud(read ?? words); }}><Icon n="sound" size={20} /></button>}</div>}</div>
+    <div class="acts">{children}</div></div>;
 }
+/** For a button that is pressed while the board is still busy: what was asked for comes as soon as the board is ready. No tap is lost. */
+export function useWish(ready: boolean, f: () => void) { const want = useRef(false), now = useRef(f); now.current = f; useEffect(() => { if (!ready || !want.current) return; want.current = false; const t = setTimeout(() => now.current(), flight() + 160); return () => clearTimeout(t); }, [ready]); return () => { want.current = true; helperFeels('picked'); }; }
+/** Milliseconds until the piece that is on its way is down. */
+export const flight = () => Math.max(0, lands - performance.now());
+/** Follows a value, but not before the piece that is on its way has landed: the piece comes first, then what others make of it. */
+export function useAfter<T>(x: T): T { const [v, set] = useState(x); useEffect(() => { if (x === v) return; const ms = lands - performance.now(); if (ms <= 0) return set(() => x); const t = setTimeout(() => set(() => x), ms + 40); return () => clearTimeout(t); }, [x]); return v; }
 /** True a moment later than `on`: when the piece that made it true stands still. Until then the words and buttons beside the board stay as they are. */
 export function useLanded(on: boolean) { const [v, set] = useState(false); useEffect(() => { if (!on) return set(false); const t = setTimeout(() => set(true), LAND); return () => clearTimeout(t); }, [on]); return on && v; }
-/** How big the helper is on a phone: bigger beside short answers, smaller when a button would be pushed off the screen. Decided once, before the first picture, so that nothing moves later. */
+/** Only this page counts: the one before may still be on its way out. */
+const over = (el: Element) => { const p = el.closest('main'); return !!p && p.offsetHeight > innerHeight - 10; };
+/** How big the helper and the words are on a phone: bigger where there is room, smaller when a button would be pushed off the screen. Decided once, before the first picture, so that nothing moves later. */
 function fit(el: HTMLElement, full?: boolean) {
-  const b = el.querySelector<HTMLElement>('.bubble'), set = (f: number, few = f) => { el.style.setProperty('--face', f + 'px'); el.style.setProperty('--few', few + 'px'); }; el.style.cssText = ''; if (!b || el.closest('.solo')) return;
-  const free = () => b.getBoundingClientRect().top - el.getBoundingClientRect().top, /* Only this page counts: the one before may still be on its way out. */ page = el.closest('main')!, over = () => page.offsetHeight > innerHeight - 10;
+  const b = el.querySelector<HTMLElement>('.bubble'), set = (f: number, few = f) => { el.style.setProperty('--face', f + 'px'); el.style.setProperty('--few', few + 'px'); }; el.style.cssText = ''; el.classList.remove('roomy'); if (!b || el.closest('.solo, .match')) return;
+  const free = () => b.getBoundingClientRect().top - el.getBoundingClientRect().top, page = el.closest('main')!;
   // The place of Next is kept free where there is room, so that the answers stay where they are and it does not come up under the finger.
-  if (full) { const h = page.offsetHeight; el.style.setProperty('--next', '68px'); if (page.offsetHeight > h && over()) el.style.removeProperty('--next'); }
+  if (full) { const h = page.offsetHeight; el.style.setProperty('--next', '68px'); if (page.offsetHeight > h && over(el)) el.style.removeProperty('--next'); }
   if (!matchMedia('(max-width: 719px) and (orientation: portrait)').matches) return;
-  if (over()) { for (const f of [112, 96, 80, 68]) { set(f); if (!over()) return; } set(innerWidth < 350 ? 68 : 88, 100); return; }
-  // Room for two more lines, for the answer.
-  if (!full || free() < 60) return; for (const f of [164, 142, 122]) { set(f); if (free() >= 60) return; } for (const x of ['--face', '--few']) el.style.removeProperty(x);
+  if (over(el)) { for (const f of [112, 96, 80, 68]) { set(f); if (!over(el)) return; } set(innerWidth < 350 ? 68 : 88, 100); return; }
+  // Room for the answer has to stay: two or three more lines. What is left makes the words easier to read, and then the helper bigger.
+  if (free() > 84) { el.classList.add('roomy'); if (free() < 62 || over(el)) el.classList.remove('roomy'); }
+  for (const f of full ? [172, 156, 140, 122] : [232, 216, 204]) { if (f > innerWidth - 206) continue; set(f); if (free() >= 62 && !over(el) && !(full && b.offsetHeight > f + 40)) return; } for (const x of ['--face', '--few']) el.style.removeProperty(x);
 }
 
 // ---- the friend in a game: behind the far edge of the board, hands on it ----
@@ -111,7 +135,7 @@ const HANDS: Record<string, [string, string]> = { dot: ['#2c3450', '#39435f'], t
 let seat: HTMLElement | null = null, sat = { id: '', at: -1e9 };
 /** The drawing of the friend at the table. */
 export const friend = () => seat?.querySelector('.rig') ?? null;
-export function Seat({ id, name, mood, talk, onPoke }: { id: string; name: string; mood: Mood; talk: boolean; onPoke: () => void }) {
+export function Seat({ id, name, mood, talk, onPoke }: { id: string; name: string; mood: Mood; /** What he is saying now. */ talk: string | false; onPoke: () => void }) {
   const ref = useRef<HTMLDivElement>(null), body = useRef<HTMLSpanElement>(null), [fur, paw] = HANDS[id] ?? HANDS.dot;
   useLayoutEffect(() => { seat = ref.current; wire(); /* Whoever sat here a moment ago, on the page before, does not come in again. */ if (!calm() && (sat.id !== id || performance.now() - sat.at > 900)) { glide(body.current!, 900, rise, 200); ref.current!.querySelectorAll('.paw').forEach((p, i) => p.animate([{ transform: 'translateY(-60%) scale(1, 0)' }, { transform: 'translateY(-60%) scale(1, 0)', offset: 0.55 }, { transform: 'translateY(8%) scale(1.12, .8)', offset: 0.8 }, { transform: 'none' }], { duration: 560, delay: i * 90, easing: 'ease-out', fill: 'backwards' })); } return () => { sat = { id, at: performance.now() }; if (seat === ref.current) seat = null; }; }, []);
   return <div class={`seat s-${mood}`} data-who={id} ref={ref}><button type="button" class="face" aria-label={`Say hi to ${name}`} onClick={() => { sfx('tap'); onPoke(); }}><span ref={body}><Critter kind={botById(id).animal} bare size="100%" mood={mood} talk={talk} /></span></button>
