@@ -151,7 +151,7 @@ export function Board(q: BoardProps) {
   };
   /** Sliding begins on a square and goes on for as long as the squares are the right ones. */
   const slid = useRef<{ id: number; s: number; on: boolean } | null>(null);
-  const slide = (e: PointerEvent) => { const d = slid.current!, s = at(e, fx.current!.box ?? undefined); if (s === d.s) return; if (!d.on) { d.on = true; justPicked.current = true; if (!q.onSlide!(sqName(d.s))) { slid.current = null; return; } } d.s = s; if (s < 0 || !q.onSlide!(sqName(s))) slid.current = null; };
+  const slide = (e: PointerEvent) => { const d = slid.current!, s = at(e, fx.current!.box ?? undefined); if (s === d.s) return; if (!d.on) { d.on = true; if (!q.onSlide!(sqName(d.s))) { slid.current = null; return; } justPicked.current = true; } d.s = s; if (s < 0 || !q.onSlide!(sqName(s))) slid.current = null; };
   const move = (e: PointerEvent) => {
     if (slid.current?.id === e.pointerId) return slide(e);
     const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; } if (d.id !== e.pointerId) return;

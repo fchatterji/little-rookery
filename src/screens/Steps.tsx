@@ -89,7 +89,7 @@ function Collect({ s, next, slip }: V<'collect' | 'take'>) {
   const left = s.t === 'collect' ? stars.length : (fen.split(' ')[0].match(/[pnbrq]/g) ?? []).length; const ok = left === 0, told = useLanded(ok);
   const reset = () => { setFen(s.fen); setStars(stars0); setN(0); setLast(null); setMsg(''); setArrow([]); };
   // First in words, then with an arrow.
-  const hint = () => { if (ok) return; if (s.hint && msg !== s.hint && !arrow.length) return setMsg(s.hint); const u = shortest(fen, s.t === 'collect' ? stars : null, rocks).first; if (u) { setArrow([u.slice(0, 4)]); setMsg('Look at the arrow. Go there!'); } };
+  const hint = () => { if (ok) return; if (s.hint && msg !== s.hint && !arrow.length) return setMsg(s.hint); const u = shortest(fen, s.t === 'collect' ? stars : null, rocks).first; if (u) { slip(); setArrow([u.slice(0, 4)]); setMsg('Look at the arrow. Go there!'); } };
   const move = (u: string) => {
     const g = new Chess(fen); if (!g.play(u)) return; if (arrow.length || msg.startsWith('First tap')) { setArrow([]); setMsg(''); } const to = u.slice(2, 4), cap = g.stack[0].cap;
     // In "take" tasks an unguarded king step is fine, but walking into danger is not allowed by the rules already.
