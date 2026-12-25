@@ -32,7 +32,7 @@ const NAME: Record<string, string> = { pip: 'Pip', wisp: 'Wisp', glim: 'Glim' };
 export const nameOf = (who: string) => NAME[who] ?? botById(who).name;
 export function Actor({ who, mood, talk }: { who: string; mood?: Line['mood']; talk?: boolean }) {
   const face = { mood: mood ?? 'happy', talk } as const;
-  return who === 'pip' ? <Bird outfit={PIP} round={false} size="100%" {...face} /> : who === 'wisp' ? <Wisp mood={mood} /> : who === 'glim' ? <Glim mood={mood} /> : <Critter kind={botById(who).animal} bare size="100%" {...face} />;
+  return who === 'pip' ? <Bird outfit={PIP} round={false} size="100%" {...face} /> : who === 'wisp' ? <Wisp mood={mood} /> : who === 'glim' ? <Glim mood={mood} /> : <Critter kind={botById(who).animal} whole size="100%" {...face} />;
 }
 const FLY = new Set(['pip', 'wisp', 'glim', 'dot']);
 /** Somebody on the stage. They come in from their side, on wings or in hops. Who speaks acts it out, and the others look and lean to them. */
@@ -61,8 +61,8 @@ function Player({ who, l, i, at, of }: { who: string; l: Line; /** The number of
   return <span ref={ref} class="teller"><Actor who={who} mood={on ? l.mood : undefined} talk={on} /></span>;
 }
 type Telling = { w: number; scene: Scene; lit?: number; end?: string; done?: () => void; /** What to do when the scene is over: buttons that stand under its last line. */ after?: ComponentChildren };
-/** The buttons under a line: back, on, and to the end. */
-const Turn = ({ i, last, go, end, done, after }: { i: number; last: number; go: (i: number) => void } & Pick<Telling, 'end' | 'done' | 'after'>) => <div class="row center">{i > 0 && <Btn kind="soft" icon="back" label="One line back" onClick={() => go(i - 1)} />}{i === last && after ? after : <Btn big kind="gold" onClick={() => (i === last ? done?.() : go(i + 1))}>{i === last ? end : 'Go on'}</Btn>}{i < last && <Btn kind="soft" onClick={() => (after ? go(last) : done?.())}>Skip</Btn>}</div>;
+/** The buttons under a line: back, on, and to the end. The one in the middle keeps its place, so a child can tap it again and again. */
+const Turn = ({ i, last, go, end, done, after }: { i: number; last: number; go: (i: number) => void } & Pick<Telling, 'end' | 'done' | 'after'>) => <div class={i === last && after ? 'row center' : 'turn-row'}><span>{i > 0 && <Btn kind="soft" icon="back" label="One line back" onClick={() => go(i - 1)} />}</span>{i === last && after ? after : <Btn big kind="gold" onClick={() => (i === last ? done?.() : go(i + 1))}>{i === last ? end : 'Go on'}</Btn>}{i < last && <span><Btn kind="soft" onClick={() => (after ? go(last) : done?.())}>Skip</Btn></span>}</div>;
 const Say1 = ({ l, i }: { l: Line; i: number }) => <Pip key={i} text={l.say} who={<Actor who={l.who} mood={l.mood} />} mood={l.mood} read={`${nameOf(l.who)}: ${l.say}`} />;
 /** Tells one scene, line by line. The child goes on with a tap, back with another, and can leave at any time. */
 export function Stage(t: Telling) {
@@ -73,8 +73,8 @@ export function Stage(t: Telling) {
   // The picture comes a little closer with every line, and leans to the side of the one who speaks.
   const lean = cast.length > 1 ? cast.indexOf(l.who) / (cast.length - 1) - 0.5 : 0;
   return <main class={`page stage ${W.dark ? 'dark' : ''}`} key={w + '-' + scene.at} style={{ '--near': (1.05 + Math.min(i, 6) * 0.022).toFixed(3), '--side': `${(-lean * 2.6).toFixed(2)}%` }}><Backdrop w={w} class="scene-bg" lit={lit} air={airIn(w, scene.at)} /><h1 class="sr">{W.name}</h1>
-    <div class="stage-spot"><Spot w={w} i={Math.max(0, scene.at - 1)} lit={scene.at > 0} size="100%" /></div>
-    <div class="cast">{cast.map((c, j) => <span key={c} class={`actor ${c === l.who ? 'on' : ''} a-${c}`}><Player who={c} l={l} i={i} at={j} of={cast.length} /><small>{nameOf(c)}</small></span>)}</div>
+    <div class={`stage-set n${cast.length}`} style={{ '--hill': W.hills[1], '--dim': `rgba(29, 43, 85, ${((W.dark ? 0.28 : 0.4) * (1 - lit)).toFixed(2)})` }}><i class="set-hill" /><div class="stage-spot"><Spot w={w} i={Math.max(0, scene.at - 1)} lit={scene.at > 0} size="100%" /></div>
+      <div class="cast">{cast.map((c, j) => <span key={c} class={`actor ${c === l.who ? 'on' : ''} a-${c}`}><Player who={c} l={l} i={i} at={j} of={cast.length} /><small>{nameOf(c)}</small></span>)}</div></div>
     <div class="tale" ref={ref}><Say1 l={l} i={i} /><Turn {...{ i, end, done, after }} last={scene.lines.length - 1} go={setI} /></div></main>;
 }
 
