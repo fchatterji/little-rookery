@@ -18,7 +18,7 @@ import { Cutout } from '../ui/cutout';
 import { RiddleView } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
 import { riddles, pickPuzzle, pickRiddle, dailyPuzzle, byId, kindOf, isRiddle, type Item, type Puzzle } from '../core/library';
-import { currentWorld, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE, REST, RIDDLE_AT, rankNow, hostOf } from '../core/pace';
+import { currentWorld, practiceAim, newRating, heartsAim, raceAim, raceSecs, raceRival, RACE, REST, RIDDLE_AT, rankNow, hostOf, beforeMate } from '../core/pace';
 import { Say as Show } from './Steps';
 import { note } from './Journey';
 import { sfx } from '../core/sound';
@@ -93,7 +93,7 @@ function Week({ day, land }: { day: string; land?: boolean }) {
   return <ol ref={land ? dayStar : undefined} class="seven" aria-label="This week">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => { const k = today(new Date(d.getFullYear(), d.getMonth(), d.getDate() - from + i, 12)); return <li key={i} class={`${p.daily[k] !== undefined ? 'on' : ''} ${k === day ? 'now' : ''}`}><Icon n={p.daily[k] !== undefined ? 'star' : 'cloud'} size={20} />{x}</li>; })}</ol>;
 }
 export function Daily() {
-  const p = useMe(), [day] = useState(today), h = hostOf(day); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false), [open, setOpen] = useState(false);
+  const p = useMe(), [day] = useState(today), [small] = useState(() => beforeMate(me())), h = small ? { ...hostOf(day), name: 'Puzzle of the day', say: 'Here is a small one for today. One piece has no guard. Can you take it?' } : hostOf(day); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating, small), []); const [ok, setOk] = useState(false), [open, setOpen] = useState(false);
   if (bad) return <Trouble again={again} />; if (!z) return <Loading />; const r = RIDDLES.find((k) => KINDS[k].who === h.who)!;
   if (!open) return <main class="page game day-place"><DayBack /><Top title={h.name} back="#/puzzles" /><div class="duo solo"><Side who={h.who} text={h.say}><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></Side></div></main>;
   return <main class="page game"><Top title={h.name} back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} who={h.who} onDone={(x) => { setOk(true); const clean = x.mistakes + x.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; note(q, z, clean); q.rating = newRating(q, z.rating, clean); reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}

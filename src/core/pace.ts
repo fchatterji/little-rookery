@@ -65,6 +65,8 @@ const ahead = (p: Profile, w: number) => { const t = nextTest(p); return t >= 0 
 const lantern = (p: Profile): Next => { const w = currentWorld(p), n = p.worlds[w]; return n >= 30 || ahead(p, w) ? { text: 'Puzzle practice', to: '/practice' } : { text: n % 5 ? 'Finish a lantern' : 'Light a lantern', to: `/world/${w}${n ? '/' + Math.min(5, Math.floor(n / 5)) : ''}` }; };
 /** Has a new child met all six pieces? The knight is the last one. Until then the first lanterns would ask for things nobody has shown. */
 export const piecesKnown = (p: Profile) => p.startRank > 0 || !!p.lessons.knight || !!p.tests.egg || p.worlds.some((n) => n > 0);
+/** A new child who has not learned what checkmate is. */
+export const beforeMate = (p: Profile) => !p.startRank && !p.lessons.mate && !p.tests.egg && p.solved < 30;
 const race = (p: Profile): Next => ({ text: `Pawn race with ${suggested(p).name}`, to: playLink(p) });
 /** What to offer when something is finished: an egg that is ready, a game the lesson was about, or what today still misses. */
 export function nextUp(p: Profile, lesson?: string): Next | null {

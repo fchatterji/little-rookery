@@ -6,7 +6,7 @@ import type { Drill, Step } from '../src/content/lesson-types';
 import { BOTS } from '../src/content/bots';
 import { HATS, GLASSES, NECKS, BODIES } from '../src/ui/critters';
 import { Chess, mFrom } from '../src/core/chess';
-import { parse, parseItem, isRiddle, choose, lessonSet, pick, pickRiddle, kindOf, codeOf, dailyFrom, type Puzzle } from '../src/core/library';
+import { parse, parseItem, isRiddle, choose, lessonSet, pick, pickRiddle, kindOf, codeOf, dailyFrom, dailySmall, type Puzzle } from '../src/core/library';
 import { KINDS, RIDDLES, type Riddle } from '../src/core/riddles';
 let bad = 0, n = 0; const ok = (c: unknown, ...a: unknown[]) => { n++; if (!c) { bad++; console.log('✗', ...a); } };
 const S = await import('../src/state/store'), P = await import('../src/core/pace'), { earnedNow } = await import('../src/content/badges');
@@ -70,6 +70,7 @@ const quick = [480, 560, 640, 720, 800, 900, 1000].map((r) => mean(Array.from({ 
 for (const r of [380, 620, 900]) for (const k of RIDDLES) { const x = pickRiddle(tree, [k], P.practiceAim(r), [], [], rnd), own = tree.filter((y) => y.kind === k).map((y) => Math.abs(y.rating - P.practiceAim(r))).sort((a, b) => a - b); ok(Math.abs(x.rating - P.practiceAim(r)) <= own[7], k, 'for', r, 'is', x.rating); }
 const DAY = (d: number) => `2026-01-${String(d + 4).padStart(2, '0')}`; for (let d = 0; d < 7; d++) { const h = P.hostOf(DAY(d)); ok(RIDDLES.some((k) => KINDS[k].who === h.who) && words(h.say) <= 24 && !/[—–]/.test(h.say), 'the friend of the day', h.name); for (const r of [400, 700, 1100, 1600]) { const p = dailyFrom(lib, DAY(d), r); ok(p.rating <= r + 60 || r < 450, 'the daily puzzle', h.name, r, p.rating); } } ok(new Set([0, 1, 2, 3, 4, 5, 6].map((d) => P.hostOf(DAY(d)).name)).size === 7, 'seven days, seven friends');
 ok(P.hostOf('2026-01-05').name === 'Mate Monday' && [500, 900, 1300].every((r) => kindOf(dailyFrom(lib, '2026-01-05', r)) === 'mate'), 'Monday brings a mate');
+{ const S = Array.from({ length: 60 }, (_, d) => dailySmall(lib, `2026-0${1 + Math.floor(d / 28)}-${String((d % 28) + 1).padStart(2, '0')}`)); ok(S.every((x) => kindOf(x) === 'd' && x.moves.length === 2 && x.rating <= 450) && new Set(S.map((x) => x.id)).size > 40, 'before checkmate the puzzle of the day is one free piece, another each day'); }
 const expect = (skill: number, z: number) => 1 / (1 + 10 ** ((z - skill) / 400));
 for (const r of [380, 620, 900, 1300]) { const e = expect(r, P.practiceAim(r)); ok(r < 510 || (e > 0.65 && e < 0.85), 'practice for', r, 'comes out right', e); const d = dailyFrom(lib, '2026-01-05', r).rating; ok(d <= r + 60 || r < 450, 'the daily puzzle for', r, 'is', d); }
 for (let k = 1; k < 60; k++) ok(P.heartsAim(k) > P.heartsAim(k - 1) && P.heartsAim(k) - P.heartsAim(k - 1) <= 40, 'Three hearts jumps at', k);

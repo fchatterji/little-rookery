@@ -61,4 +61,6 @@ export function lessonSet(all: Puzzle[], drill: Practice): Puzzle[] {
 }
 export const lessonSetFor = async (drill: Practice) => lessonSet(await library(), drill);
 export function dailyFrom(all: Puzzle[], day: string, rating: number): Puzzle { const band = dailyBand(rating), near = all.filter((p) => Math.abs(p.rating - band) <= 100 && !p.themes.includes('z')), own = near.filter((p) => hostOf(day).themes.includes(kindOf(p) === 'mate' ? p.themes.match(mates)![0] : p.themes[0])), pool = own.length > 11 ? own : near; return pool[parseInt(hash('day' + day + band), 36) % pool.length]; }
-export const dailyPuzzle = async (day: string, rating: number) => dailyFrom(await library(), day, rating);
+/** For a child who has not met checkmate yet: one free piece on a board with few pieces, another one each day. */
+export function dailySmall(all: Puzzle[], day: string): Puzzle { const pool = all.filter((p) => kindOf(p) === 'd' && p.moves.length === 2 && p.rating <= 450); return pool[parseInt(hash('small' + day), 36) % pool.length]; }
+export const dailyPuzzle = async (day: string, rating: number, small = false) => (small ? dailySmall(await library(), day) : dailyFrom(await library(), day, rating));
