@@ -28,6 +28,7 @@ function Switches({ p }: { p: Profile }) {
   const set = (k: keyof Profile['set']) => (v: boolean) => updateSave(() => { p.set[k] = v; });
   return <><Toggle on={p.set.sound} set={set('sound')}><b>Sounds</b></Toggle>
     {canSpeak && <Toggle on={p.set.voice} set={set('voice')}><b>Read to me</b><small>Pip reads lessons and tips out loud</small></Toggle>}
+    {typeof navigator !== 'undefined' && !!navigator.vibrate && matchMedia('(pointer: coarse)').matches && <Toggle on={p.set.buzz} set={set('buzz')}><b>Feel it</b><small>The phone shakes a little when something happens</small></Toggle>}
     <Toggle on={p.set.dots} set={set('dots')}><b>Show where pieces can go</b></Toggle>
     <Toggle on={p.set.coords} set={set('coords')}><b>Letters and numbers on the board</b></Toggle>
     <Toggle on={p.set.calm} set={set('calm')}><b>Calm mode</b><small>Less movement, no confetti</small></Toggle></>;

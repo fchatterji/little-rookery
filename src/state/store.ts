@@ -43,7 +43,7 @@ export interface Profile {
   friends: Record<string, number>; tokens: Record<string, number>; // tales heard from each friend, one bit each; challenge -> date it was done
   learned: Record<string, string>; // the day each lesson was finished for the first time
   warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
-  set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
+  set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean; /** The phone may shake a little. */ buzz: boolean };
   limit: number; // minutes to play each day, 0 for no limit
 }
 /** `limit` is from the time when all children shared one. It is only read when a child has none of their own yet. */
@@ -63,7 +63,7 @@ export function newProfile(name: string, body: string, startRank: number, voice:
     rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
     positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '', friends: {}, tokens: {}, learned: {}, shows: {},
-    set: { sound: true, voice, coords: true, dots: true, calm: false }, limit: 0,
+    set: { sound: true, voice, coords: true, dots: true, calm: false, buzz: true }, limit: 0,
   };
 }
 
