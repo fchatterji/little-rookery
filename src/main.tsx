@@ -104,7 +104,7 @@ function Pages({ at, focus, children }: { at: string[]; focus: boolean; children
 }
 function App() {
   const s = useStore(), r = useRoute(need), p = me(), { update: fresh } = useInstall(), last = useRef(''); useClock();
-  useEffect(() => { document.documentElement.classList.toggle('calm', !!p?.set.calm); }, [p?.set.calm]);
+  document.documentElement.classList.toggle('calm', !!p?.set.calm); // at once and not in an effect: the scenes of the page begin before that
   /** Pages without the row of tabs: nobody is playing yet. */
   const bare = r[0] === 'grownups' ? <Grownups /> : r[0] === 'new' && s.profiles.length ? <Newcomer /> : !p || asking() || r[0] === 'who' ? <Who asked={!!p && !asking()} /> : null;
   const at = !bare || r[0] === 'grownups' || r[0] === 'new' ? r : ['who'];
