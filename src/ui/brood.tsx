@@ -87,5 +87,5 @@ export function Cradle({ outfit, name, out, says, onOut, guests }: { /** Friends
   return <div class={`brood ${out ? 'is-out' : ''}`} ref={ref} onPointerDown={touch}><Limb /><Bush c="l" /><Bush c="r" flip /><i class="warm" /><div class="cradle"><Twigs lining={outfit.nest} />{guests !== undefined && <Friends go={!guests} />}
     {here && <span class="sit-clip"><span class="hatchling"><Bird outfit={outfit} round={false} size="100%" mood="happy" talk={talk && says} wear={lid ? <Lid body={body} /> : undefined} /></span></span>}
     {here ? <><Half body={body} />{!calm() && <Half body={body} top />}</> : <span class="egg-hold"><Egg body={body} n={n} /></span>}
-    <Twigs front lining={outfit.nest} />{name.trim() && <span class="nameboard nameplate hangs"><b>{[...name.trim()].map((l, i) => <i key={i}>{l === ' ' ? '\u00a0' : l}</i>)}</b></span>}</div></div>;
+    <Twigs front lining={outfit.nest} />{name.trim() && <span class="name-tag nameplate hangs"><b>{[...name.trim()].map((l, i) => <i key={i}>{l === ' ' ? '\u00a0' : l}</i>)}</b></span>}</div></div>;
 }

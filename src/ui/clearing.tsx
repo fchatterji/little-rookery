@@ -88,7 +88,7 @@ export function Glade({ b, line, kind, children }: { b: Bot; line?: string; /** 
   }, 1.5, [b.id, kind]);
   useEffect(() => { if (!calm()) return blow(ref.current!.querySelector('.canopy')!, (w, now) => `rotate(${(w * 1.2 + Math.sin(now * 0.6) * 0.4).toFixed(2)}deg)`, { hz: 0.7, z: 0.2 }); }, []);
   const poke = () => { sfx('tap'); hush(2.5); body.current?.hop(who.current!.offsetWidth * 0.12, 0.36); perform(who.current, 'poke'); burst(mid(who.current, 0.5, 0.2), { kind: 'heart', n: 2, speed: 90, dir: -90, fan: 80, size: 18 }); };
-  return <section class="clearing" ref={ref}><Scenery /><div class="glade-in"><div class="inviter">{line && <p class="inviter-says" aria-live="polite">{line}</p>}<div class="inviter-clip"><button type="button" class="inviter-who" ref={who} aria-label={`Say hi to ${b.name}`} onClick={poke}><Critter kind={b.animal} bare size="100%" talk={talk} mood={kind === 'thinks' ? 'think' : 'happy'} /></button></div>
+  return <section class="lea" ref={ref}><Scenery /><div class="glade-in"><div class="inviter">{line && <p class="inviter-says" aria-live="polite">{line}</p>}<div class="inviter-clip"><button type="button" class="inviter-who" ref={who} aria-label={`Say hi to ${b.name}`} onClick={poke}><Critter kind={b.animal} bare size="100%" talk={talk} mood={kind === 'thinks' ? 'think' : 'happy'} /></button></div>
     <Stump /><div class="men" aria-hidden="true">{MEN.map(([pc, x, y, s], i) => <span key={i} style={{ left: `${(x - s / 2) / 3.2}%`, bottom: `${(128 - y) / 1.28}%`, width: `${s / 3.2}%` }}><Piece p={pc} set={p.pieces} /></span>)}</div></div>{children}</div></section>;
 }
 /** Tall trees, light that falls between them, and the way that goes on into the wood. */
