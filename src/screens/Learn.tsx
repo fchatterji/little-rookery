@@ -12,7 +12,8 @@ import { lookAt, perform } from '../anim/actor';
 import { BOTS } from '../content/bots';
 import { Solver } from '../ui/Solver';
 import { StepView } from './Steps';
-import { Card, NestEgg, mix } from '../ui/small';
+import { NestEgg, mix } from '../ui/small';
+import { Climb } from '../ui/climb';
 import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
@@ -27,53 +28,8 @@ function chapters(list: Lesson[]) { const out: Part[] = []; for (const l of list
 const count = (p: Profile, L: Lesson[]) => L.filter((l) => p.lessons[l.id]).length;
 /** One bead for each lesson: filled when it is done, with a ring around the one that is next. */
 const Beads = ({ list, now, size = 15 }: { list: Lesson[]; now?: string; size?: number }) => { const p = useMe(); return <span class="beads" aria-hidden="true">{list.map((l) => <i key={l.id} class={`${p.lessons[l.id] ? 'on' : ''} ${l.id === now ? 'now' : ''}`}><Icon n={l.icon} size={size} /></i>)}</span>; };
-/** What was open above folds up, so what was tapped must not slide off the screen. */
-const stay = (el: Element) => requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }));
-/** Every rank opens at one chapter: the one with the next lesson, or the first that is not finished. */
-function Chapters({ i, ok, next }: { i: number; ok: boolean; next?: (typeof LESSONS)[number] }) {
-  const p = useMe(), r = RANKS[i], C = chapters(r.lessons), at = C.findIndex((c) => c.lessons.some((l) => (next?.rank === i ? l.id === next.id : !p.lessons[l.id]))), [open, setOpen] = useState(Math.max(0, at));
-  return <>{C.map((c, n) => { const on = open === n, done = count(p, c.lessons), all = done === c.lessons.length; return <section key={n} class={`chapter ${on ? 'open' : ''}`}>
-    <button type="button" class="chap-head" aria-expanded={on} onClick={(e) => { setOpen(on ? -1 : n); sfx('tap'); stay(e.currentTarget); }}><span><b>{c.name ?? r.name}</b><Beads list={c.lessons} now={next?.id} /></span><em>{all ? <Icon n="check" size={24} /> : ok ? `${done} / ${c.lessons.length}` : <Icon n="lock" size={20} />}</em></button>
-    {on && <ol class="tiles">{c.lessons.map((l) => ok ? (
-      <li key={l.id}><a class={`tile ${next?.id === l.id ? 'next' : ''} ${p.lessons[l.id] ? 'done' : ''}`} href={`#/lesson/${l.id}`}>{!!p.tests[r.id] && !p.lessons[l.id] && <i class="new">New</i>}<span class="tile-ic"><Icon n={l.icon} size={34} /></span><b>{l.name}</b><small>{l.about}</small><Stars n={p.lessons[l.id] ?? 0} size={18} /></a></li>
-    ) : <li key={l.id}><div class="tile"><span class="tile-ic"><Icon n="lock" size={30} /></span><b>{l.name}</b><small>{l.about}</small></div></li>)}</ol>}
-  </section>; })}</>;
-}
-export function Learn() {
-  const p = useMe(), next = nextLesson(p), test = next ? -1 : nextTest(p);
-  const cur = next?.rank ?? (test < 0 ? RANKS.length - 1 : test);
-  const [open, setOpen] = useState(cur);
-  return (
-    <main class="page"><Top title="Lessons" read />
-      {next && <a class="hero learn" href={`#/lesson/${next.id}`}><Chalk /><div><small>{p.place?.id === next.id ? 'Carry on' : 'Next lesson'}</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>{p.place?.id === next.id ? 'Carry on' : 'Start'}</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
-      {test >= 0 && <a class="hero learn" href={`#/test/${RANKS[test].id}`}><Chalk /><div><small>All lessons done</small><h2>{RANKS[test].name} test</h2><p>Show what you can do!</p><span class="btn gold"><span>Start</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
-      {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={((n) => `${n} page${n === 1 ? '' : 's'}`)(LESSONS.filter((l) => l.page && p.lessons[l.id]).length)} /></div>}
-      <div class="ranks">
-        {RANKS.map((r, i) => {
-          const ok = rankOpen(p, i), done = count(p, r.lessons), left = r.lessons.length - done, on = open === i;
-          return (
-            <section key={r.id} class={`rank ${ok ? '' : 'locked'} ${on ? 'open' : ''}`} style={{ '--c': r.color }}>
-              <button type="button" class="rank-head" aria-expanded={on} onClick={(e) => { setOpen(on ? -1 : i); sfx('tap'); stay(e.currentTarget); }}>
-                <NestEgg i={i} /><span><b>{r.name}</b><small>{r.about}</small>{ok && done > 0 && left > 0 && <Bar v={done} max={r.lessons.length} color={r.color} />}</span>
-                <em>{p.tests[r.id] ? <><Icon n="crown" size={26} />{done > 0 && left > 0 && <small>{left} new</small>}</> : ok ? `${done} / ${r.lessons.length}` : <Icon n="lock" size={24} />}</em>
-              </button>
-              {on && <div class="rank-body">
-                {!ok && <p class="note">Pass the {RANKS[i - 1].name} test to open these lessons.</p>}
-                <Chapters i={i} ok={ok} next={next} />
-                <div class="row center">
-                  {(ok || i === 0 || rankOpen(p, i - 1)) && <Btn kind={done === r.lessons.length && !p.tests[r.id] ? 'gold' : 'soft'} icon="crown" href={`#/test/${r.id}`}>{p.tests[r.id] ? 'Try the test again' : ok ? `${r.name} test` : `Skip ahead: ${r.name} test`}</Btn>}
-                  {!!p.tests[r.id] && <Btn kind="soft" icon="print" href={`#/certificate/${r.id}`}>Certificate</Btn>}
-                </div>
-              </div>}
-            </section>
-          );
-        })}
-      </div>
-    </main>
-  );
-}
-/** Drawings on the blackboard behind the next lesson. */
-const Chalk = () => <svg class="chalk" viewBox="0 0 400 190" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".17"><path d="M205 34h12v9h9v-9h12v9h9v-9h12v18q0 6-6 6h-42q-6 0-6-6zM212 60l-4 34h48l-4-34M200 102h64" /><path d="M352 26l6 13 14 2-10 10 2 14-12-7-13 7 3-14-10-10 14-2zM40 150q30-30 62-14m-12-8l12 8-10 11M196 148h52v26h-52zM222 148v26M196 161h52M330 96q24 8 30 40m-10-9l10 9 7-12" /><circle cx="152" cy="30" r="13" /><path d="M146 44l-7 26h26l-7-26M134 76h36" /></g><path d="M0 184h400v6H0z" fill="#00000026" /><path d="M250 182h26M284 183h14" stroke="#ffe27a" stroke-width="5" stroke-linecap="round" /></svg>;
+/** All lessons, as the way up the big tree: see ui/climb.tsx. */
+export function Learn() { return <main class="page climb"><Top title="Lessons" read /><Climb parts={chapters} /></main>; }
 export function LessonPlayer({ id }: { id: string }) {
   const lesson = lessonById(id); const p = useMe(); const place = p.place?.id === id && lesson && p.place.i < lesson.steps.length ? p.place : null;
   const [i, setI] = useState(place?.i ?? 0); const [done, setDone] = useState(false); const slips = useRef(place?.slips ?? 0);

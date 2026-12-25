@@ -10,6 +10,7 @@ import { Chess, START } from '../core/chess';
 import { autoSay, say, sfx } from '../core/sound';
 import { begin } from '../core/games';
 import { suggested } from '../core/pace';
+import { useWave } from '../ui/wave';
 import { useMe } from '../state/store';
 
 const shown = new Map<string, string>();
@@ -32,13 +33,13 @@ const FIRST = ['italian', 'fourknights', 'qg', 'london', 'scotch', 'french', 'sp
 export function Openings({ id }: { id?: string }) {
   const p = useMe(), one = openingById(id), [at, setAt] = useState<Opening | null>(null), [shelf, setShelf] = useState<Group | 'mine'>(() => (OPENINGS.some((x) => x.id in p.opens) ? 'mine' : 'king')), met = OPENINGS.filter((x) => x.id in p.opens).length;
   if (one) { const moves = toUci(one.lines[0]), text = `${one.lines[0].split(' ').length > 1 ? 'Watch the first moves.' : 'Watch the first move.'} ${one.text}`; return <main class="page game"><Top title={one.name} back="#/openings" /><Say s={{ t: 'say', text, fen: START, demo: moves, flip: one.by === 'b' }} next={() => { location.hash = '/openings'; }} /></main>; }
-  const mine = OPENINGS.filter((x) => x.id in p.opens), L = shelf === 'mine' ? mine : OPENINGS.filter((x) => x.group === shelf), G = shelf === 'mine' ? null : GROUPS[shelf], next = FIRST.map(openingById).find((x) => x && !(x.id in p.opens)), look = (x: Opening) => { sfx('tap'); setAt(x); autoSay(`${x.name}. ${x.text}`); }, turn = (k: Group | 'mine') => { sfx('tap'); setShelf(k); };
-  return <main class="page"><Top title="My openings" back="#/play" read />
+  const mine = OPENINGS.filter((x) => x.id in p.opens), L = shelf === 'mine' ? mine : OPENINGS.filter((x) => x.group === shelf), G = shelf === 'mine' ? null : GROUPS[shelf], wave = useWave<HTMLDivElement>(shelf, ':scope > *', true), next = FIRST.map(openingById).find((x) => x && !(x.id in p.opens)), look = (x: Opening) => { sfx('tap'); setAt(x); autoSay(`${x.name}. ${x.text}`); }, turn = (k: Group | 'mine') => { sfx('tap'); setShelf(k); };
+  return <main class="page paper"><Top title="My openings" back="#/play" read />
     <Pip text={met ? `You have met ${met} of ${OPENINGS.length} openings. Play, and new ones will light up!` : 'Every way to start a game has a name. Play a game, and I will tell you the name of yours.'} /><Bar v={met} max={OPENINGS.length} label="Openings met" />
     {next && <a class="card nextup nextopen" href={`#/openings/${next.id}`} style={{ '--c': GROUPS[next.group].color }} onClick={() => sfx('tap')}><Mini o={next} /><span><small>A good one to try next</small><b>{next.name}</b></span><i class="btn gold only" aria-hidden="true"><Icon n="next" size={24} /></i></a>}
     <div class="chips topics">{mine.length > 0 && <button type="button" class={shelf === 'mine' ? 'on' : ''} aria-pressed={shelf === 'mine'} onClick={() => turn('mine')}>Mine: {met}</button>}{(Object.keys(GROUPS) as Group[]).map((k) => <button type="button" key={k} class={shelf === k ? 'on' : ''} aria-pressed={shelf === k} style={{ '--c': GROUPS[k].color }} onClick={() => turn(k)}>{GROUPS[k].name}</button>)}</div>
     {G && <p class="muted">{G.about} {L.filter((x) => x.id in p.opens).length} of {L.length} met.</p>}
-    <div class="opens" key={shelf}>{L.map((x) => { const has = x.id in p.opens; return <button type="button" key={x.id} class={`open-card ${has ? 'met' : ''}`} style={{ '--c': GROUPS[x.group].color }} aria-label={`${x.name}${has ? '' : ', not met yet'}`} onClick={() => look(x)}><Mini o={x} /><span><b>{x.name}</b>{p.opens[x.id] ? <small>{p.opens[x.id] === 1 ? 'Played once' : `Played ${p.opens[x.id]} times`}</small> : null}</span>{has && <Icon n="check" size={16} class="done" />}</button>; })}</div>
+    <div class="opens" ref={wave}>{L.map((x) => { const has = x.id in p.opens; return <button type="button" key={x.id} class={`open-card ${has ? 'met' : ''}`} style={{ '--c': GROUPS[x.group].color }} aria-label={`${x.name}${has ? '' : ', not met yet'}`} onClick={() => look(x)}><Mini o={x} /><span><b>{x.name}</b>{p.opens[x.id] ? <small>{p.opens[x.id] === 1 ? 'Played once' : `Played ${p.opens[x.id]} times`}</small> : null}</span>{has && <Icon n="check" size={16} class="done" />}</button>; })}</div>
     {at && <OpeningSheet o={at} more onClose={() => setAt(null)} />}</main>;
 }
 /** A small picture of a position that a page can show many times. Pieces that never moved are only dots. */
