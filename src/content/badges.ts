@@ -1,12 +1,14 @@
 import { RANKS } from './lessons';
 import { BOTS } from './bots';
 import { GYM } from './training';
+import { GIFTS } from './gifts';
 import { RIDDLES } from '../core/riddles';
 import type { Profile } from '../state/store';
 export interface Badge { id: string; name: string; how: string; icon: string; color: string; have: (p: Profile) => number; need: number }
 const wonBots = (p: Profile) => BOTS.filter((b) => p.bots[b.id]?.[0]).length;
 const lanterns = (p: Profile) => p.worlds.reduce((n, w) => n + Math.floor(w / 5), 0);
 const riddled = (p: Profile) => RIDDLES.filter((k) => p.riddles[k]?.[0]);
+const tokens = (p: Profile) => Object.keys(p.tokens).length, gifts = (p: Profile, from: 'world' | 'friend') => GIFTS.filter((g) => g[from] !== undefined && p.owned.includes(g.key)).length;
 /** Older children start with a high score. It counts once they have solved some puzzles. */
 const rated = (p: Profile) => (p.solved >= 10 ? p.rating : 0);
 const C = ['#ef6351', '#f5a524', '#71a84d', '#2f9488', '#3a86c8', '#7d4fb0'];
@@ -41,6 +43,11 @@ const RAW: (Omit<Badge, 'color'> & { color?: string })[] = [
   { id: 'riddle-6', name: 'Curious beak', how: 'Solve riddles from 6 friends', icon: 'search', have: (p) => riddled(p).length, need: 6 },
   { id: 'riddle-12', name: 'Friend of the riddle tree', how: 'Solve a riddle from every friend', icon: 'team', have: (p) => riddled(p).length, need: 12 },
   { id: 'riddle-60', name: 'Riddle master', how: 'Solve 60 riddles', icon: 'crown', have: (p) => riddled(p).reduce((n, k) => n + p.riddles[k][0], 0), need: 60 },
+  { id: 'token-1', name: 'A small present', how: 'Win a token from a friend', icon: 'heart', have: tokens, need: 1 },
+  { id: 'token-14', name: 'Pockets full of tokens', how: 'Win 14 tokens', icon: 'heart', have: tokens, need: 14 },
+  { id: 'keepsake', name: 'Friends for ever', how: 'Get a present from a friend', icon: 'gift', have: (p) => gifts(p, 'friend'), need: 1 },
+  { id: 'treasure', name: 'Treasure finder', how: 'Get the treasure of a world', icon: 'gem', have: (p) => gifts(p, 'world'), need: 1 },
+  { id: 'treasure-12', name: 'Friend of twelve worlds', how: 'Get the treasure of every world', icon: 'map', have: (p) => gifts(p, 'world'), need: 12 },
 ];
 export const BADGES: Badge[] = RAW.map((b, i) => ({ color: C[i % 6], ...b }));
 export const earnedNow = (p: Profile) => BADGES.filter((b) => !p.badges[b.id] && b.have(p) >= b.need);
