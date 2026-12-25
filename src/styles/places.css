@@ -11,7 +11,7 @@
 
 /* ---- a page with a board, on its side: the board gets the height, the words get a column that is wide enough ---- */
 @media (min-width: 900px) and (orientation: landscape) {
-  .focus .page.game { max-width: 1340px; padding: 10px 28px 14px; gap: 10px; } .focus .side .bubble { font-size: 1.18rem; }
+  .duo.pictures > .picks { max-width: min(640px, 100dvh - 136px); } .focus .page.game { max-width: 1340px; padding: 10px 28px 14px; gap: 10px; } .focus .side .bubble { font-size: 1.18rem; }
   .app.focus { --bw: min(100vw - var(--nav) - 400px, 100dvh - 92px, 860px); --mw: min(100vw - var(--nav) - 400px, 100dvh - 208px, 860px); } .app.focus:has(.game > .bar, .game > .pips) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 109px, 860px); } .app.focus:has(.game > .lights) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 116px, 860px); } .app.focus:has(.game > .way) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 138px, 860px); } .app.focus:has(.game > .chapters) { --bw: min(100vw - var(--nav) - 400px, 100dvh - 184px, 860px); }
 }
 /* A tablet on its side has no room for the menu beside a board. The arrow leads back to it, as on a phone. */
@@ -27,6 +27,7 @@
   .focus .side > :is(.btn.big, .row:has(> .btn.big)) { position: sticky; bottom: 14px; z-index: 3; justify-self: start; }
   .story:has(> .cover) { justify-content: center; gap: 22px; } .cover .versus > svg { width: 150px; height: 150px; } .cover .endline { font-size: 1.7rem; } .story:has(> .cover) .bubble, .story > .takeaway { font-size: 1.28rem; } .story > .row.center .btn { font-size: 1.3rem; padding: 15px 26px 12px; }
   .welcome-box { zoom: 1.3; } .quizbig { padding-top: 14vh; gap: 40px; } .bigsq { font-size: 8rem; padding: 26px 44px 14px; } .lightdark { width: 220px; height: 160px; font-size: 2.1rem; }
+  .focus .duo.solo { padding-top: 13vh; max-width: 660px; margin: 0 auto; } .duo.solo > .side { max-width: none; gap: 18px; } .duo.solo .pip-face { width: 150px; } .focus .duo.solo > .side > .btn.big { justify-self: center; position: static; }
   .theatre { scale: 1.24; margin: 48px 0; }
   .finish { font-size: 1.2rem; gap: 20px; } .cheer-spot { width: 230px; height: 230px; } .cheer-spot .sunrays { width: 620px; height: 620px; margin: -310px; } .finish h1 { font-size: 2.6rem; } .finish .btn.big { font-size: 1.35rem; padding: 16px 28px 13px; } .finish > .perches { --s: 146px; width: 560px; }
   .glist a { gap: 18px; padding: 12px 20px 12px 12px; font-size: 1.15rem; } .glist a > .tiny { width: 96px; } .glist a > svg { width: 60px; height: 60px; }
