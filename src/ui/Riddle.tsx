@@ -1,7 +1,8 @@
 // Shows one riddle. Most kinds are lesson steps already; questions with buttons under the board are drawn here.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from './Board';
-import { Btn, Pip } from './common';
+import { Btn } from './common';
+import { Side } from './stage';
 import { Critter, type Mood } from './critters';
 import { moveSound } from './Solver';
 import { StepView, PlayOut } from '../screens/Steps';
@@ -41,7 +42,7 @@ function AskView({ q, next, slip }: { q: Ask; next: () => void; slip: () => void
   const play = (u: string) => { const i = q.play!.indexOf(u); if (i >= 0) pick(i); else setMsg('Play one of the two arrows, or tap a button.'); };
   const still = at.last === null, me = (q.fen.split(' ')[1] === 'b' ? 1 : 0) as Color;
   return <div class="duo ask"><Board fen={at.fen} flip={q.flip} last={at.last} can={q.play && !ok && !at.busy ? me : null} onMove={play} arrows={ok && q.after ? q.after : still ? q.arrows : undefined} marks={at.last ? { [at.last.slice(2, 4)]: at.bad ? 'bad' : ok ? 'good' : 'look' } : q.marks} label="Riddle board" />
-    <div class="side"><Pip text={msg || q.text} who={<Friend id={q.who} />} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} onSpeak={msg ? undefined : ask} />{msg && !ok && <p class="q">{q.text}</p>}
-      <div class={`options ${q.options.every((o) => o.length < 3) ? 'short' : 'by' + q.options.length}`}>{order.map((i, k) => (ok && i ? null : <button type="button" key={i} data-ask={i} class={`option ${ok && !i ? 'yes' : no.includes(i) ? 'no' : ''} ${lit === k && !msg ? 'hear' : ''}`} disabled={no.includes(i) || (ok && i > 0)} onClick={() => pick(i)}>{q.options[i]}</button>))}</div>
-      <div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : msg !== q.hint && <Btn kind="soft" icon="hint" onClick={() => { slip(); setMsg(q.hint); }}>Hint</Btn>}</div></div></div>;
+    <Side full who={q.who} text={msg || q.text} q={!!msg && !ok && q.text} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} onSpeak={msg ? undefined : ask}>
+      <div class={ok ? 'acts' : 'asked'}><div class={`options ${q.options.every((o) => o.length < 3) ? 'short' : 'by' + q.options.length}`}>{order.map((i, k) => (ok && i ? null : <button type="button" key={i} data-ask={i} class={`option ${ok && !i ? 'yes' : no.includes(i) ? 'no' : ''} ${lit === k && !msg ? 'hear' : ''}`} disabled={no.includes(i) || (ok && i > 0)} onClick={() => pick(i)}>{q.options[i]}</button>))}</div>
+      <div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : msg !== q.hint && <Btn kind="soft" icon="hint" onClick={() => { slip(); setMsg(q.hint); }}>Hint</Btn>}</div></div></Side></div>;
 }

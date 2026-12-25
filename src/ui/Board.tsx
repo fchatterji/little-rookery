@@ -37,6 +37,8 @@ export interface BoardProps {
   tray?: (p: number) => Element | null;
   /** Shows why this position is mate, without a move. */
   show?: boolean;
+  /** The whole puzzle is solved: the big wave of light, and `solved` on the bus. 'helped' when it took more than one try. */
+  solved?: 'clean' | 'helped' | null;
 }
 interface Sprite { key: number; p: number; s: number }
 let nextKey = 1;
@@ -66,7 +68,7 @@ export function Board(q: BoardProps) {
   const [cur, setCur] = useState<number | null>(null); const was = useRef<number | null>(null); // where the keyboard was last
   const [promo, setPromo] = useState<string | null>(null);
   const [held, setHeld] = useState<number | null>(null); // the square of the piece that hangs on the finger
-  const drag = useRef<{ id: number; s: number; key: number; x: number; y: number; on: boolean; r: DOMRect; at: [number, number]; tilt: number } | null>(null);
+  const drag = useRef<{ id: number; s: number; key: number; x: number; y: number; on: boolean; r: DOMRect; touch: boolean } | null>(null);
   const before = useRef(useMemo(() => (q.quiet ? null : prior(flip)), [])), sprites = useRef<Sprite[]>(before.current?.list ?? []);
   const own = useRef(false), lifted = useRef<number | null>(null), marks = useRef<Record<string, string>>({}), stars = useRef<string[]>([]);
   const g = useMemo(() => { const c = new Chess(q.fen); for (const r of q.rocks ?? []) c.b[sqOf(r)] = c.turn ? 9 : 1; return c; }, [q.fen, q.rocks]);
@@ -81,19 +83,22 @@ export function Board(q: BoardProps) {
   // The position is on the screen now. Whatever moves from here on is only for the eye.
   useLayoutEffect(() => { fx.current = new BoardFx(root.current!, low.current!, high.current!, before.current?.fx ?? null); return () => fx.current!.gone(); }, []);
   useLayoutEffect(() => {
-    fx.current!.commit({ list: promo ? list.map((o) => (o.s === pf ? { ...o, s: pt } : o)) : list, xy, flip, pos: real, fresh, last: q.last, marks: marks.current, stars: stars.current, quiet: !!q.quiet, live: can !== null || !!q.onTap, busy: sel !== null || !!drag.current, up: lifted.current, own: own.current, hand: q.hand, jar: q.jar, tray: q.tray });
+    fx.current!.commit({ list: promo ? list.map((o) => (o.s === pf ? { ...o, s: pt } : o)) : list, xy, flip, pos: real, fresh, last: q.last, marks: marks.current, stars: stars.current, quiet: !!q.quiet, live: can !== null || !!q.onTap, busy: sel !== null || !!drag.current, up: lifted.current, own: own.current, hand: q.hand, jar: q.jar, tray: q.tray, solved: !!q.solved });
     own.current = false; point(-1);
   }, [list, flip, promo, marks.current, stars.current]);
   // Before the next touch can come in. An effect after painting would take away what a fast child has just picked up.
   const at0 = useRef(q.fen); useLayoutEffect(() => { if (at0.current === q.fen) return; at0.current = q.fen; setSel(null); setPromo(null); letGo(false); }, [q.fen]);
   useLayoutEffect(() => { if (can === null) { setSel(null); letGo(false); } }, [can]);
-  useLayoutEffect(() => { lifted.current = sel === null ? null : keyOf(sel); fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo); });
+  useLayoutEffect(() => { lifted.current = sel === null || !targets.length ? null : keyOf(sel); /* one that cannot move sticks to the board */ fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo, lifted.current); });
+  useLayoutEffect(() => { if (q.arrows?.length && !q.quiet) fx.current!.arrows(); }, [q.arrows?.join()]);
   useLayoutEffect(() => { if (q.show) fx.current!.show(); }, [q.show]);
+  useLayoutEffect(() => { if (q.solved) fx.current!.won(q.last?.slice(2, 4) ?? null, q.solved === 'clean'); }, [q.solved]);
 
   const mine = (s: number) => real.b[s] > 0 && can !== null && (can === 'both' || real.b[s] >> 3 === can) && real.b[s] >> 3 === g.turn && (!q.onlyFrom || q.onlyFrom === sqName(s));
   const targets = useMemo(() => (sel === null ? [] : g.legal(sel).map(mTo)), [sel, g]);
-  const at = (e: PointerEvent) => {
-    const r = root.current!.getBoundingClientRect(); const x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8);
+  const at = (e: PointerEvent, box?: DOMRect) => {
+    const r = box ?? root.current!.getBoundingClientRect(); if (!box) fx.current!.measured(r);
+    const x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8);
     if (x < 0 || x > 7 || y < 0 || y > 7) return -1; return flip ? y * 8 + (7 - x) : (7 - y) * 8 + x;
   };
   const go = (f: number, t: number) => {
@@ -104,9 +109,9 @@ export function Board(q: BoardProps) {
   };
   /** Closing the piece chooser gives the keyboard back to the board. */
   const shut = () => { setPromo(null); if (root.current?.contains(document.activeElement)) root.current.focus({ preventScroll: true }); };
-  const refuse = (s: number) => { fx.current!.no(keyOf(s)); sfx('nope'); };
+  const refuse = (s: number, stuck = false) => { fx.current!.no(keyOf(s), stuck); sfx(stuck ? 'stuck' : 'nope'); };
   /** A piece is picked up. One that cannot go anywhere says so. */
-  const pickedAt = useRef(0); const pick = (s: number) => { pickedAt.current = performance.now(); setSel(s); if (g.legal(s).length) sfx('lift'); else refuse(s); };
+  const pickedAt = useRef(0); const pick = (s: number) => { pickedAt.current = performance.now(); setSel(s); fx.current!.pick(keyOf(s)); if (g.legal(s).length) sfx('lift'); else refuse(s, true); };
   const press = (s: number) => {
     fx.current!.touch(); if (q.onTap) { q.onTap(sqName(s)); return; }
     if (can === null) return;
@@ -123,7 +128,7 @@ export function Board(q: BoardProps) {
     if (q.onTap || can === null) return;
     if (mine(s)) {
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); if (s !== sel) { e.preventDefault(); downSel.current = null; pick(s); }
-      drag.current = { id: e.pointerId, s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: root.current!.getBoundingClientRect(), at: xy(s), tilt: 0 };
+      drag.current = { id: e.pointerId, s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: fx.current!.box!, touch: e.pointerType !== 'mouse' };
     }
   };
   /** Lights up the piece or the square under the pointer, without drawing the board again. */
@@ -131,21 +136,21 @@ export function Board(q: BoardProps) {
   const point = (s: number) => {
     if (aimed.current.s === s) return; aimed.current.el?.removeAttribute('data-near'); let el: Element | null = null;
     if (s >= 0 && can !== null && !q.onTap) el = targets.includes(s) ? root.current!.querySelector(`[data-sq=${sqName(s)}]`) : !drag.current && mine(s) && s !== sel ? root.current!.querySelector(`[data-k="${keyOf(s)}"]`) : null;
-    el?.setAttribute('data-near', ''); aimed.current = { s, el };
+    el?.setAttribute('data-near', ''); aimed.current = { s, el }; const t = s >= 0 && drag.current?.on && targets.includes(s) ? keyOf(s) : -1; fx.current!.scare(t < 0 ? null : t);
   };
   const move = (e: PointerEvent) => {
     const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; } if (d.id !== e.pointerId) return;
-    if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key); setHeld(d.s); }
-    const w = d.r.width / 8, px = (e.clientX - d.r.left) / w - 0.5, py = (e.clientY - d.r.top) / w - 0.8;
-    d.tilt = Math.max(-16, Math.min(16, d.tilt * 0.75 + (px - d.at[0]) * 26)); d.at = [px, py]; fx.current!.drag(d.at, d.tilt); point(at(e));
+    const w = d.r.width / 8, to: [number, number] = [(e.clientX - d.r.left) / w - 0.5, (e.clientY - d.r.top) / w - 0.8];
+    if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key, to, d.r, d.touch); setHeld(d.s); }
+    fx.current!.drag(to); point(at(e, d.r)); // measuring again for every step of the finger would cost a layout each time
   };
-  /** The hand opens. `to` is false when nothing was meant by it. */
-  function letGo(refused: boolean) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(d.key, d.at, xy(d.s), refused); } }
+  /** The hand opens. `refused`: it cannot go there. `away`: it was let go somewhere else than where it stood. */
+  function letGo(refused: boolean, away = false) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(refused, away); } }
   const up = (e: PointerEvent) => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     if (!d.on) { drag.current = null; return; }
     const t = at(e); justPicked.current = true; setTimeout(() => (justPicked.current = false), 30);
-    const tried = t >= 0 && t !== d.s, ok = tried && go(d.s, t); if (tried && !ok) sfx('nope'); else if (!tried) sfx('put'); letGo(!ok);
+    const tried = t >= 0 && t !== d.s, ok = tried && go(d.s, t); if (tried && !ok) sfx('nope'); else if (!tried) sfx('put'); letGo(tried && !ok, tried);
   };
   // A click selects squares; the pointer handlers above only pick up pieces and drag them.
   const click = (e: MouseEvent) => {
@@ -186,7 +191,7 @@ export function Board(q: BoardProps) {
         })}
         <div class="low" ref={low} />
         {list.map((o) => { const [x, y] = xy(o.s === pf ? pt : o.s); return (
-          <div key={o.key} data-k={o.key} class={`pc ${o.s === held ? 'held' : ''} ${o.s === sel ? 'up' : ''} ${o.s === pt ? 'under' : ''}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i class="sh" /><div class="bd"><Piece key={o.p} p={o.p} set={set} bare /></div></div>); })}
+          <div key={o.key} data-k={o.key} class={`pc ${o.s === held ? 'held' : ''} ${o.s === sel && targets.length ? 'up' : ''} ${o.s === pt ? 'under' : ''}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i class="sh" /><div class="bd"><Piece key={o.p} p={o.p} set={set} bare /></div></div>); })}
         {!!q.arrows?.length && <div class="arrows" aria-hidden="true">{q.arrows.map((a, i) => <Arrow key={a + flip} from={xy(sqOf(a))} to={xy(sqOf(a.slice(2)))} kind={a.slice(5)} i={i} />)}</div>}
         <div class="high" ref={high} />
         {promo && (
@@ -199,8 +204,8 @@ export function Board(q: BoardProps) {
     </div>
   );
 }
-/** An arrow that draws itself. Only its parts slide and stretch, so it costs nothing to show. */
+/** An arrow that is painted from its start to its tip. Only its parts slide, so it costs nothing to show. */
 function Arrow({ from: [x, y], to: [x2, y2], kind, i }: { from: [number, number]; to: [number, number]; kind: string; i: number }) {
   const L = Math.hypot(x2 - x, y2 - y);
-  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': (L - 0.78) * 12.5, '--i': i }}><i /><svg viewBox="0 0 34 48"><path d="M3 3L31 24 3 45z" /></svg></div>;
+  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': (L - 0.78) * 12.5, '--i': i }}><div><div class="ink"><svg viewBox="0 0 100 38" preserveAspectRatio="none"><path d="M1 21q3-7 14-8 30-3 85-4v20q-52-1-84-3Q3 26 1 21z" stroke="none" /></svg></div><svg class="nib" viewBox="0 0 34 48"><path d="M4 4q13 9 27 20Q17 34 4 44 9 24 4 4z" /></svg></div></div>;
 }

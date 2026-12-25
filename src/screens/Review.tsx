@@ -7,6 +7,7 @@ import { lessonById } from '../content/lessons';
 import { openingById } from '../content/openings';
 import { Board } from '../ui/Board';
 import { Btn, Cheer, Pip, Top, Bar, Trouble, Confetti, Sheet } from '../ui/common';
+import { Side } from '../ui/stage';
 import { Bird, Critter } from '../ui/critters';
 import { Icon } from '../ui/icons';
 import { moveSound } from '../ui/Solver';
@@ -63,7 +64,7 @@ function Better({ fen, me, best, ok, ask, praise, variant, onDone, children, fli
   };
   const clue = () => { const h = Math.min(2, help + 1); setHelp(h); const t = h === 1 ? `Look at the ${inWords(g0, best).split(' ')[0].replace('castles', 'king')} on ${best.slice(0, 2)}.` : 'Here it is. Can you see why?'; setMsg(t); autoSay(t); };
   return <div class="duo"><Board fen={now.fen} flip={flip ?? me === 1} can={ph === 'try' ? me : null} onMove={move} last={now.last} arrows={help > 1 && ph === 'try' ? [best.slice(0, 4)] : undefined} marks={ph === 'no' && now.last ? { [now.last.slice(2, 4)]: 'bad' } : ph === 'yes' && now.last ? { [now.last.slice(2, 4)]: 'good' } : help && ph === 'try' ? { [best.slice(0, 2)]: 'look' } : undefined} label="Find a better move" />
-    <div class="side"><Pip text={msg || ask} mood={ph === 'yes' ? 'cheer' : ph === 'no' ? 'oops' : 'think'} speak={!msg} />{msg && ph !== 'yes' && <p class="q">{ask}</p>}<div class="row">{ph !== 'yes' && <Btn kind="soft" icon="hint" disabled={ph !== 'try' || help > 1} onClick={clue}>{help ? 'Show me' : 'Hint'}</Btn>}{children}</div></div></div>;
+    <Side text={msg || ask} q={!!msg && ph !== 'yes' && ask} mood={ph === 'yes' ? 'cheer' : ph === 'no' ? 'oops' : 'think'} speak={!msg}><div class="row">{ph !== 'yes' && <Btn kind="soft" icon="hint" disabled={ph !== 'try' || help > 1} onClick={clue}>{help ? 'Show me' : 'Hint'}</Btn>}{children}</div></Side></div>;
 }
 
 const KIND: Record<Moment['kind'], { icon: string; c: string }> = { great: { icon: 'star', c: '#2c8a50' }, missed: { icon: 'gem', c: '#2a7fb0' }, slip: { icon: 'bell', c: '#c96a12' } };
@@ -89,7 +90,7 @@ function MomentView({ m, no, s, next, last }: { m: Moment; no: number; s: SavedG
   useEffect(() => { const t = setTimeout(() => { const x = new Chess(m.fen); x.play(m.u); moveSound(x); setShown(true); }, 1100); return () => clearTimeout(t); }, []);
   const head = <p class="moment" style={{ '--c': K.c }}><Icon n={K.icon} size={20} />{m.title}</p>, on = <Btn big={ok} kind={m.kind === 'great' || ok ? 'main' : 'soft'} onClick={next}>{last ? 'And the end' : 'Go on'}</Btn>;
   if (run) return <>{head}<Better fen={m.fen} me={me} best={m.kind === 'great' ? m.u : m.best} ask={m.ask} praise={m.tell} shy={m.kind === 'great' ? undefined : m.u} variant={modeById(s.variant).engine} onDone={() => setOk(true)}>{on}</Better></>;
-  return <>{head}<div class="duo"><Board fen={shown ? g : m.fen} last={shown ? m.u : null} flip={me === 1} arrows={shown ? m.arrows : undefined} marks={shown ? m.marks : undefined} label={`Moment ${no}`} /><div class="side"><Pip text={m.text} mood={m.kind === 'great' ? 'cheer' : 'think'} /><div class="row">{m.kind === 'great' ? <>{on}<Btn kind="soft" onClick={() => setRun(true)}>Play it once more</Btn></> : <><Btn kind="gold" onClick={() => setRun(true)}>Find something better</Btn>{on}</>}</div><WordLink w={m.word} /></div></div></>;
+  return <>{head}<div class="duo"><Board fen={shown ? g : m.fen} last={shown ? m.u : null} flip={me === 1} arrows={shown ? m.arrows : undefined} marks={shown ? m.marks : undefined} label={`Moment ${no}`} /><Side text={m.text} mood={m.kind === 'great' ? 'cheer' : 'think'}><div class="row">{m.kind === 'great' ? <>{on}<Btn kind="soft" onClick={() => setRun(true)}>Play it once more</Btn></> : <><Btn kind="gold" onClick={() => setRun(true)}>Find something better</Btn>{on}</>}</div><WordLink w={m.word} /></Side></div></>;
 }
 
 /** The whole game, move by move. */

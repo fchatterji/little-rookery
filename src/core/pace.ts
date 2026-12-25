@@ -137,6 +137,8 @@ export function demoStarts(text: string, moves: number, calm = false): number[] 
 }
 /** Pauses in puzzles: before the other side starts, before it answers, and while a wrong move stands on the board. */
 export const OPENING_MOVE = 950, REPLY = 800, LOOK = 1000;
+/** Until a piece stands still. Everything that takes the page a moment (what was wrong with a move, new words, new buttons) waits for it, so that the movement never stops halfway. */
+export const LAND = 380;
 /** How long the answer to a wrong move stays on the board. The words stay longer: they are still there when the child tries again, and a button ends the wait at once. */
 export const answerMs = (say: string) => Math.max(1800, Math.min(4200, readMs(say) * 0.6));
 /** How long a note about something earned stays up. */

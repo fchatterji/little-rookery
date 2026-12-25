@@ -14,8 +14,9 @@ const wasLevel = (stars: number) => { let l = 1, need = 10; while (stars >= need
 const lib = new Set([...readFileSync('public/data/puzzles.txt', 'utf8').split('\n'), ...readFileSync('public/data/worlds.txt', 'utf8').split('\n')].map((l) => (l[0] === '!' ? parseItem(l) : parse(l))).filter((x) => !isRiddle(x)).map((x) => x.id));
 
 const check = (name: string, a: Profile, b: Profile) => {
-  for (const k of ['id', 'name', 'stars', 'gems', 'lessons', 'tests', 'badges', 'owned', 'outfit', 'board', 'pieces', 'bots', 'games', 'current', 'days', 'daily', 'egg', 'rating', 'solved', 'tried', 'bestRace', 'raceWins', 'bestSurvival', 'bestStreak', 'gym', 'vision', 'words', 'reviews', 'positions', 'set', 'startRank', 'seen', 'missed'] as (keyof Profile)[]) ok(same(a[k], b[k]), name, 'changed', k, a[k], b[k]);
+  for (const k of ['id', 'name', 'stars', 'gems', 'lessons', 'tests', 'badges', 'owned', 'outfit', 'board', 'pieces', 'bots', 'games', 'current', 'days', 'daily', 'egg', 'rating', 'solved', 'tried', 'bestRace', 'raceWins', 'bestSurvival', 'bestStreak', 'gym', 'vision', 'words', 'reviews', 'positions', 'startRank', 'seen', 'missed'] as (keyof Profile)[]) ok(same(a[k], b[k]), name, 'changed', k, a[k], b[k]);
   ok(same(b.worlds.slice(0, a.worlds.length), a.worlds) && b.worlds.length === 12 && b.worlds.slice(a.worlds.length).every((x) => x === 0), name, 'lanterns moved', a.worlds, b.worlds); ok(same(b.riddles, a.riddles ?? {}) && b.tale === (a.tale ?? 0), name, 'riddles');
+  ok(same({ ...b.set, ...a.set }, b.set) && (a.set.buzz ?? b.set.buzz) === true, name, 'settings', a.set, b.set); // a setting that is new is on
   ok(S.level(b.stars).level === wasLevel(a.stars), name, 'nest level', S.level(b.stars).level, wasLevel(a.stars));
   RANKS.forEach((_, i) => ok(!wasOpen(a, i) || P.rankOpen(b, i), name, 'rank closed', i)); a.worlds.forEach((_, w) => ok(!wasWorld(a, w) || P.worldOpen(b, w), name, 'world closed', w));
   ok(a.missed.every((x) => lib.has(x)), name, 'a puzzle in the try again box is gone'); ok(a.seen.every((x) => lib.has(x)), name, 'a seen puzzle is gone');

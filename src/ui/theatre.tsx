@@ -1,7 +1,7 @@
 // The stage of the treetop theatre. It shows one Snap of a play (core/stageplay.ts) and moves everybody from where they were to where they are now.
 // The layout is worked out here in pixels, because the camera, the bubbles and the people have to agree on it. Only transform and opacity move.
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Fx, Member, Snap } from '../core/stageplay';
 import { FRIENDS } from '../core/stageplay';
 import { sqOf } from '../core/chess';
@@ -9,7 +9,8 @@ import { botById } from '../content/bots';
 import { Backdrop } from '../content/worlds';
 import { Bird, Critter, PIP, Eyes, Brows, Mouth, P, pen, type Face, type Mood } from './critters';
 import { Piece } from './pieces';
-import { act, calm, useSeen } from './motion';
+import { actorOf } from '../anim/actor';
+import { act, calm, useRig } from './motion';
 import { Hat, PLACES, PROPS } from './props';
 
 // ---- where everything is ----
@@ -44,23 +45,21 @@ const EYES: Face[] = [[0, 0, 0, 0], [50, 34, 5.8, 5], [0, 0, 0, 0], [50, 43, 6.4
 const INKY = ['#5a3a2e', '#2b1a48'], WHO = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 /** A chess piece with eyes that blink and look, a mouth that talks, and small hands. */
 function Man({ p, mood, talk, wear, star }: { p: number; mood: Mood; talk: boolean; wear: string; star: boolean }) {
-  const ref = useSeen<SVGSVGElement>(), k = p & 7, ink = INKY[p >> 3], f = { ...EYES[k], line: p > 8 ? '#fff8ea' : ink, lips: ink };
-  return <svg ref={ref} viewBox="0 0 100 100" class={`rig man ${WHO[k]} bare m-${mood}`} data-cast="" data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true"><g class="c-all"><g class="c-turn">
+  const ref = useRig({ kind: 'man', mood, talk }, [p, star]), k = p & 7, ink = INKY[p >> 3], f = { ...EYES[k], line: p > 8 ? '#fff8ea' : ink, lips: ink, skin: p > 8 ? '#7a5ca8' : '#fff0dc' };
+  return <svg ref={ref} viewBox="0 0 100 100" class={`rig man ${WHO[k]} bare m-${mood}`} data-cast="" aria-hidden="true"><P c="c-all" o={[50, 92]}><P c="c-turn" o={[50, 92]}>
     <Piece p={p} set="friends" bare class={k === 2 ? 'horse' : 'plain'} />
-    {star && <>{[36, 64].map((x, i) => <P c={`c-arm ${i ? 'r' : 'l'}`} o={[x, 63]}><P c="c-wave" o={[x, 63]}><path d={`M${x} 63q${i ? 9 : -9} 3 ${i ? 7 : -7} 13`} {...pen(p > 8 ? '#2b1a48' : '#5a3a2e', 8)} /><path d={`M${x} 63q${i ? 9 : -9} 3 ${i ? 7 : -7} 13`} {...pen(p > 8 ? '#8d6dbd' : '#ffe9cf', 4)} /></P></P>)}</>}
-    {k === 2 ? <><P c="c-eye" o={[44, 32]}>{mood === 'sleep' || mood === 'cheer' ? <><circle cx="44" cy="32" r="5.400" fill={p > 8 ? '#7a5ca8' : '#fff6e6'} /><path d={mood === 'cheer' ? 'M39 34q5-7 10 0' : 'M39 31q5 6 10 0'} {...pen(p > 8 ? '#fff8ea' : ink, 2.8)} /></> : <><circle cx="44" cy="32" r="6.200" fill="#fff" stroke={ink} stroke-width="1.800" /><g class="c-pup"><circle cx="43" cy="32" r="3.400" fill="#22304a" /><circle cx="44" cy="30.800" r="1.200" fill="#fff" /></g></>}</P>{(mood === 'oops' || mood === 'sad') && <path d={mood === 'sad' ? 'M37 24q6-1 11-5' : 'M37 20q6-4 12-1'} {...pen(p > 8 ? '#fff8ea' : ink, 2.6)} />}<g class="c-open"><path d="M23 44q7 5 13-2-1 11-8 11-4-2-5-9z" fill="#7c2438" stroke={ink} stroke-width="2" /></g></>
-      : <><Eyes f={f} m={mood} /><Brows f={f} m={mood} /><Mouth f={f} m={mood} /></>}
+    {star && <>{[36, 64].map((x, i) => <g class={`c-arm ${i ? 'r' : 'l'}`} data-rope={`${x} 63 8.5`}><path {...pen(p > 8 ? '#2b1a48' : '#5a3a2e', 8)} /><path {...pen(p > 8 ? '#8d6dbd' : '#ffe9cf', 4)} /></g>)}</>}
+    {k === 2 ? <><P c="c-eye" o={[44, 32]}>{mood === 'sleep' || mood === 'cheer' ? <><circle cx="44" cy="32" r="5.400" fill={p > 8 ? '#7a5ca8' : '#fff6e6'} /><path d={mood === 'cheer' ? 'M39 34q5-7 10 0' : 'M39 31q5 6 10 0'} {...pen(p > 8 ? '#fff8ea' : ink, 2.8)} /></> : <><circle cx="44" cy="32" r="6.200" fill="#fff" stroke={ink} stroke-width="1.800" /><g class="c-pup"><circle cx="43" cy="32" r="3.400" fill="#22304a" /><circle cx="44" cy="30.800" r="1.200" fill="#fff" /></g></>}</P>{(mood === 'oops' || mood === 'sad') && <path d={mood === 'sad' ? 'M37 24q6-1 11-5' : 'M37 20q6-4 12-1'} {...pen(p > 8 ? '#fff8ea' : ink, 2.6)} />}<P c="c-open" o={[29, 44]}><path d="M23 44q7 5 13-2-1 11-8 11-4-2-5-9z" fill="#7c2438" stroke={ink} stroke-width="2" /></P></>
+      : <P c="c-face" o={[50, f.y]}><Eyes f={f} /><Brows f={f} /><Mouth f={f} /></P>}
     {mood === 'sleep' && <g class="c-zzz" {...pen(p > 8 ? '#e9dcff' : '#4a5f94', 3)}>{[[70, 22, 9], [80, 9, 7], [88, -2, 5]].map(([x, y, s]) => <path d={`M${x} ${y}h${s}l${-s} ${s}h${s}`} />)}</g>}
     {wear && <Hat id={wear} who="" p={p} />}
-  </g></g></svg>;
+  </P></P></svg>;
 }
 function Friend({ m, talk, walk }: { m: Member; talk: boolean; walk: boolean }) {
   const wear = m.wear ? <g key={m.wear} class="th-hat"><Hat id={m.wear} who={m.kind} /></g> : undefined;
   if (m.kind === 'pip') return <Bird outfit={PIP} size={120} round={false} mood={m.mood} talk={talk} move={walk ? 'walk' : undefined} wear={wear} />;
-  const foot = FEET[m.kind] ?? '#8a6a4a';
-  return <><svg class="th-feet" viewBox="0 0 120 20" width="120" height="20"><ellipse cx="42" cy="12" rx="17" ry="8" fill={foot} stroke="#22304a" stroke-width="2.400" /><ellipse cx="78" cy="12" rx="17" ry="8" fill={foot} stroke="#22304a" stroke-width="2.400" /></svg><Critter kind={botById(m.kind).animal} size={120} round={false} bare mood={m.mood} talk={talk} wear={wear} class="th-friend" /></>;
+  return <Critter kind={botById(m.kind).animal} size={120} whole mood={m.mood} talk={talk} move={walk ? 'walk' : undefined} wear={wear} class="th-friend" />;
 }
-const FEET: Record<string, string> = { dot: '#2c3450', tumble: '#e8c9a2', waffles: '#fff3df', pebble: '#9ccf86', ziggy: '#8fdca0', marzipan: '#fff7ec', bramble: '#39404f', fizz: '#5b2c1a', juniper: '#fff', otis: '#5e3d29', maple: '#6b4326', sable: '#dfe4ee', quill: '#f2a530', ember: '#f3dba3' };
 
 /** A thing on its own, as big as fits. */
 export const Thing = ({ id, mood = 'happy', size }: { id: string; mood?: Mood; size: number | string }) => { const p = PROPS[id]; return <svg viewBox={`0 0 ${p.w} ${p.h}`} width={size} height={size} preserveAspectRatio="xMidYMax meet" aria-hidden="true">{p.art(mood)}</svg>; };
@@ -97,11 +96,13 @@ function Who({ m, g, s, talk, look, still, orders, tap }: { m: Member; g: Geo; s
     run.current?.cancel(); const an = run.current = el.animate(k.map((x) => ({ ...see, ...x })), { duration: ms, delay, fill: 'backwards' }); if (step) { setWalk(true); an.finished.then(() => setWalk(false), () => {}); }
     if (man && m.sq && a.sq && m.on && (m.p & 7) !== 2) inn.current!.animate([{ transform: 'none' }, { transform: 'translateY(-14%) scale(.96,1.05)', offset: 0.45 }, { transform: 'scale(1.09,.88)', offset: 0.88 }, { transform: 'none' }], { duration: ms + 90 });
   }, [to.x, to.y, to.k, m.on, m.sq, g]);
-  useLayoutEffect(() => { orders.current[m.id] = (what) => { if (calm()) return; if (what === 'poke' || what === 'habit') { const v = out.current?.querySelector<SVGSVGElement>('svg[data-cast]'); act(v, what, what === 'poke' ? +(v?.dataset.poke ?? 1100) : +(v?.dataset.habit ?? 1800)); return; } const d = DOING[what]; if (d) inn.current?.animate([{ transform: 'none' }, ...d[0], { transform: 'none' }], { duration: d[1], easing: 'ease-in-out' }); }; return () => { delete orders.current[m.id]; }; }, [m.id]);
+  useLayoutEffect(() => { orders.current[m.id] = (what) => { if (calm()) return; if (what === 'poke' || what === 'habit') { const v = out.current?.querySelector<SVGSVGElement>('svg[data-cast]'); act(v, what); return; } const d = DOING[what]; if (d) inn.current?.animate([{ transform: 'none' }, ...d[0], { transform: 'none' }], { duration: d[1], easing: 'ease-in-out' }); }; return () => { delete orders.current[m.id]; }; }, [m.id]);
   const face = m.kind === 'man' || !PROPS[m.kind], turn = m.sq && m.kind === 'man' ? 1 : m.turn, dx = look ? look.x - stand.x : 0, dy = look ? look.y - (stand.y - h * stand.k * 0.6) : 0, d = Math.hypot(dx, dy) || 1, prop = PROPS[m.kind];
-  return <div ref={out} class={`th-who ${face ? 'face' : 'thing'} ${m.sq ? 'on-sq' : ''}`} style={{ width: w + 'px', height: h + 'px', left: -w / 2 + 'px', top: -h + 'px', zIndex: m.on ? here.z : 60, '--lx': face && look && d > 24 ? ((dx / d) * turn).toFixed(2) : undefined, '--ly': face && look && d > 24 ? (dy / d).toFixed(2) : undefined }} onClick={face ? (e) => { e.stopPropagation(); tap(m.id); } : undefined}>
+  const gx = face && look && d > 24 ? (dx / d) * turn : null, gy = dy / d;
+  useEffect(() => { actorOf(out.current)?.gaze(gx === null ? null : { x: gx, y: gy }); }, [gx?.toFixed(1), gy.toFixed(1), m.on]);
+  return <div ref={out} class={`th-who ${face ? 'face' : 'thing'} ${m.sq ? 'on-sq' : ''}`} style={{ width: w + 'px', height: h + 'px', left: -w / 2 + 'px', top: -h + 'px', zIndex: m.on ? here.z : 60 }} onClick={face ? (e) => { e.stopPropagation(); tap(m.id); } : undefined}>
     {!m.back && <i class="th-shade" />}
-    <div class="th-turn" style={{ transform: `translateY(${-m.up}%) scaleX(${turn}) rotate(${m.flat ? (stand.x > g.W * 0.72 && turn > 0 ? -82 : 82) : 0}deg)` }}><div class={`th-in ${walk && m.kind !== 'pip' ? 'walks' : ''} ${prop && talk ? 'talks' : ''} ${s.scene === 'space' && m.up && !m.sq ? 'floats' : ''}`} ref={inn}>
+    <div class="th-turn" style={{ transform: `translateY(${-m.up}%) scaleX(${turn}) rotate(${m.flat ? (stand.x > g.W * 0.72 && turn > 0 ? -82 : 82) : 0}deg)` }}><div class={`th-in ${walk && prop ? 'walks' : ''} ${prop && talk ? 'talks' : ''} ${s.scene === 'space' && m.up && !m.sq ? 'floats' : ''}`} ref={inn}>
       {m.kind === 'man' ? <Man p={m.p} mood={m.mood} talk={talk} wear={m.wear} star={m.star} /> : prop ? <svg viewBox={`0 0 ${prop.w} ${prop.h}`} width={prop.w} height={prop.h}>{prop.art(m.mood)}</svg> : <Friend m={m} talk={talk} walk={walk} />}
     </div></div>
   </div>;
@@ -188,7 +189,7 @@ export function Stage({ snap: s, talk, still, w: W, h: H, lamps, lit, api, onTap
         else if (f.do === 'crowd' && !calm()) rows.current?.querySelectorAll('svg').forEach((e, i) => e.animate(f.what === 'gasp' ? [{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.080)', offset: 0.3 }, { transform: 'translateY(-10px) scale(1.080)', offset: 0.7 }, { transform: 'none' }] : [{ transform: 'none' }, { transform: `translateY(-7px) rotate(${i % 2 ? 6 : -6}deg)` }, { transform: 'none' }, { transform: `translateY(-7px) rotate(${i % 2 ? -5 : 5}deg)` }, { transform: 'none' }], { duration: f.what === 'gasp' ? 900 : 620, iterations: f.what === 'gasp' || f.what === 'aww' ? 1 : 3, delay: i * 55 }));
         else if (f.do === 'shake' && !calm()) root.current?.animate([0, -5, 5, -4, 4, -2, 0].map((x) => ({ transform: `translate(${x * Number(f.what)}px, ${-Math.abs(x) * 0.6}px)` })), { duration: 480 });
       },
-      freeze: (on) => { if (on) { held.current = root.current?.getAnimations({ subtree: true }).filter((a) => a.playState === 'running') ?? []; held.current.forEach((a) => a.pause()); } else { held.current.forEach((a) => { try { a.play(); } catch { /* it is gone */ } }); held.current = []; } },
+      freeze: (on) => { root.current?.querySelectorAll('svg.rig').forEach((e) => actorOf(e)?.hold(on)); if (on) { held.current = root.current?.getAnimations({ subtree: true }).filter((a) => a.playState === 'running') ?? []; held.current.forEach((a) => a.pause()); } else { held.current.forEach((a) => { try { a.play(); } catch { /* it is gone */ } }); held.current = []; } },
     };
   });
   const cast = Object.values(s.cast), tap = (id: string) => { orders.current[id]?.(s.cast[id].kind === 'man' ? 'hop' : 'poke'); onTap?.(id); };

@@ -7,7 +7,10 @@ import { BADGES } from '../content/badges';
 import { me, useToasts, type Toast } from '../state/store';
 import { sfx } from '../core/sound';
 import { mix } from './small';
-import { burst, calm, fly, middle, tapped, useCount } from './motion';
+import { calm, fly, middle, tapped } from './motion';
+import { burst, send } from '../anim/particles';
+import { glide, pose } from '../anim/keys';
+import { feel, HIT, mark, plop, slam } from '../anim/joy';
 
 /** A medal with a ribbon. */
 export function Medal({ icon, color, size = 74, plain }: { icon: string; color: string; size?: number; /** Without the ribbon. */ plain?: boolean }) {
@@ -25,27 +28,45 @@ function Note({ x, class: cls, wait = 0, children }: { x: Toast; class: string; 
   }, [x.id]);
   return <div ref={ref} class={`toast ${cls}`} style={wait ? `--wait:${wait}ms` : undefined}>{children}</div>;
 }
-/** The purse comes down, and what was earned flies into it from where the child tapped last. */
+/** The purse comes down, and what was earned flies into it from where the child tapped last. It gives way under each star that falls in, and counts it. */
 function Earned({ x }: { x: Toast }) {
-  const p = me(), s = x.stars ?? 0, g = x.gems ?? 0, [quiet] = useState(calm), box = useRef<HTMLSpanElement>(null), [in_, setIn] = useState(quiet), stars = useCount(in_ ? p.stars : p.stars - s, p.stars - s, 420), gems = useCount(in_ ? p.gems : p.gems - g, p.gems - g, 420);
+  const p = me(), s = x.stars ?? 0, g = x.gems ?? 0, [quiet] = useState(calm), box = useRef<HTMLSpanElement>(null), [got, setGot] = useState(quiet ? [s, g] : [0, 0]), base = useRef([p.stars - s, p.gems - g]).current;
   useEffect(() => {
-    if (quiet || !(s || g)) return; const from = { ...tapped() }, to = (k: string) => () => middle(box.current?.querySelector(k)), land = () => setIn(true);
+    if (quiet || !(s || g)) return; const from = { ...tapped() }, to = (k: string) => () => middle(box.current?.querySelector(k + ' .icon')), all = [s, g];
+    const land = (i: number, k: number, of: number) => { const e = box.current?.querySelector(i ? '.g' : '.s'); setGot((v) => v.map((n, j) => (j === i ? Math.max(n, Math.round((all[i] * k) / of)) : n))); plop(e?.querySelector('.icon'), k + 3); plop(box.current?.parentElement, k / 3); feel('slide'); if (k === of) { mark(middle(e?.querySelector('.icon')), 20); if (!i || !s) sfx('star'); } };
     const nav = document.querySelector('.nav-purse'); // on a wide screen the purse of the menu counts too
-    if (s) void fly('star', s, from, to('.s .icon'), land, 220); if (g) void fly('gem', g, { x: from.x + 14, y: from.y }, to('.g .icon'), land, s ? 380 : 220); if (nav) nav.classList.add('gets');
-    const t = setTimeout(land, 1700); return () => { clearTimeout(t); nav?.classList.remove('gets'); };
+    if (s) void fly('star', s, from, to('.s'), (k, of) => land(0, k, of), 320); if (g) void fly('gem', g, { x: from.x + 14, y: from.y }, to('.g'), (k, of) => land(1, k, of), s ? 480 : 320); if (nav) nav.classList.add('gets');
+    const t = setTimeout(() => setGot(all), 2100); return () => { clearTimeout(t); nav?.classList.remove('gets'); };
   }, []);
   const plus = [s && `${s} star${s > 1 ? 's' : ''}`, g && `${g} gem${g > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
-  return <Note x={x} class={`earned-note ${in_ ? 'in' : ''}`}>{x.text && <b>{x.text}</b>}{plus && <><span class="sr">{x.text ? ' ' : ''}{plus}</span><span ref={box} class="coins" aria-hidden="true">{s > 0 && <span class="s"><Icon n="star" size={22} class="gold" />{quiet ? `+${s}` : <>{stars}<em>+{s}</em></>}</span>}{g > 0 && <span class="g"><Icon n="gem" size={22} class="blue" />{quiet ? `+${g}` : <>{gems}<em>+{g}</em></>}</span>}</span></>}</Note>;
+  const pot = (i: number, k: string, n: string, c: string, all: number) => all > 0 && <span class={`${k} ${got[i] ? 'in' : ''}`}><Icon n={n} size={22} class={c} />{quiet ? `+${all}` : <>{base[i] + got[i]}<em key={got[i] === all ? 1 : 0}>+{got[i] || all}</em></>}</span>;
+  return <Note x={x} class="earned-note">{x.text && <b>{x.text}</b>}{plus && <><span class="sr">{x.text ? ' ' : ''}{plus}</span><span ref={box} class="coins" aria-hidden="true">{pot(0, 's', 'star', 'gold', s)}{pot(1, 'g', 'gem', 'blue', g)}</span></>}</Note>;
 }
+/** A medal falls onto its note, swings on its ribbon until it hangs still, and shines. */
 function BadgeNote({ x, wait }: { x: Toast; wait: number }) {
   const ref = useRef<HTMLSpanElement>(null), all = x.badges!.slice(0, 3).map((id) => BADGES.find((b) => b.id === id));
-  useEffect(() => { const t = setTimeout(() => { sfx('star'); burst(middle(ref.current), { n: 12, r: 74, size: 17 }); }, calm() ? 0 : wait + 520); return () => clearTimeout(t); }, []);
+  useLayoutEffect(() => {
+    const M = [...ref.current!.children], T = M.map((m, i) => { const t = wait + 430 + i * 170; slam(m, t - HIT, 2.7, i % 2 ? 40 : -40); glide(m, (k) => ({ rotate: `${(24 * (i % 2 ? -1 : 1) * (1 - k)).toFixed(1)}deg` }), { hz: 1.7, z: 0.16, delay: t + 90, early: false }); return setTimeout(() => { sfx('star'); feel('big'); mark(middle(m), 34, i === M.length - 1); plop(ref.current?.parentElement, 1); }, calm() ? 0 : t); });
+    T.push(setTimeout(() => { if (!calm()) burst(middle(ref.current), { kind: 'feather', n: 7, speed: 340 }); }, wait + 900)); return () => T.forEach(clearTimeout);
+  }, []);
   return <Note x={x} wait={wait} class="badge won"><span ref={ref} class="medals">{all.map((b, i) => <Medal key={i} icon={b?.icon ?? 'star'} color={b?.color ?? '#f5a524'} size={52} />)}</span><span class="what"><small>{x.badges!.length > 1 ? 'New badges' : 'New badge'}</small><b>{x.text}</b></span><span class="extra"><Icon n="gem" size={20} class="blue" /> +{x.gems}</span></Note>;
 }
+/** The nest rocks, twigs fly in from all sides, and it is one size bigger. */
 function LevelNote({ x, wait }: { x: Toast; wait: number }) {
   const ref = useRef<HTMLSpanElement>(null), n = +(x.text.match(/\d+/)?.[0] ?? 0), [up, setUp] = useState(calm);
-  useEffect(() => { if (up) return; const t = setTimeout(() => { setUp(true); sfx('lantern'); burst(middle(ref.current), { n: 12, r: 74, size: 17 }); }, wait + 760); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    if (up) return; const el = ref.current!, svg = el.querySelector('svg'), T = [setTimeout(() => { pose(svg, [0, -7, 8, -9, 9, 0].map((r) => ({ rotate: `${r}deg` })), 440); for (let i = 0; i < 5; i++) { const m = middle(el), a = (i / 5) * 6.28; if (m) send('leaf', 1, { x: m.x + Math.cos(a) * 84, y: m.y + Math.sin(a) * 58 }, () => middle(el), undefined, { delay: i * 0.03, size: 15 }); } sfx('lift'); }, wait + 420)];
+    T.push(setTimeout(() => { setUp(true); sfx('lantern'); feel('big'); mark(middle(el), 34, true); burst(middle(el), { kind: ['feather', 'leaf'], n: 10, speed: 360, fan: 240 }); glide(svg, (k) => ({ scale: `${(1 + 0.34 * (1 - k)).toFixed(3)} ${(1 - 0.3 * (1 - k)).toFixed(3)}` }), { hz: 3.2, z: 0.26, early: false }); plop(el.parentElement, 2); }, wait + 1240)); return () => T.forEach(clearTimeout);
+  }, []);
   return <Note x={x} wait={wait} class="badge grew"><span ref={ref} class={`nest-pic ${up ? 'up' : ''}`}><Nest /><i key={up ? 1 : 0}>{up ? n : n - 1}</i></span><span class="what"><small>Your nest grew!</small><b>{x.text}</b></span></Note>;
+}
+/** One more day in a row: a little flame flares up. It only ever says that it is nice, never that something could be lost. */
+function DaysNote({ x, wait }: { x: Toast; wait: number }) {
+  const ref = useRef<HTMLSpanElement>(null), n = parseInt(x.text), many = Math.min(7, n), [up, setUp] = useState(calm);
+  useLayoutEffect(() => {
+    if (up) return; const L = [...ref.current!.children], last = L[L.length - 1], T = L.map((e, i) => { const t = wait + 380 + i * 80 + (e === last ? 160 : 0); glide(e, (k) => ({ scale: `${k.toFixed(3)} ${(k * k).toFixed(3)}` }), { hz: 3.2, z: 0.32, delay: t }); return setTimeout(() => { if (e !== last) { feel('slide'); return; } setUp(true); sfx('lantern'); feel('good'); const m = middle(e); burst(m, { kind: 'ember', n: 14, speed: 210, dir: -90, fan: 120 }); burst(m, { kind: 'ring', n: 1, size: 96, colors: ['#ffb347'] }); plop(ref.current?.parentElement, 1); }, t); }); return () => T.forEach(clearTimeout);
+  }, []);
+  return <Note x={x} wait={wait} class={`badge days ${up ? 'up' : ''}`}><span ref={ref} class="flames" aria-hidden="true">{Array.from({ length: many }, (_, i) => <span key={i}><Icon n="fire" size={i === many - 1 ? 40 : 20} /></span>)}</span><span class="what"><small>Lovely to see you!</small><b>{x.text}</b></span></Note>;
 }
 export function Toasts() {
   const t = useToasts(), waits = useRef(new Map<number, number>()).current;
@@ -54,5 +75,5 @@ export function Toasts() {
   // When the note above has left, the one below glides up.
   const home = useRef<HTMLDivElement>(null), tops = useRef(new WeakMap<Element, number>()).current;
   useLayoutEffect(() => { for (const el of home.current!.querySelectorAll<HTMLElement>('.toast:not([aria-hidden])')) { const y = el.offsetTop, was = tops.get(el); tops.set(el, y); if (was !== undefined && was !== y && !calm()) el.animate([{ translate: `0 ${was - y}px` }, { translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.3, .9, .4, 1)' }); } });
-  return <div ref={home} class="toasts" aria-live="polite">{t.map((x) => { const wait = waits.get(x.id)!; return x.kind === 'badge' ? <BadgeNote key={x.id} x={x} wait={wait} /> : x.kind === 'level' ? <LevelNote key={x.id} x={x} wait={wait} /> : <Earned key={x.id} x={x} />; })}</div>;
+  return <div ref={home} class="toasts" aria-live="polite">{t.map((x) => { const wait = waits.get(x.id)!; return x.kind === 'badge' ? <BadgeNote key={x.id} x={x} wait={wait} /> : x.kind === 'level' ? <LevelNote key={x.id} x={x} wait={wait} /> : x.kind === 'days' ? <DaysNote key={x.id} x={x} wait={wait} /> : <Earned key={x.id} x={x} />; })}</div>;
 }

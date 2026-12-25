@@ -16,15 +16,12 @@
 }
 /* A tablet on its side has no room for the menu beside a board. The arrow leads back to it, as on a phone. */
 @media (min-width: 900px) and (max-width: 1279px) and (orientation: landscape) { .app.focus { --nav: 0px; grid-template-columns: minmax(0, 1fr); } .app.focus .tabs { display: none; } }
-@media (min-width: 900px) and (max-width: 1100px) and (min-height: 600px) and (orientation: landscape) { .side .pip { flex-direction: column; gap: 14px; } .side .pip .bubble { width: 100%; flex: none; } .side .pip .bubble::before { left: 30px; top: -10px; border: 10px solid transparent; border-bottom-color: #fff; border-top: 0; } }
 
 /* ---- a tablet that stands up: Pip is big and stands on the grass, everything he says and asks is beside him ---- */
 @media (min-width: 700px) and (min-height: 860px) and (orientation: portrait) {
-  .app.focus { --bw: min(100vw - 28px, 100dvh - 470px); --face: 128px; } .focus .page { padding: 8px 14px 14px; } .focus .top h1 { font-size: 1.5rem; } .focus .count { font-size: 1.15rem; padding: 8px 16px 5px; }
+  .app.focus { --bw: min(100vw - 28px, 100dvh - 470px); } .focus .page { padding: 8px 14px 14px; } .focus .top h1 { font-size: 1.5rem; } .focus .count { font-size: 1.15rem; padding: 8px 16px 5px; }
   .focus .duo > .board-frame, .match .table { width: min(100%, var(--bw)); min-width: 0; } .focus .duo:not(.solo) > .side { width: min(100%, var(--bw)); max-width: none; gap: 14px; padding: 6px 0 0; }
-  .focus .duo:not(.solo, .match) > .side:has(> .pip) { padding-left: calc(var(--face) + 18px); min-height: calc(var(--face) + 20px); } .focus .duo:not(.solo, .match) > .side > .pip { position: relative; margin-left: calc(var(--face) * -1 - 18px); padding-left: calc(var(--face) + 18px); } .focus .duo:not(.solo, .match) > .side > .pip > .pip-face { position: absolute; left: 0; top: 0; width: var(--face); }
   .focus .side .bubble { font-size: 1.28rem; padding: 15px 52px 15px 20px; } .focus .side .bubble::before { top: 36px; } .focus .side :is(.q, .found, .tray, .turn) { font-size: 1.2rem; } .focus .side .option { font-size: 1.22rem; padding: 14px 20px 12px; min-height: 58px; } .focus .side .btn { font-size: 1.16rem; min-height: 52px; } .focus .side .btn.big { font-size: 1.36rem; min-height: 64px; min-width: 170px; }
-  .focus .side > :is(.btn.big, .row:has(> .btn.big)) { position: sticky; bottom: 14px; z-index: 3; justify-self: start; }
   .story:has(> .cover) { justify-content: center; gap: 22px; } .cover .versus > svg { width: 150px; height: 150px; } .cover .endline { font-size: 1.7rem; } .story:has(> .cover) .bubble, .story > .takeaway { font-size: 1.28rem; } .story > .row.center .btn { font-size: 1.3rem; padding: 15px 26px 12px; }
   .welcome-box { zoom: 1.3; } .quizbig { padding-top: 14vh; gap: 40px; } .bigsq { font-size: 8rem; padding: 26px 44px 14px; } .lightdark { width: 220px; height: 160px; font-size: 2.1rem; }
   .focus .duo.solo { padding-top: 13vh; max-width: 660px; margin: 0 auto; } .duo.solo > .side { max-width: none; gap: 18px; } .duo.solo .pip-face { width: 150px; } .focus .duo.solo > .side > .btn.big { justify-self: center; position: static; }
@@ -35,15 +32,12 @@
   .focus .side .options { gap: 10px; } .page.game > .bar { width: min(100%, var(--bw)); align-self: center; }
 }
 
-/* Once it is answered, the question makes room for the way on. */
-@media (orientation: portrait) { .step .side:has(.option.yes) > .q { display: none; } }
 /* The purse comes down over the title, so the title steps aside for it. */
 .top h1 { transition: opacity .2s; } @media (max-width: 719px) { #app:has(.toast:not(.away, .badge)) .focus .top h1 { opacity: 0; } }
 
 /* ---- a phone: the way on is as wide as the page everywhere, and what is said uses the whole bubble ---- */
 @media (max-width: 719px) and (orientation: portrait) {
-  .side > .row > .btn.big { flex: 1 1 auto; }
-  :is(.solver, .ask, .riddle) .bubble { padding: 10px 13px; min-height: 54px; } :is(.solver, .ask, .riddle) .bubble > p { width: 100%; } :is(.solver, .ask, .riddle) .bubble > p::before { content: ''; float: right; width: 34px; height: 30px; }
+  :is(.side, .acts) > .row > .btn.big { flex: 1 1 auto; }
 }
 
 /* ---- how it ended: two nests high up in the trees ---- */
