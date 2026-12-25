@@ -16,7 +16,7 @@ function ac() {
   } catch { return null; }
 }
 /** Before the first touch a browser keeps still, and would play everything it was given later, all at once. So wait a moment for it to wake up, or let the sound go. */
-function awake(f: () => void) {
+export function awake(f: () => void) {
   const c = ac(); if (!c) return; if (c.state === 'running') { f(); return; }
   const from = performance.now(), on = () => { if (c.state !== 'running') return; c.removeEventListener('statechange', on); if (performance.now() - from < 300) f(); };
   c.addEventListener('statechange', on); setTimeout(() => c.removeEventListener('statechange', on), 400);
@@ -25,22 +25,22 @@ function awake(f: () => void) {
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) void ctx.suspend().catch(() => {}); else void ctx.resume().catch(() => {}); });
 /** No two sounds are quite the same. */
 const vary = (x: number, by = 0.03) => x * (1 + (Math.random() * 2 - 1) * by), any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-function tone(f: number, at: number, len: number, vol: number, slide = 1, type: OscillatorType = 'sine', rise = 0.004) {
+export function tone(f: number, at: number, len: number, vol: number, slide = 1, type: OscillatorType = 'sine', rise = 0.004) {
   const c = ac(); if (!c) return; const t = c.currentTime + Math.max(0, at), o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + len);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
 }
 /** A wooden bar struck with a soft stick. */
-function bar(f: number, at: number, len = 0.5, vol = 0.16) { tone(f, at, len, vol); tone(f * 3.98, at, len * 0.22, vol * 0.2); tone(f * 0.5, at, len * 0.5, vol * 0.18); }
+export function bar(f: number, at: number, len = 0.5, vol = 0.16) { tone(f, at, len, vol); tone(f * 3.98, at, len * 0.22, vol * 0.2); tone(f * 0.5, at, len * 0.5, vol * 0.18); }
 /** Air: a brush, a slide, a puff. The pitch of the noise goes from f to g. */
-function air(at: number, len: number, f: number, g: number, vol: number, q = 0.9, rise = 0.4) {
+export function air(at: number, len: number, f: number, g: number, vol: number, q = 0.9, rise = 0.4) {
   const c = ac(); if (!c) return; const t = c.currentTime + Math.max(0, at), s = c.createBufferSource(), b = c.createBiquadFilter(), v = c.createGain(); s.buffer = hiss;
   b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(g, t + len);
   v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(vol, t + len * rise); v.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(b).connect(v).connect(out); s.start(t, Math.random() * 0.5, len + 0.02);
 }
 /** A piece set down on a wooden board. Low for the heavy ones. */
-function wood(at: number, hz: number, vol = 1) { const f = vary(hz, 0.05); air(at, 0.035, f * 5.5, f * 3.5, 0.5 * vol, 1.1, 0.05); tone(f * 1.5, at, 0.09, 0.3 * vol, 0.62, 'sine', 0.002); tone(f * 2.7, at, 0.04, 0.07 * vol, 0.9, 'triangle', 0.002); }
+export function wood(at: number, hz: number, vol = 1) { const f = vary(hz, 0.05); air(at, 0.035, f * 5.5, f * 3.5, 0.5 * vol, 1.1, 0.05); tone(f * 1.5, at, 0.09, 0.3 * vol, 0.62, 'sine', 0.002); tone(f * 2.7, at, 0.04, 0.07 * vol, 0.9, 'triangle', 0.002); }
 const WEIGHT = [230, 300, 262, 248, 205, 186, 168];
 
 /** What the board shows now, told by the board itself (see ui/boardfx.ts), so that the sound comes when the piece lands. */
@@ -108,6 +108,11 @@ let turn = 0;
 let held: SpeechSynthesisUtterance[] = [];
 const speak = (u: SpeechSynthesisUtterance) => { held = [...held.slice(-40), u]; speechSynthesis.speak(u); };
 const stop = () => { turn++; held = []; speechSynthesis.cancel(); };
+/** For the theatre: every actor has an own voice. `at` hears how many letters were read, where the browser tells it. */
+export function tell(text: string, pitch: number, rate: number, on: { start: () => void; at: (letters: number) => void; done: () => void }) {
+  if (!canSpeak) return; stop(); const me = turn, u = utter(text); u.pitch = pitch; u.rate = rate; const mine = (f: () => void) => () => { if (me === turn) f(); };
+  u.onstart = mine(on.start); u.onend = u.onerror = mine(on.done); u.onboundary = (e) => { if (me === turn) on.at(e.charIndex); }; speak(u);
+}
 export function say(text: string) { if (!canSpeak) return; stop(); speak(utter(text)); }
 /** Reads a question and then each answer. `at` hears which answer is being read, so it can light up. */
 export function sayList(text: string, list: string[], at: (i: number) => void) {

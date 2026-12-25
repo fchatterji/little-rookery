@@ -9,14 +9,14 @@ export type Mood = 'happy' | 'think' | 'cheer' | 'oops' | 'sad' | 'sleep';
 
 // ---- parts ----
 /** A part that turns or stretches around the point `o`. */
-const P = ({ c, o = [60, 92], children }: { c: string; o?: [number, number]; children: ComponentChildren }) => <g class={c} style={{ transformOrigin: `${o[0]}px ${o[1]}px` }}>{children}</g>;
-interface Face {
+export const P = ({ c, o = [60, 92], children }: { c: string; o?: [number, number]; children: ComponentChildren }) => <g class={c} style={{ transformOrigin: `${o[0]}px ${o[1]}px` }}>{children}</g>;
+export interface Face {
   x: [number, number]; y: number; r?: number; /** White around the pupil: radius. */ white?: number; /** Lines around closed eyes and brows, where the fur is dark. */ line?: string;
   /** How far above the eye the brow sits. */ brow?: number; /** Brows that are always there. */ brows?: boolean; slit?: boolean; shape?: (x: number, k: number) => ComponentChildren;
   /** Middle, height, half the width and the bend of the mouth. */ mouth?: [number, number, number, number]; lips?: string; own?: (m: Mood) => ComponentChildren; blush?: [number, number, number];
 }
-const pen = (c: string, w = 2.8) => ({ fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const);
-function Eyes({ f, m }: { f: Face; m: Mood }) {
+export const pen = (c: string, w = 2.8) => ({ fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const);
+export function Eyes({ f, m }: { f: Face; m: Mood }) {
   const r = f.r ?? 5, c = f.line ?? INK, w = f.white ?? r * 1.25;
   if (m === 'cheer' || m === 'sleep') return <g {...pen(c, 3.2)}>{f.x.map((x) => <path d={m === 'cheer' ? `M${x - w} ${f.y + w * 0.4}q${w}-${w * 1.6} ${w * 2} 0` : `M${x - w} ${f.y}q${w} ${w * 1.1} ${w * 2} 0`} />)}</g>;
   const p = m === 'oops' ? 0.82 : m === 'sad' ? 1.06 : 1;
@@ -24,13 +24,13 @@ function Eyes({ f, m }: { f: Face; m: Mood }) {
     {f.shape ? f.shape(x, k) : f.white && <circle cx={x} cy={f.y} r={f.white * (m === 'oops' ? 1.1 : 1)} fill="#fff" stroke={INK} stroke-width="2.500" />}
     <g class="c-pup">{f.slit ? <ellipse cx={x} cy={f.y} rx={m === 'oops' ? 1.6 : m === 'happy' ? 2.3 : 2.8} ry={r} fill={INK} /> : <circle cx={x} cy={f.y} r={r * p} fill={INK} />}<circle cx={x + r * 0.3} cy={f.y - r * 0.36} r={f.slit ? 1.2 : r * 0.34} fill="#fff" />{m === 'sad' && !f.slit && <circle cx={x - r * 0.35} cy={f.y + r * 0.4} r={r * 0.24} fill="#fff" />}</g></P>)}</>;
 }
-function Brows({ f, m }: { f: Face; m: Mood }) {
+export function Brows({ f, m }: { f: Face; m: Mood }) {
   if (!f.brows && (m === 'happy' || m === 'cheer' || m === 'sleep')) return null;
   const y = f.y - (f.brow ?? (f.white ?? f.r ?? 5) + 5), [a, b] = f.x, w = 6;
   const d = m === 'think' ? `M${a - w} ${y + 1}q${w}-2 ${w * 2} 0M${b - w} ${y - 3}q${w}-5 ${w * 2}-1` : m === 'oops' ? `M${a - w} ${y}q${w - 1}-5 ${w * 2} -3M${b + w} ${y}q${1 - w}-5 ${-w * 2} -3` : m === 'sad' ? `M${a - w} ${y + 2}q${w}-1 ${w * 2}-5M${b + w} ${y + 2}q${-w}-1 ${-w * 2}-5` : `M${a - w} ${y + 1}q${w}-4 ${w * 2} 0M${b - w} ${y + 1}q${w}-4 ${w * 2} 0`;
   return <path class="c-brow" d={d} {...pen(f.line ?? INK)} />;
 }
-function Mouth({ f, m }: { f: Face; m: Mood }) {
+export function Mouth({ f, m }: { f: Face; m: Mood }) {
   if (f.own) return <>{f.own(m)}</>; if (!f.mouth) return null;
   const [x, y, w, d] = f.mouth, c = f.lips ?? INK, h = Math.max(7, w * 0.95);
   const open = <g><path d={`M${x - w} ${y - 1}q${w} ${d * 0.5} ${w * 2} 0q0 ${h} ${-w} ${h}t${-w} ${-h}z`} fill="#7c2438" stroke={c} stroke-width="2" stroke-linejoin="round" /><ellipse cx={x} cy={y + h * 0.72} rx={w * 0.5} ry={h * 0.2} fill="#f2748a" /></g>;
@@ -127,13 +127,13 @@ const A: Record<string, Animal> = {
     front: () => <P c="x-flame" o={[60, 84]}><path d="M60 82q22 6 14 30-4-6-7-4 0 8-7 12-7-4-7-12-3-2-7 4-8-24 14-30z" fill="#ff9a3c" /><path d="M60 88q11 5 7 18-3-3-7 6-4-9-7-6-4-13 7-18z" fill="#ffe27a" /></P> },
 };
 /** One of the friends. `mood` changes face and posture, `talk` moves the mouth, `bare` leaves out the coloured tile so that it can stand in a scene. Whoever jumps may look out over the top of the tile. */
-export function Critter({ kind, size = 72, round = true, class: cls, mood = 'happy', talk, bare }: { kind: string; size?: number | string; round?: boolean; class?: string; mood?: Mood; talk?: boolean; bare?: boolean }) {
+export function Critter({ kind, size = 72, round = true, class: cls, mood = 'happy', talk, bare, wear }: { kind: string; size?: number | string; round?: boolean; class?: string; mood?: Mood; talk?: boolean; bare?: boolean; /** Something on the head, for the theatre. */ wear?: ComponentChildren }) {
   const a = A[kind] ?? A.ladybird, f = a.face, ref = useSeen<SVGSVGElement>();
   return (
     <svg ref={ref} viewBox="0 0 120 120" width={size} height={size} class={`rig ${kind} m-${mood} ${bare ? 'bare' : ''} ${wee(size)} ${cls ?? ''}`} data-cast="" data-habit={mood === 'happy' || mood === 'think' ? a.habit : undefined} data-poke={a.poke} data-sleep={mood === 'sleep' ? '' : undefined} data-talk={talk ? '' : undefined} aria-hidden="true" style={{ ...(round && !bare ? { overflow: 'visible', clipPath: 'inset(-36% 0 0 round 0 0 28% 28%)' } : {}), flex: 'none', display: 'block', '--neck': a.neck ? `${a.neck[0]}px ${a.neck[1]}px` : undefined }}>
       {!bare && <><rect width="120" height="120" rx={round ? 33.6 : 0} fill={a.bg} /><circle cx="60" cy="76" r="54" fill="#fff" opacity=".16" /></>}
       <g class="c-all"><g class="c-turn">{a.back?.()}<g class="c-body">{a.body()}</g>
-        <g class="c-head"><g class="c-nod"><g class="c-bob">{a.head()}{f.blush && <Blush at={f.blush} />}<Eyes f={f} m={mood} /><Brows f={f} m={mood} /><Mouth f={f} m={mood} />{a.over?.(mood)}</g></g></g>
+        <g class="c-head"><g class="c-nod"><g class="c-bob">{a.head()}{f.blush && <Blush at={f.blush} />}<Eyes f={f} m={mood} /><Brows f={f} m={mood} /><Mouth f={f} m={mood} />{a.over?.(mood)}{wear}</g></g></g>
         {a.front?.()}{a.arms && <Arms {...a.arms} />}</g><Air f={f} m={mood} /></g>
     </svg>
   );
@@ -192,7 +192,7 @@ export const SCENES: { id: string; name: string; cost: number; draw: () => Compo
 ];
 const BIRD: Face = { x: [45, 76], y: 48, r: 6, brow: 11 };
 /** Pip, and every player's own bird. Without the round picture it stands on its own feet, and can walk and fly. */
-export function Bird({ outfit, size = 96, round = true, mood = 'happy', class: cls, talk, move }: { outfit: Outfit; size?: number | string; round?: boolean; mood?: Mood; class?: string; talk?: boolean; move?: 'walk' | 'fly' }) {
+export function Bird({ outfit, size = 96, round = true, mood = 'happy', class: cls, talk, move, wear }: { outfit: Outfit; size?: number | string; round?: boolean; mood?: Mood; class?: string; talk?: boolean; move?: 'walk' | 'fly'; wear?: ComponentChildren }) {
   const b = BODIES.find((x) => x.id === outfit.body) ?? BODIES[0], ref = useSeen<SVGSVGElement>();
   const get = (l: Wear[], id: string) => (l.find((x) => x.id === id) ?? l[0]).draw();
   const bg = SCENES.find((x) => x.id === outfit.bg) ?? SCENES[0], pale = b.id === 'snow' ? '#a9bccc' : '';
@@ -209,7 +209,7 @@ export function Bird({ outfit, size = 96, round = true, mood = 'happy', class: c
           <g class="c-cheek" fill="#ff8a7a"><ellipse cx="39" cy="63" rx="5" ry="3.200" /><ellipse cx="82" cy="63" rx="5" ry="3.200" /></g>
           <Eyes f={BIRD} m={mood} /><Brows f={BIRD} m={mood} />
           <path d="M51 60h19l-5 14h-9z" fill="#7c2438" /><P c="c-low" o={[60, 62]}><path d="M50 61q10.500 7 21 0L60.500 77z" fill="#d98a1c" stroke="#b8730d" stroke-width="2" stroke-linejoin="round" /></P><path d="M47 59q13-8 27 0-5 7-13.500 9.500Q52 66 47 59z" fill="#f2a530" stroke="#b8730d" stroke-width="2" stroke-linejoin="round" />
-          <g class="w-eyes" key={'e' + outfit.eyes}>{get(GLASSES, outfit.eyes)}</g><g class="w-hat" key={'h' + outfit.hat}>{get(HATS, outfit.hat)}</g><Air f={BIRD} m={mood} /></g></g></g>
+          <g class="w-eyes" key={'e' + outfit.eyes}>{get(GLASSES, outfit.eyes)}</g><g class="w-hat" key={'h' + outfit.hat}>{get(HATS, outfit.hat)}{wear}</g><Air f={BIRD} m={mood} /></g></g></g>
         <g class="w-neck" key={'n' + outfit.neck}>{get(NECKS, outfit.neck)}</g>
         {[0, 1].map((k) => <P c={`c-arm ${k ? 'r' : 'l'}`} o={[k ? 89 : 31, 88]}><P c="c-wave" o={[k ? 89 : 31, 88]}><g transform={k ? 'translate(120 0) scale(-1 1)' : undefined}><path d="M34 84Q14 92 14 116q0 7 7 5 16-6 20-28z" fill={b.s} /><path d="M20 113q8-5 12-14M17 105q8-4 12-10" {...pen(b.f, 2.4)} opacity=".6" /></g></P></P>)}
       </g></g></g>
