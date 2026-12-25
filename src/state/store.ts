@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Chess } from '../core/chess';
 import { lessonById } from '../content/lessons';
+import { MOVED } from '../content/moved';
 import { noteMs } from '../core/pace';
 import { sayNext } from '../core/sound';
 
 export interface Outfit { body: string; hat: string; eyes: string; neck: string; bg: string }
 export interface SavedGame {
   id: string; date: number; bot: string; variant: string; start: string; moves: string[]; me: 0 | 1;
-  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number;
+  result: 'win' | 'loss' | 'draw' | null; reason?: string; helped?: boolean; coach?: boolean; accuracy?: number; opening?: string;
 }
+/** A moment from the child's own game, to try again as a puzzle. `ok` are the good moves, the best one first. */
+export interface Own { id: string; fen: string; ok: string[]; ask: string; tell: string; bot: string; date: number; done?: number }
 export interface Day { sec: number; puzzles: number; lessons: number; games: number; training: number }
-/** `v` is missing in saves from before steps were added to some lessons. */
+/** `v` is the shape the lessons had, see SHAPE. It is missing in the oldest saves. */
 export interface Place { id: string; i: number; slips: number; v?: number }
 export interface Profile {
   id: string; name: string; created: number;
@@ -19,6 +22,8 @@ export interface Profile {
   lessons: Record<string, number>; // best stars per lesson
   tests: Record<string, number>; // rank id -> date passed
   worlds: number[]; // puzzles solved in each world (0-30)
+  riddles: Record<string, [number, number]>; // kind -> solved without help, tried
+  tale: number; // 1 when the story of the journey has begun for this child
   rating: number; solved: number; tried: number;
   themes: Record<string, [number, number]>; // code -> solved, tried
   seen: string[]; missed: string[];
@@ -32,7 +37,9 @@ export interface Profile {
   egg: string; // last day an egg was hatched
   positions: { name: string; fen: string }[];
   words: string[]; reviews: number; bestStreak: number;
+  opens: Record<string, number>; mine: Own[]; // openings met and how often they were played, own missed chances
   place: Place | null; // where a lesson was left
+  warm: Record<string, string>; warmDay: string; // when each lesson last came up in a warm-up, and the day of the last one
   set: { sound: boolean; voice: boolean; coords: boolean; dots: boolean; calm: boolean };
 }
 export interface Save { v: 1; profiles: Profile[]; active: string | null; limit: number; extra: Record<string, number>; installHint: boolean }
@@ -47,46 +54,51 @@ export function newProfile(name: string, body: string, startRank: number, voice:
   return {
     id: Math.random().toString(36).slice(2, 9), name, created: Date.now(),
     outfit: { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' }, owned: [], board: 'meadow', pieces: 'storybook',
-    startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: [0, 0, 0, 0, 0, 0, 0, 0],
-    rating: [380, 480, 620, 800, 1000, 1200][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
+    startRank, stars: 0, gems: 20, lessons: {}, tests: {}, worlds: Array(12).fill(0), riddles: {}, tale: 0,
+    rating: [380, 480, 620, 800, 1000, 1200, 1400][startRank] ?? 380, solved: 0, tried: 0, themes: {}, seen: [], missed: [], daily: {},
     bestRace: 0, raceWins: 0, bestSurvival: 0, bots: {}, games: [], current: null, gym: {}, vision: {}, days: {}, badges: {}, egg: '',
-    positions: [], words: [], reviews: 0, bestStreak: 0, place: null,
+    positions: [], words: [], reviews: 0, bestStreak: 0, opens: {}, mine: [], place: null, warm: {}, warmDay: '',
     set: { sound: true, voice, coords: true, dots: true, calm: false },
   };
 }
 
 function isProfile(p: any): p is Profile { return p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.stars === 'number' && p.outfit && p.set; }
+/** The present shape of the lessons. `MOVED` says where each step of an older shape went. */
+export const SHAPE = 3;
 /** Lessons can grow. An older save then points at the wrong step, so find the one the child had reached. */
 export function movePlace(x: Place): Place | null {
-  const l = lessonById(x.id); if (!l || typeof x.i !== 'number') return null;
-  return { id: x.id, i: Math.max(0, Math.min(l.steps.length - 1, x.v ? x.i : l.was?.[x.i] ?? x.i)), slips: Number(x.slips) || 0, v: 2 };
+  const l = lessonById(x.id); if (!l || typeof x.i !== 'number') return null; const from = Number(x.v) || 1;
+  return { id: x.id, i: Math.max(0, Math.min(l.steps.length - 1, from >= SHAPE ? x.i : MOVED[from - 1]?.[x.id]?.[x.i] ?? x.i)), slips: Number(x.slips) || 0, v: SHAPE };
 }
 const opens = (fen: unknown) => { try { return typeof fen === 'string' && !!new Chess(fen); } catch { return false; } };
 const isGame = (g: any) => g && typeof g.id === 'string' && opens(g.start) && Array.isArray(g.moves) && g.moves.every((m: unknown) => typeof m === 'string') && (g.me === 0 || g.me === 1);
 /** Fill in anything missing, so old saves and hand-edited backups still open. */
 function repair(raw: any): Save {
-  const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); if (!s.extra || typeof s.extra !== 'object') s.extra = {};
+  const s: Save = { ...blank, ...(raw ?? {}) }; s.limit = Math.max(0, Number(s.limit) || 0); s.extra = Object.fromEntries(Object.entries(s.extra ?? {}).filter(([k, v]) => k.endsWith(today()) && typeof v === 'number')); // minutes added today
   s.profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter(isProfile).map((p) => {
     const d = newProfile(p.name, p.outfit.body, 0, false);
     // A field of the wrong kind gets its starting value; the rest of the profile is kept.
     const kind = (x: unknown) => (Array.isArray(x) ? 'list' : typeof x); const q: any = { ...p };
     for (const k of Object.keys(d) as (keyof Profile)[]) if (k === 'current' || k === 'place' ? q[k] !== null && kind(q[k]) !== 'object' : q[k] === null || kind(q[k]) !== kind(d[k])) q[k] = d[k];
     q.place = q.place && movePlace(q.place); q.games = q.games.filter(isGame); if (q.current && !isGame(q.current)) q.current = null;
-    for (const [k, len] of [['bots', 3], ['themes', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
+    for (const [k, len] of [['bots', 3], ['themes', 2], ['riddles', 2]] as const) for (const [x, v] of Object.entries(q[k])) if (!(Array.isArray(v) && v.length === len && v.every((n) => typeof n === 'number'))) delete q[k][x];
     for (const [x, v] of Object.entries(q.days)) if (/^\d{4}-\d\d-\d\d$/.test(x) && v && typeof v === 'object') q.days[x] = { ...emptyDay(), ...v }; else delete q.days[x];
-    q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
-    q.startRank = Math.max(0, Math.min(5, Math.floor(q.startRank) || 0));
+    q.positions = q.positions.filter((x: any) => x && typeof x.name === 'string' && opens(x.fen)); q.mine = q.mine.filter((x: any) => x && opens(x.fen) && Array.isArray(x.ok) && x.ok.length); for (const k of ['seen', 'missed', 'words', 'owned']) q[k] = q[k].filter((x: unknown) => typeof x === 'string');
+    q.startRank = Math.max(0, Math.min(6, Math.floor(q.startRank) || 0));
     return { ...q, outfit: { ...d.outfit, ...p.outfit }, set: { ...d.set, ...p.set }, worlds: d.worlds.map((_, i) => Math.max(0, Math.min(30, Number(p.worlds?.[i]) || 0))) };
   });
   if (!s.profiles.some((p) => p.id === s.active)) s.active = null;
   return s;
 }
-let save: Save;
-/** The last save that opened fine is kept as a spare. If the main one is damaged, the spare is used. */
+let save: Save, seen: string | null = null; // `seen` is the text that was last read or written here
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const parse = (t: string | null) => { try { const x = JSON.parse(t || 'null'); return x && typeof x === 'object' ? x : null; } catch { return null; } };
+/** The last save that opened fine is kept as a spare. Whatever is damaged in the main one, all of it or one player, comes from the spare. */
 function open(): Save {
-  let raw: string | null = null; try { raw = localStorage.getItem(KEY); } catch { return repair(null); }
-  if (raw) try { const s = repair(JSON.parse(raw)); if (s.profiles.length) try { localStorage.setItem(COPY, raw); } catch { /* no room for a spare */ } return s; } catch { /* damaged: try the spare */ }
-  try { return repair(JSON.parse(localStorage.getItem(COPY) || 'null')); } catch { return repair(null); }
+  seen = read(KEY); const raw = parse(seen), s = repair(raw), bad: any[] | null = Array.isArray(raw?.profiles) ? raw.profiles.filter((p: any) => !isProfile(p)) : null;
+  if (bad && !bad.length) { if (s.profiles.length) try { localStorage.setItem(COPY, seen!); } catch { /* no room for a spare */ } return s; }
+  const spare = repair(parse(read(COPY))); if (!bad) return spare;
+  s.profiles.push(...spare.profiles.filter((p) => !s.profiles.some((q) => q.id === p.id) && bad.some((b) => typeof b?.id !== 'string' || b.id === p.id))); return s;
 }
 save = open();
 
@@ -94,7 +106,7 @@ const subs = new Set<() => void>();
 let timer = 0;
 export let storageOk = true;
 function flush() {
-  clearTimeout(timer); timer = 0; const was = storageOk, text = JSON.stringify(save);
+  clearTimeout(timer); timer = 0; const was = storageOk, text = JSON.stringify(save); seen = text;
   try { localStorage.setItem(KEY, text); storageOk = true; } catch { try { localStorage.removeItem(COPY); localStorage.setItem(KEY, text); storageOk = true; } catch { storageOk = false; } }
   if (was !== storageOk) subs.forEach((f) => f());
 }
@@ -103,8 +115,12 @@ function changed() { subs.forEach((f) => f()); if (!timer) timer = window.setTim
 const flushIfNew = () => { if (timer) flush(); };
 window.addEventListener('pagehide', flushIfNew);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushIfNew(); });
-// Another tab saved: take its version so two tabs don't overwrite each other. Each tab keeps its own player.
-window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { try { const mine = save.active; save = repair(JSON.parse(e.newValue)); if (mine && save.profiles.some((p) => p.id === mine)) save.active = mine; subs.forEach((f) => f()); } catch { /* ignore */ } } });
+/** Another tab saved: take its version so two tabs don't overwrite each other. Each tab keeps its own player. */
+function take(text: string | null) { const raw = parse(text); if (!raw || text === seen) return; seen = text; const mine = save.active; save = repair(raw); if (mine && save.profiles.some((p) => p.id === mine)) save.active = mine; subs.forEach((f) => f()); }
+window.addEventListener('storage', (e) => { if (e.key === KEY) take(e.newValue); });
+// A tab that slept, or a page the back button brought back, has missed what the others saved.
+const wake = () => { if (!document.hidden && !timer) take(read(KEY)); };
+document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
 
 export const getSave = () => save;
 export function updateSave(f: (s: Save) => void) { f(save); changed(); }
@@ -161,7 +177,10 @@ export function mergeNotes(list: Note[]): Note[] {
   const big = B.length ? [{ kind: 'badge' as const, text: B.length > 3 ? `${B[0].text}, ${B[1].text} and ${B.length - 2} more` : B.map((t) => t.text).join(', '), gems: sum(B, 'gems'), badges: B.flatMap((t) => t.badges ?? []) }] : [];
   return [...small, ...big, ...of('level').slice(-1)];
 }
-export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, 0); }
+let calmTill = 0;
+/** The end of a game is a big moment of its own. What was earned with it is told a little later. */
+export const holdNotes = (ms: number) => { calmTill = Date.now() + ms; };
+export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, Math.max(0, calmTill - Date.now())); }
 const shown = new Set<number>();
 function show() {
   for (const x of upNow()) if (!shown.has(x.id)) {

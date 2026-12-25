@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import { Component, type ComponentChildren } from 'preact';
 
 interface Paint { f: string; s: string; o: string; e: string } // fill, shade, outline, extra (trim)
 export interface PieceSet { id: string; name: string; shape: 'round' | 'block'; face?: boolean; w: Paint; b: Paint; cost: number }
@@ -26,7 +26,7 @@ function Round({ k, c }: { k: number; c: Paint }): ComponentChildren {
       <path d="M31 78q0-14 10-23 5-5 4-9-8 7-14 9-8 2-10-5-1-5 5-10l12-15q3-6 9-8l3-8 7 7q20 3 22 30 1 17-8 32z" fill={c.f} />
       <path d="M62 19q16 7 17 27 1 17-8 32H58q12-14 11-32-1-16-9-28z" fill={c.s} stroke="none" />
       <path d="M31 78q0-14 10-23 5-5 4-9-8 7-14 9-8 2-10-5-1-5 5-10l12-15q3-6 9-8l3-8 7 7q20 3 22 30 1 17-8 32z" fill="none" />
-      <path d="M58 21q12 10 12 30" stroke={c.e} stroke-width="4" fill="none" /><circle cx="44" cy="32" r="3.2" fill={c.o} stroke="none" /><path d="M26 47l4-2" />{foot(c)}</>;
+      <path d="M58 21q12 10 12 30" stroke={c.e} stroke-width="4" fill="none" /><path d="M52 20l4-6 5 7" fill={c.f} /><circle class="eye" cx="44" cy="32" r="3.4" fill={c.o} stroke="none" /><circle cx="45" cy="31" r="1.1" fill="#fff" stroke="none" /><path d="M26 47l4-2" />{foot(c)}</>;
     case 3: return <>
       <path d="M36 78q9-8 8-20h12q-1 12 8 20z" fill={c.f} /><path d="M53 58h3q-1 12 8 20H54z" fill={c.s} stroke="none" /><path d="M36 78q9-8 8-20h12q-1 12 8 20z" fill="none" />{foot(c)}
       <path d="M50 17q19 15 19 29 0 13-19 13T31 46q0-14 19-29z" fill={c.f} /><path d="M52 19q17 14 17 27 0 12-15 13 12-18-2-40z" fill={c.s} stroke="none" /><path d="M50 17q19 15 19 29 0 13-19 13T31 46q0-14 19-29z" fill="none" />
@@ -50,30 +50,37 @@ function Block({ k, c }: { k: number; c: Paint }): ComponentChildren {
   const body = (d: string, sh: string) => <><path d={d} fill={c.f} /><path d={sh} fill={c.s} stroke="none" /><path d={d} fill="none" /></>;
   switch (k) {
     case 1: return <>{base}{body('M36 74V48h28v26z', 'M55 48h9v26h-9z')}<circle cx="50" cy="36" r="13" fill={c.e} /></>;
-    case 2: return <>{base}{body('M36 74V56L22 50l4-14 18-20 6-6 4 8q18 4 18 26v30z', 'M56 18q16 6 16 26v30H60V44q0-14-6-22z')}<circle cx="44" cy="32" r="4" fill={c.o} stroke="none" /><path d="M64 26v12M66 44v12" stroke={c.e} stroke-width="5" /></>;
+    case 2: return <>{base}{body('M36 74V56L22 50l4-14 18-20 6-6 4 8q18 4 18 26v30z', 'M56 18q16 6 16 26v30H60V44q0-14-6-22z')}<circle class="eye" cx="44" cy="32" r="4" fill={c.o} stroke="none" /><path d="M64 26v12M66 44v12" stroke={c.e} stroke-width="5" /></>;
     case 3: return <>{base}{body('M50 12l22 38-10 24H38L28 50z', 'M50 12l22 38-10 24H54q10-30-4-62z')}<circle cx="50" cy="50" r="8" fill={c.e} /></>;
     case 4: return <>{base}{body('M34 74V44h-6V18h12v9h5v-9h10v9h5v-9h12v26h-6v30z', 'M60 18h12v26h-6v30H56V44z')}<rect x="43" y="52" width="14" height="14" rx="2" fill={c.e} /></>;
     case 5: return <>{base}{body('M32 74l-10-46 15 12 13-24 13 24 15-12-10 46z', 'M63 40l15-12-10 46H56q8-14 7-34z')}<path d="M50 48l8 10-8 10-8-10z" fill={c.e} /></>;
     default: return <>{base}{body('M30 74V34h40v40z', 'M58 34h12v40H58z')}{body('M43 34V24h-8V14h8V5h14v9h8v10h-8v10z', 'M53 5h4v9h8v10h-8v10h-4z')}<path d="M36 46h28" stroke={c.e} stroke-width="6" /></>;
   }
 }
-const FACE_Y = [0, 35, 0, 44, 60, 66, 68];
+const FACE_Y = [0, 34, 0, 44, 53, 44, 45];
+/** A soft light on the left side, so the pieces look round. */
+const SHINE = { round: ['', 'M40 33q1-6 7-8', 'M36 34l8-10', 'M36 45q1-9 7-15', 'M33 23v11M42 48l-2 22', 'M29 37l4 13', 'M28 45q-3-7 3-10'], block: ['', 'M41 53v16M43 32q2-4 5-4', 'M41 60v9M31 38l8-9', 'M35 49l8-16', 'M39 48v21M33 23v15', 'M33 45l5 22', 'M35 39v29'] };
 function Face({ k, c }: { k: number; c: Paint }) {
   if (k === 2) return null;
   const y = FACE_Y[k], dark = c.o, onDark = c.f < '#a';
   const ink = onDark ? '#fff8ea' : dark;
-  return <g stroke="none"><circle cx="44" cy={y} r="2.8" fill={ink} /><circle cx="56" cy={y} r="2.8" fill={ink} /><path d={`M46 ${y + 4.5}q4 4 8 0`} stroke={ink} stroke-width="2.4" fill="none" stroke-linecap="round" /><circle cx="39" cy={y + 5} r="2.6" fill="#ff8f8f" opacity=".7" /><circle cx="61" cy={y + 5} r="2.6" fill="#ff8f8f" opacity=".7" /></g>;
+  return <g stroke="none"><circle class="eye" cx="44" cy={y} r="3" fill={ink} /><circle class="eye" cx="56" cy={y} r="3" fill={ink} /><path d={`M46 ${y + 4.5}q4 4 8 0`} stroke={ink} stroke-width="2.4" fill="none" stroke-linecap="round" /><circle cx="39" cy={y + 5} r="2.6" fill="#ff8f8f" opacity=".7" /><circle cx="61" cy={y + 5} r="2.6" fill="#ff8f8f" opacity=".7" /></g>;
 }
-/** piece code: 1-6 white, 9-14 black */
-export function Piece({ p, set, class: cls }: { p: number; set: string; class?: string }) {
-  const s = pieceSet(set), c = p > 8 ? s.b : s.w, k = p & 7;
-  return (
-    <svg viewBox="0 0 100 100" class={cls} aria-hidden="true">
-      <ellipse cx="50" cy="90" rx="30" ry="5" fill="#000" opacity=".16" />
-      <g stroke={c.o} stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">{s.shape === 'round' ? <Round k={k} c={c} /> : <Block k={k} c={c} />}</g>
-      {s.face && <Face k={k} c={c} />}
-    </svg>
-  );
+/** piece code: 1-6 white, 9-14 black. `bare` leaves out the shadow, for a board where the shadow stays on the ground. */
+export class Piece extends Component<{ p: number; set: string; class?: string; bare?: boolean }> {
+  // The board draws itself again at every touch, the 32 pictures need not.
+  shouldComponentUpdate(n: { p: number; set: string; class?: string }) { const q = this.props; return n.p !== q.p || n.set !== q.set || n.class !== q.class; }
+  render() {
+    const { p, set, class: cls, bare } = this.props, s = pieceSet(set), c = p > 8 ? s.b : s.w, k = p & 7;
+    return (
+      <svg viewBox="0 0 100 100" class={cls} aria-hidden="true">
+        {!bare && <ellipse cx="50" cy="90" rx="30" ry="5" fill="#000" opacity=".16" />}
+        <g stroke={c.o} stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">{s.shape === 'round' ? <Round k={k} c={c} /> : <Block k={k} c={c} />}</g>
+        <path d={SHINE[s.shape][k]} stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity={p > 8 ? 0.34 : 0.8} />
+        {s.face && <Face k={k} c={c} />}
+      </svg>
+    );
+  }
 }
 export interface BoardTheme { id: string; name: string; l: string; d: string; edge: string; cost: number }
 export const BOARDS: BoardTheme[] = [

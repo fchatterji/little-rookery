@@ -2,7 +2,7 @@
 import { chromium, type Page } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { LESSONS, RANKS } from '../src/content/lessons';
-import { tapAnswer } from '../src/core/steps';
+import { tapAnswer, placeAnswer, readGame } from '../src/core/steps';
 import { Chess, gameEnd, mFrom, mTo, sqName, sqOf } from '../src/core/chess';
 import { Engine } from '../src/core/engine';
 const URL_ = process.env.URL ?? 'http://localhost:4180/little-rookery/', only = process.argv.slice(2), N = 6;
@@ -30,6 +30,7 @@ async function lesson(p: Page, L: (typeof LESSONS)[number]) {
     try {
       await p.locator('.count', { hasText: `${i + 1} / ${L.steps.length}` }).waitFor({ timeout: 6000 });
       const next = () => p.locator('.side .btn.big').first().click({ timeout: 6000 });
+      if (s.t === 'say') await p.waitForTimeout(470); // a second tap at the same place right away counts as a double tap, see oneTap in ui/common.tsx
       if (s.t === 'quiz') await p.getByRole('button', { name: s.options[0], exact: true }).click();
       else if (s.t === 'tap') for (const q of tapAnswer(s)) await p.locator(`[data-sq=${q}]`).click({ force: true });
       else if (s.t === 'move') await drive(p, s.ok[0]);
@@ -41,6 +42,11 @@ async function lesson(p: Page, L: (typeof LESSONS)[number]) {
       } else if (s.t === 'drill') {
         await next();
         for (let k = 0; k < s.n; k++) { for (let z = 0; z < 8; z++) { await ready(p); if (await p.locator('.side .btn.big').count()) break; const u = key.get(short(await fenOf(p))); if (!u) throw Error('unknown puzzle ' + (await fenOf(p))); await drive(p, u); await p.waitForTimeout(950); } if (k < s.n - 1) await next(); }
+      } else if (s.t === 'boards') await p.locator('[data-pick="0"]').click();
+      else if (s.t === 'place') await p.locator(`[data-sq=${placeAnswer(s)[0]}]`).click({ force: true });
+      else if (s.t === 'game') {
+        const G = readGame(s.game, s.fen), g = new Chess(s.fen), at = new Map<string, string>(); for (const x of G) { if (x.ask) at.set(short(g.fen()), x.u); g.play(x.u); }
+        for (let z = 0; z < G.length * 2 + 2; z++) { await p.locator('.board.live, .side .btn.big:not([disabled])').first().waitFor({ timeout: 30000 }); if (await p.locator('.board.live').count()) { await drive(p, at.get(short(await fenOf(p)))!); await p.waitForTimeout(250); } else if (/^Next/.test(await p.locator('.side .btn.big').innerText())) break; else { await p.locator('.side .btn.big').click(); await p.waitForTimeout(80); } }
       } else if (s.t === 'play') {
         const e = new Engine();
         for (let z = 0; z < s.max; z++) { await ready(p); if (await p.locator('.side .btn.big').count()) break; const f = await fenOf(p); await drive(p, e.think(f, { ms: 500, depth: 12 })[0].move); await p.waitForTimeout(500); }
