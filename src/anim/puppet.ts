@@ -228,13 +228,13 @@ export class Puppet implements Actor {
   private get knots() { return [...this.part.values()].flat().concat([...this.rope.values()].flatMap((r) => (r.end ? [r.end] : []))); }
   /** One after the other gets a canvas. Returns true when this one has just got it. */
   paint(now: number): boolean {
-    const i = this.ink; if (i && !i.stale) return false; if (now < this.inkAt || !this.shown || this.w < 38 || !canInk()) return false; this.inkAt = now + 0.6; if (touched(this.el)) { this.dry(); return false; }
+    const i = this.ink; if (i && !i.stale) return false; if (now < this.inkAt || !this.shown || this.w < 22 || !canInk()) return false; this.inkAt = now + 0.6; if (touched(this.el)) { this.dry(); return false; }
     const at = new Map<Element, string>(); for (const p of this.knots) if (p.was !== '?') at.set(p.el, p.was); for (const p of this.lines) this.line1(p); if (this.body) at.set(this.body.el, this.bodyWas);
     if (i) { if (!i.again((e) => at.get(e))) { this.dry(); this.inkAt = Infinity; return false; } } else if (!(this.ink = InkOf.make(this.el, (e) => at.get(e)))) { this.inkAt = Infinity; return false; }
     const ink = this.ink!; ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); this.draw(false); return true;
   }
   private wet(i: InkOf | null) { for (const p of this.knots) p.no = i ? i.no(p.el) : -1; for (const p of this.lines) p.no = i ? i.line(p.el) : -1; if (!i) { for (const p of this.knots) this.show1(p); for (const p of this.lines) this.line1(p); } }
-  get light() { return this.w < 38 || (!!this.ink?.on && !this.ink.stale && !this.airY); }
+  get light() { return this.w < 22 || (!!this.ink?.on && !this.ink.stale && !this.airY); }
   /** Back into the drawing. */
   dry() { const i = this.ink; if (!i) return; this.ink = null; this.wet(null); i.end(); }
   has(key: string) { return this.part.has(key); }
