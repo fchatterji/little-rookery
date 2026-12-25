@@ -1,11 +1,14 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { RANKS, LESSONS, lessonById } from '../content/lessons';
 import type { Lesson, Page, Step } from '../content/lesson-types';
 import { Btn, Cheer, Pip, Stars, Bar, Top, Confetti, Loading, Trouble, Say as Aloud, useLoad } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Bird, Critter } from '../ui/critters';
-import { burst, calm, middle, useScript } from '../ui/motion';
+import { calm, middle, useScript } from '../ui/motion';
+import { burst } from '../anim/particles';
+import { pose } from '../anim/keys';
+import { lookAt, perform } from '../anim/actor';
 import { BOTS } from '../content/bots';
 import { Solver } from '../ui/Solver';
 import { StepView } from './Steps';
@@ -15,7 +18,7 @@ import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
 import { sfx, say, canSpeak } from '../core/sound';
 import { useMe, SHAPE, update, reward, log, today, holdNotes, type Profile } from '../state/store';
-import { starAt } from '../anim/joy';
+import { feel, hit, jump, mark, party, starAt } from '../anim/joy';
 import { lift } from '../anim/turn';
 
 interface Part { name?: string; lessons: Lesson[] }
@@ -126,11 +129,12 @@ const NEED = 6, TOTAL = 8, RULES = `Solve ${NEED} of ${TOTAL} puzzles on your fi
 export function RankTest({ id }: { id: string }) {
   const i = RANKS.findIndex((r) => r.id === id), r = RANKS[i], p = useMe(); const [salt, setSalt] = useState(() => String(Date.now() % 1000));
   const [ps, bad, again] = useLoad<Puzzle[]>(async () => (r ? setFor(r.test, TOTAL, salt) : []), [id, salt]);
+  useEffect(() => () => holdNotes(0), []); // the ceremony comes first, then the badge
   const [k, setK] = useState(-1), [res, setRes] = useState<boolean[]>([]), [wait, setWait] = useState(false);
   if (!r) return <main class="page"><Top title="Test" back="#/learn" /></main>;
   if (bad) return <Trouble again={again} />; if (!ps) return <Loading />;
   const good = res.filter(Boolean).length, over = res.length >= TOTAL && !wait;
-  if (k < 0) return <main class="page finish"><Aloud text={`${r.name} test. ${RULES}`} /><NestEgg i={i} size={120} /><h1>{r.name} test</h1><p>{RULES}</p><div class="row center"><Btn big kind="gold" onClick={() => setK(0)}>I am ready</Btn><Btn big kind="soft" href="#/learn">Not yet</Btn></div></main>;
+  if (k < 0) return <main class="page finish"><Aloud text={`${r.name} test. ${RULES}`} /><NestEgg i={i} size={120} /><h1>{r.name} test</h1><p>{RULES}</p><div class="row center"><Btn big kind="gold" onClick={() => { lift(); setK(0); }}>I am ready</Btn><Btn big kind="soft" href="#/learn">Not yet</Btn></div></main>;
   if (over) {
     const pass = good >= NEED;
     if (pass) return <Promotion i={i} good={good}><Btn big kind="gold" icon="print" href={`#/certificate/${r.id}`}>My certificate</Btn><Btn big kind="soft" href="#/learn">{i < RANKS.length - 1 ? `Open ${RANKS[i + 1].name} lessons` : 'All lessons'}</Btn></Promotion>;
@@ -140,14 +144,21 @@ export function RankTest({ id }: { id: string }) {
   return <main class="page game"><Top title={`${r.name} test`} back="#/learn"><span class="count">{Math.min(k + 1, TOTAL)} / {TOTAL}</span></Top><div class="pips">{ps.map((_, j) => <i key={j} class={res[j] === undefined ? '' : res[j] ? 'yes' : 'no'} />)}</div>
     <Solver p={ps[k]} noHint onDone={(x) => {
       const n = [...res, x.mistakes + x.hints === 0]; setRes(n); setWait(true);
-      if (n.length >= TOTAL) update((q) => { log(q, 'lessons'); if (n.filter(Boolean).length >= NEED) { const first = !q.tests[r.id]; q.tests[r.id] ||= Date.now(); reward(q, first ? 10 : 0, first ? 25 : 2); } });
-    }} side={wait ? <Btn big onClick={() => { setWait(false); if (res.length < TOTAL) setK(k + 1); else if (good < NEED) sfx('lose'); }}>{res.length < TOTAL ? 'Next puzzle' : 'See my result'}</Btn> : null} /></main>;
+      if (n.length >= TOTAL) holdNotes(20000); if (n.length >= TOTAL) update((q) => { log(q, 'lessons'); if (n.filter(Boolean).length >= NEED) { const first = !q.tests[r.id]; q.tests[r.id] ||= Date.now(); reward(q, first ? 10 : 0, first ? 25 : 2); } });
+    }} side={wait ? <Btn big onClick={() => { if (res.length >= TOTAL) { lift(); holdNotes(good < NEED ? 900 : 4300); } setWait(false); if (res.length < TOTAL) setK(k + 1); else if (good < NEED) sfx('lose'); }}>{res.length < TOTAL ? 'Next puzzle' : 'See my result'}</Btn> : null} /></main>;
 }
 /** A new rank: the curtain opens, the old picture turns into the new one, and the friends cheer. The buttons are there from the start, and a tap goes straight to the end. */
 function Promotion({ i, good, children }: { i: number; good: number; children: ComponentChildren }) {
-  const r = RANKS[i], p = useMe(), [k, skip] = useScript([500, 1350, 2000]), up = k >= 2, pic = useRef<HTMLSpanElement>(null), title = `You passed! You are ${/^[AEIOU]/.test(r.name) ? 'an' : 'a'} ${r.name}!`;
-  useEffect(() => { if (k === 1) sfx('crack'); if (up && k === 2 || k === 3 && calm()) sfx('win'); if (k === 2) burst(middle(pic.current), { n: 22, r: 150, size: 22, ms: 950 }); }, [k]);
-  return <main class={`page finish ceremony k${k} ${up ? 'is-new' : ''}`} style={{ '--c': r.color }} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>{up && <><Aloud text={title} /><Confetti n={70} /></>}
+  const r = RANKS[i], p = useMe(), [k, skip] = useScript([950, 1800, 2450]), up = k >= 2, pic = useRef<HTMLSpanElement>(null), title = `You passed! You are ${/^[AEIOU]/.test(r.name) ? 'an' : 'a'} ${r.name}!`;
+  useLayoutEffect(() => {
+    if (k === 1) sfx('crack'); if (up && k === 2 || k === 3 && calm()) sfx('win'); if (calm()) return; const el = pic.current!, box = el.parentElement!, guests = [...box.querySelectorAll('.guest')], bird = box.querySelector('.hero-bird'), at = middle(el);
+    // Everybody looks up, the old picture trembles more and more, and draws itself together before it bursts.
+    if (k === 1) { feel('take'); guests.concat(bird!).forEach((e) => lookAt(e, el, 1200)); const was = el.querySelector('.was'); pose(was, Array.from({ length: 13 }, (_, i) => ({ rotate: `${(i % 2 ? 1 : -1) * i * 0.9}deg`, scale: String(1 + i * 0.012) })).concat([{ rotate: '0deg', scale: '.62' }]), 850, { fill: 'forwards' }); }
+    if (k !== 2) return; feel('win'); mark(at, 92, true); burst(at, { kind: ['paper', 'feather', 'star'], n: 26, speed: 640, colors: [r.color, '#ffc93c', '#fff'] }); party(84, 260);
+    pose(el.querySelector('.now'), [{ transform: 'scale(.4) rotate(-50deg)', easing: 'cubic-bezier(.1, .8, .3, 1)' }, { transform: 'scale(1.55) rotate(9deg)', offset: 0.24, easing: 'ease-in-out' }, { transform: 'scale(1.42) rotate(-3deg)', offset: 0.4, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { transform: 'scale(.84)', offset: 0.6, easing: 'ease-out' }, { transform: 'scale(1.1)', offset: 0.78, easing: 'ease-in-out' }, { transform: 'none' }], 1050);
+    hit(box.querySelectorAll('.podium, .curtain'), 9, at); jump(bird, 34, 90, 3, 620); perform(bird, 'cheer'); guests.forEach((e, i) => { jump(e, 18, 160 + i * 95, 4, 540); setTimeout(() => perform(e, i % 2 ? 'clap' : 'cheer'), 160 + i * 95); });
+  }, [k]);
+  return <main class={`page finish ceremony k${k} ${up ? 'is-new' : ''}`} style={{ '--c': r.color }} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>{up && <Aloud text={title} />}
     <div class="theatre"><i class="cone" /><i class="cone b" /><i class="sunrays" /><i class="hoop" />
       {[0, 1, 2, 3].map((j) => <span key={j} class={`guest f${j}`}><Critter kind={BOTS[(i * 2 + j * 3) % BOTS.length].animal} size="100%" bare mood={up ? 'cheer' : 'happy'} /></span>)}
       <svg class="podium" viewBox="0 0 160 70" aria-hidden="true"><path d="M8 70V34h144v36z" fill={mix(r.color, 78)} /><path d="M36 34V14h88v20z" fill="var(--c)" /><path d="M36 14h88v6H36zM8 34h144v6H8z" fill="#fff" opacity=".35" /></svg>

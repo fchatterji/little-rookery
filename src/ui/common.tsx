@@ -77,7 +77,7 @@ export function Pip({ text, onSpeak, mood = 'happy', speak = true, read, childre
 /** The bird of the child, happy about something that is finished. With rays when it is worth a party. With `at` Pip flies in, and at that moment the two clap wings. */
 export function Cheer({ outfit, rays = true, at = 0 }: { outfit: Outfit; rays?: boolean; at?: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (calm()) return; const [me, pal] = [...ref.current!.querySelectorAll('.chum')], T: number[] = [], soon = (ms: number, f: () => void) => T.push(window.setTimeout(f, ms));
     glide(me, (k) => ({ translate: `0 ${(130 * (1 - k)).toFixed(1)}px`, scale: `${(1 - 0.1 * (1 - k)).toFixed(3)} ${(1 + 0.16 * (1 - k)).toFixed(3)}`, opacity: Math.min(1, k * 4) }), { hz: 2.8, z: 0.46 }); soon(60, () => perform(me, 'cheer'));
     if (!at) { jump(me, 26, 620, 2); return () => T.forEach(clearTimeout); }
@@ -93,7 +93,7 @@ const STAR = 'M12 2.500l2.900 6 6.600.8-4.900 4.500 1.300 6.500L12 17.100 6.100 
 /** Big stars slam down one after the other. The third one is the heaviest, and everything around it feels that. */
 export function Stars({ n, of = 3, size = 22, land = size >= 44 }: { n: number; of?: number; size?: number; land?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!land) return; if (calm()) { if (n) sfx('star'); return; } const el = ref.current!, all = [...el.children], T: number[] = [], near = () => [...(el.parentElement?.children ?? [])].filter((e) => e !== el && !e.matches('.scene-bg'));
     all.forEach((e, i) => glide(e, (k) => ({ scale: String(+k.toFixed(3)) }), { hz: 3.4, z: 0.48, delay: 190 + i * 80 }));
     for (let i = 0; i < n; i++) { const t = starAt(i), big = i > 1; slam(all[i].querySelector('.lit'), t - HIT, big ? 5.2 : 3.3, big ? -64 : i % 2 ? 30 : -34);
@@ -114,7 +114,7 @@ export function Bar({ v, max, color, label }: { v: number; max: number; color?: 
 }
 export { Sheet } from './sheet';
 /** Paper and feathers from both sides. They are drawn on the canvas for all small things, so this is no element of the page. */
-export function Confetti({ n = 54, delay = 0 }: { n?: number; delay?: number }) { useEffect(() => { const t = setTimeout(() => party(n), delay); return () => clearTimeout(t); }, []); return null; }
+export function Confetti({ n = 54, delay = 320 }: { n?: number; delay?: number }) { useEffect(() => { const t = setTimeout(() => party(n), delay); return () => clearTimeout(t); }, []); return null; }
 export function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return <label class="toggle"><span>{children}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => { set((e.target as HTMLInputElement).checked); sfx('tap'); }} /><b /></label>;
 }

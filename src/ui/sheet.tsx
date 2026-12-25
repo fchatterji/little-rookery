@@ -20,8 +20,8 @@ export function Sheet({ children, onClose, label, wide }: { children: ComponentC
     const el = ref.current!, v = el.parentElement!, far = Math.min(innerHeight * 0.6, 460); let moves: (Animation | null)[] = [];
     if (!calm()) {
       moves = [glide(el, (k) => ({ translate: `0 ${(far * (1 - k)).toFixed(1)}px`, scale: `${(1 - 0.07 * (1 - k)).toFixed(4)} ${(1 + 0.12 * (1 - k)).toFixed(4)}` }), { hz: 2.9, z: 0.6 })];
-      const kids = [...el.children].filter((e) => !e.matches('.x, .sr')); kids.forEach((e, i) => glide(e, (k) => ({ translate: `0 ${(40 * (1 - k)).toFixed(1)}px`, opacity: Math.min(1, k * 2.5) }), { hz: 3, z: 0.62, delay: 70 + i * 42 }));
-      glide(el.querySelector('.btn.gold, .btn.main'), (k) => ({ scale: String(+(0.62 + 0.38 * k).toFixed(3)) }), { hz: 3.3, z: 0.4, delay: 150 + kids.length * 42 });
+      const kids = [...el.children].filter((e) => !e.matches('.x, .sr')); kids.forEach((e, i) => glide(e, (k) => ({ translate: `0 ${((26 + 9 * i) * (1 - k)).toFixed(1)}px` }), { hz: 2.9, z: 0.55, delay: 40 + i * 30 }));
+      glide(el.querySelector('.btn.gold, .btn.main'), (k) => ({ scale: String(+(0.62 + 0.38 * k).toFixed(3)) }), { hz: 3.3, z: 0.4, delay: 110 + kids.length * 34 });
     }
     // Pulled down with a finger: it follows, and goes away when it is let go far enough or fast enough.
     let from: { x: number; y: number; t: number } | null = null, on = false, y = 0, speed = 0, lastY = 0, lastT = 0;
