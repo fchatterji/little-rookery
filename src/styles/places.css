@@ -3,8 +3,9 @@
 /* ---- the land ---- */
 /* One picture for every page without a scene of its own. Painted once, never moves. Its colours stay light, so that small grey words can be read on it. */
 .app::before { content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none; background: url("../land.svg") center bottom / max(100%, 1150px) auto no-repeat, linear-gradient(var(--bg) 150px, #ecf7f4 82%); }
-/* While a lantern is being lit, its own world is there, behind a light mist. */
-.around { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; } .around > svg { width: 100%; height: 100%; display: block; } .around::after { content: ''; position: absolute; inset: 0; background: #eef7f6; opacity: .66; } .around.dark::after { opacity: .72; }
+/* While a lantern is being lit, its own world is there, a little calmer than on its page. In the dark worlds it stays dark, and the words turn white. */
+.around { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; } .around > svg { width: 100%; height: 100%; display: block; } .around::after { content: ''; position: absolute; inset: 0; background: #eef7f6; opacity: .34; } .around.dark::after { background: #141a42; opacity: .3; }
+.in-world.night > .top, .in-world.night .side :is(.found, .delta, .q, .note, .steps) { color: #fff; text-shadow: 0 1px 3px #0b103099; } .in-world.night .side :is(.btn, .bubble *) { text-shadow: none; } .in-world.night .btn.plain { background: #ffffffe8; } .in-world.night .side .bubble :is(.found, .q, .note) { color: inherit; } .in-world .friends-met + .row { margin-top: 6px; }
 @media print { .app::before, .around { display: none; } }
 
 @media (max-width: 719px) { .stick { padding-top: 26px; background: linear-gradient(#0000, #d9efe4 26px); } }

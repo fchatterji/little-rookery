@@ -14,6 +14,7 @@ import { Solver } from '../ui/Solver';
 import { StepView } from './Steps';
 import { NestEgg, mix } from '../ui/small';
 import { Climb } from '../ui/climb';
+export { Notebook } from '../ui/notebook';
 import { Board } from '../ui/Board';
 import { setFor, type Puzzle } from '../core/library';
 import { rankOpen, nextLesson, nextTest, nextUp, warmSteps } from '../core/pace';
@@ -30,6 +31,12 @@ const count = (p: Profile, L: Lesson[]) => L.filter((l) => p.lessons[l.id]).leng
 const Beads = ({ list, now, size = 15 }: { list: Lesson[]; now?: string; size?: number }) => { const p = useMe(); return <span class="beads" aria-hidden="true">{list.map((l) => <i key={l.id} class={`${p.lessons[l.id] ? 'on' : ''} ${l.id === now ? 'now' : ''}`}><Icon n={l.icon} size={size} /></i>)}</span>; };
 /** All lessons, as the way up the big tree: see ui/climb.tsx. */
 export function Learn() { return <main class="page climb"><Top title="Lessons" read /><Climb parts={chapters} /></main>; }
+/** What is said at the end, for one, two and three stars. Not the same words every day. */
+const ENDS = [
+  ['You did it! That was a tricky one.', 'You kept going to the end. Bravo!', 'All the way through! It gets easier each time.', 'You made it! Fly it again another day.'],
+  ['Well done! Another day you may find the third star.', 'Good flying! Only a few wobbles.', 'Two stars! The third one waits for you.', 'Nice work! You found your way.'],
+  ['Perfect flying!', 'Wow! Hardly a wobble!', 'Three stars! Pip is amazed.', 'What a beautiful flight!'],
+];
 export function LessonPlayer({ id }: { id: string }) {
   const lesson = lessonById(id); const p = useMe(); const place = p.place?.id === id && lesson && p.place.i < lesson.steps.length ? p.place : null;
   const [i, setI] = useState(place?.i ?? 0); const [done, setDone] = useState(false); const slips = useRef(place?.slips ?? 0);
@@ -45,7 +52,7 @@ export function LessonPlayer({ id }: { id: string }) {
   if (done) {
     const s = slips.current <= 1 ? 3 : slips.current <= 4 ? 2 : 1; const l = nextLesson(p), t = nextTest(p), more = l ? { text: `Next: ${l.name}`, to: `/lesson/${l.id}` } : t >= 0 ? { text: `${RANKS[t].name} test`, to: `/test/${RANKS[t].id}` } : null, up = nextUp(p, id) ?? more;
     const part = chapters(RANKS[lesson.rank].lessons).find((c) => c.lessons.some((x) => x.id === id))!, whole = count(p, part.lessons) === part.lessons.length;
-    const how = whole && part.name ? `You finished the chapter "${part.name}"!` : s === 3 ? 'Perfect flying!' : 'Well done! Play it again any time to earn three stars.';
+    const how = whole && part.name ? `You finished the chapter "${part.name}"!` : ENDS[s - 1][LESSONS.indexOf(lesson) % 4];
     return (
       <main class="page finish">{(s === 3 || whole) && <Confetti n={whole ? 90 : 56} delay={starAt(s - 1)} />}<Aloud text={`Lesson done! You have ${s} star${s > 1 ? 's' : ''}. ${whole ? how : ''} ${lesson.page ? `For your notebook: ${lesson.page.text}` : ''} ${up ? `${up.text}.` : ''}`} /><Cheer outfit={p.outfit} at={starAt(s - 1) + 1180} /><h1>Lesson done!</h1><Stars n={s} size={62} /><div class="chapter-beads" style={{ '--c': RANKS[lesson.rank].color }}><Beads list={part.lessons} now={id} size={18} /></div><p>{how}{p.egg === today() && ' This is a good place to stop, too.'}</p>{lesson.page && <PageCard page={lesson.page} title="For your notebook" />}
         <div class="row center">{up && <Btn big kind="gold" href={`#${up.to}`}>{up.text}</Btn>}{more && more.to !== up?.to && <Btn big kind="soft" href={`#${more.to}`}>{more.text}</Btn>}<Btn big kind={more && more.to !== up?.to ? 'plain' : 'soft'} href="#/learn">All lessons</Btn></div>
@@ -61,15 +68,9 @@ export function LessonPlayer({ id }: { id: string }) {
   );
 }
 
-/** One page of the notebook. */
-function PageCard({ page, title, to }: { page: Page; title: string; to?: string }) {
-  const inner = <><Board fen={page.fen} flip={page.flip} arrows={page.arrows} marks={page.marks} quiet coords={false} /><span><b>{title}</b><small>{page.text}</small></span></>;
-  return <div class="leaf">{to ? <a href={to} aria-label={`Lesson: ${title}`}>{inner}</a> : inner}{canSpeak && <button type="button" class="speak" aria-label={`Read aloud: ${title}`} onClick={() => say(`${title}. ${page.text}`)}><Icon n="sound" size={20} /></button>}</div>;
-}
-/** The pages of one rank at a time, the newest rank first: that is where a child looks something up. */
-export function Notebook() {
-  const p = useMe(), mine = RANKS.map((r) => ({ r, L: r.lessons.filter((l) => l.page && p.lessons[l.id]) })).filter((x) => x.L.length).reverse(), [k, setK] = useState(0), now = mine[k];
-  return <main class="page"><Top title="My notebook" back="#/learn" />{now ? <>{mine.length > 1 && <div class="chips" role="group" aria-label="Choose a rank">{mine.map(({ r, L }, j) => <button type="button" key={r.id} class={j === k ? 'on' : ''} aria-pressed={j === k} onClick={() => { setK(j); sfx('tap'); }}>{r.name} ({L.length})</button>)}</div>}<div key={k} class="leaves">{now.L.map((l) => <PageCard key={l.id} page={l.page!} title={l.name} to={`#/lesson/${l.id}`} />)}</div></> : <><Pip text="Your notebook is still empty. Each lesson you finish adds a page." mood="think" /><svg class="blank" viewBox="0 0 220 130" aria-hidden="true"><path d="M10 24q50-16 100 6 50-22 100-6v92q-50-14-100 8-50-22-100-8z" fill="#7d4fb0" /><path d="M18 18q46-14 92 6v92q-46-20-92-8z" fill="#fffdf4" /><path d="M202 18q-46-14-92 6v92q46-20 92-8z" fill="#fffdf4" /><g stroke="#cfe0ee" stroke-width="3" fill="none"><path d="M30 38q34-6 68 6M30 56q34-6 68 6M30 74q34-6 68 6M122 44q34-12 68-6M122 62q34-12 68-6M122 80q34-12 68-6" /></g><path class="leafing" d="M110 24q40-18 84-12v90q-44-6-84 14z" fill="#fff" stroke="#dde8f0" stroke-width="2" /></svg><div class="row center"><Btn href="#/learn">To the lessons</Btn></div></>}</main>;
+/** The new page of the notebook, at the end of a lesson. The notebook itself is ui/notebook.tsx. */
+function PageCard({ page, title }: { page: Page; title: string }) {
+  return <div class="leaf"><Board fen={page.fen} flip={page.flip} arrows={page.arrows} marks={page.marks} quiet coords={false} /><span><b>{title}</b><small>{page.text}</small></span>{canSpeak && <button type="button" class="speak" aria-label={`Read aloud: ${title}`} onClick={() => say(`${title}. ${page.text}`)}><Icon n="sound" size={20} /></button>}</div>;
 }
 /** Five questions from lessons that were finished a while ago. */
 export function WarmUp() {
@@ -78,7 +79,7 @@ export function WarmUp() {
   if (i >= set.length) return <main class="page finish"><Confetti n={slips.current ? 24 : 54} delay={420} /><Aloud text="Warm-up done! Your wings are ready." /><Cheer outfit={p.outfit} at={1100} /><h1>Warm-up done!</h1><p>{slips.current ? 'Good work! These will come back another day, so you never forget them.' : 'Everything right at the first try!'}</p><div class="row center"><Btn big kind="gold" href={`#${nextUp(p)?.to ?? '/'}`}>{nextUp(p)?.text ?? 'Fly home'}</Btn><Btn big kind="soft" href="#/learn">All lessons</Btn></div></main>;
   const { step, lesson } = set[i];
   const next = () => { if (i + 1 === set.length) { update((q) => { for (const x of set) q.warm[x.lesson.id] = today(); q.warmDay = today(); log(q, 'training'); reward(q, first.current ? 2 : 0, first.current ? 4 : 1, 'Warmed up!'); }); sfx('win'); lift(); } setI(i + 1); };
-  return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
+  return <main class="page game"><Top title="Warm-up" back="#/learn"><span class="count">{i + 1} / {set.length}</span></Top><Bar v={i} max={set.length} label="Warm-up progress" /><p class="from">From the lesson: {lesson.name}</p><StepView key={i} s={step as Step} next={next} slip={() => { slips.current++; }} /></main>;
 }
 
 const NEED = 6, TOTAL = 8, RULES = `Solve ${NEED} of ${TOTAL} puzzles on your first try, without hints. You can take the test as often as you like.`;

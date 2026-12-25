@@ -172,7 +172,7 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
     if (!back.length && V[cap] >= 1) {
       const king = looks.find((q) => kind(h, q) === 6), other_ = looks.find((q) => kind(h, q) !== 6), mateSoon = mate2;
       if (!looks.length) add(cap === 1 ? 24 : mateSoon ? 40 : 70 + sum, 'free', guards0.length ? `Your ${mine} took the ${NAMES[cap]}, and nobody can take back.` : `Nobody was guarding the ${NAMES[cap]}, so your ${mine} could take ${him(cap)} for free.`, [arrow(f, t, ':good')]);
-      else if (other_ !== undefined && king === undefined) { const x = pinner(h, other_); if (x !== null) add(72 + sum, 'pinned', `The ${NAMES[cap]} looked safe, but it was not. The ${name(h, other_)} cannot take back, because then your ${name(h, x)} could take the king.`, [arrow(f, t, ':good'), arrow(x, h.king[them])], { [sqName(other_)]: 'look' }); else if (chk) add(50, 'free', `Your ${mine} took the ${NAMES[cap]} with check, and nobody can take back.`, [arrow(f, t, ':good')]); }
+      else if (other_ !== undefined && king === undefined) { const x = pinner(h, other_); if (x !== null) add(72 + sum, 'pinned', `The ${NAMES[cap]} looked safe, but it was not. The ${name(h, other_)} cannot take back, because then ${kind(h, other_) === 5 ? 'her' : 'its'} king would be in check from your ${name(h, x)}.`, [arrow(f, t, ':good'), arrow(x, h.king[them])], { [sqName(other_)]: 'look' }); else if (chk) add(50, 'free', `Your ${mine} took the ${NAMES[cap]} with check, and nobody can take back.`, [arrow(f, t, ':good')]); }
       else if (king !== undefined && other_ === undefined) { const gd = through(h, t, king, me).filter((q) => q !== t)[0]; if (gd !== undefined) add(66 + sum, 'kingcannot', `Only the king was guarding the ${NAMES[cap]}. He cannot take back, because your ${pal(name(h, gd), mine)} is guarding your ${mine}.`, [arrow(f, t, ':good'), arrow(gd, t)]); }
     }
     // Who takes back walks into a checkmate.
@@ -205,7 +205,7 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
     if (b !== null && from2 === t && to2 === b && prize > 1 && rt !== b && !between(t, b).includes(rt)) { const A = name(h, a), B = name(h, b), C = A === B ? B : pal(B, mine); add(84, 'skewer', `Your ${mine} attacks the ${pal(A, mine)}, and the ${C} is standing behind ${A === B ? 'it' : him(kind(h, a))}. When the ${A} ${A === B ? 'in front ' : ''}moves away, you take the ${A === B ? 'one behind' : C}.`, [arrow(t, b, ':good')], { [sqName(a)]: 'look', [sqName(b)]: 'look' }); }
   }
   if (prize > 1 && m2 !== undefined && h.b[to2] && rf !== to2 && rt !== to2) {
-    const x = pinner(h, to2); if (x !== null && h.attackers(to2, me).length) add(83, 'pin', `The ${NAMES[prize]} is stuck. If ${he(prize)} moves, your ${name(h, x)} takes the king behind ${him(prize)}. So you can win ${him(prize)}.`, [arrow(x, h.king[them], ':good')], { [sqName(to2)]: 'look' });
+    const x = pinner(h, to2); if (x !== null && h.attackers(to2, me).length) add(83, 'pin', `The ${NAMES[prize]} was stuck. If ${he(prize)} moved, ${prize === 5 ? 'her' : 'its'} king would be in check from your ${name(h, x)}. So you could win ${him(prize)}.`, [arrow(x, h.king[them], ':good')], { [sqName(to2)]: 'look' });
     else if (k > 2 && k < 6 && from2 === t) { const q = behind(h, t, to2); if (q !== null && V[kind(h, q)] > prize && h.attackers(to2, me).includes(t)) add(78, 'pin', `The ${NAMES[prize]} cannot run away. If ${he(prize)} moves, your ${mine} takes the ${name(h, q)} behind ${him(prize)}.`, [arrow(t, q, ':good')], { [sqName(to2)]: 'look' }); }
   }
   // The last move of a line shows what comes next: somebody who cannot leave, somebody behind the king, somebody with nowhere to go.
@@ -214,7 +214,7 @@ function ideas(g0: Chess, moves: string[]): Idea[] {
     if (back !== null && V[kind(h, back)] > 1 && sure(h, t, back)) add(82, 'skewer', `Your ${mine} gives check. ${h.legal().every((m) => mFrom(m) === K) ? 'The king has to step aside, and then' : 'If the king steps aside,'} you take the ${pal(name(h, back), mine)} behind him.`, [arrow(t, back, ':good')], { [sqName(back)]: 'look' });
     else for (let q = 0; q < 64; q++) if (h.b[q] && side(h, q) === them && V[kind(h, q)] >= 3) {
       const x = kind(h, q), Q = pal(NAMES[x], mine);
-      if (k > 2 && pinner(h, q) === t && left.every((y) => { h.make(y); const can = h.legal(t).some((z) => mTo(z) === q && mFlags(z) & F_CAP); h.undo(); return can; }) && sure(h, t, q)) add(82, 'pin', `The ${Q} is stuck. If ${he(x)} moves, your ${mine} takes the king behind ${him(x)}. So you can win ${him(x)}.`, [arrow(t, K, ':good')], { [sqName(q)]: 'look' });
+      if (k > 2 && pinner(h, q) === t && left.every((y) => { h.make(y); const can = h.legal(t).some((z) => mTo(z) === q && mFlags(z) & F_CAP); h.undo(); return can; }) && sure(h, t, q)) add(82, 'pin', `The ${Q} is stuck. If ${he(x)} moves, ${x === 5 ? 'her' : 'its'} king is in check from your ${mine}. So you can win ${him(x)}.`, [arrow(t, K, ':good')], { [sqName(q)]: 'look' });
       else if (!chk && h.attackers(q, me).includes(t) && !was.attackers(q, me).length && caught(h, q) && sure(h, t, q)) add(76, 'trapped', `The ${NAMES[x]} is attacked, and ${he(x)} has no safe square to run to.`, [arrow(t, q, ':good')], { [sqName(q)]: 'look' });
     }
   }

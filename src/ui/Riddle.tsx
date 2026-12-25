@@ -40,9 +40,10 @@ function AskView({ q, next, slip }: { q: Ask; next: () => void; slip: () => void
     const w = q.no?.[i - 1]; slip(); setNo([...no, i]); sfx('oops'); setMsg(w?.say ?? 'Not that one. Look once more!'); if (w?.moves) show(w.moves, true, w.say);
   };
   const play = (u: string) => { const i = q.play!.indexOf(u); if (i >= 0) pick(i); else setMsg('Play one of the two arrows, or tap a button.'); };
-  const still = at.last === null, me = (q.fen.split(' ')[1] === 'b' ? 1 : 0) as Color;
+  // Two short answers fit beside the friend, and the words get the whole width.
+  const pair = q.options.length < 3 && q.options.every((o) => o.length < 24), still = at.last === null, me = (q.fen.split(' ')[1] === 'b' ? 1 : 0) as Color;
   return <div class="duo ask"><Board fen={at.fen} flip={q.flip} last={at.last} can={q.play && !ok && !at.busy ? me : null} onMove={play} arrows={ok && q.after ? q.after : still ? q.arrows : undefined} marks={at.last ? { [at.last.slice(2, 4)]: at.bad ? 'bad' : ok ? 'good' : 'look' } : q.marks} label="Riddle board" />
-    <Side full who={q.who} text={msg || q.text} q={!!msg && !ok && q.text} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} onSpeak={msg ? undefined : ask}>
+    <Side full={!pair} who={q.who} text={msg || q.text} q={!!msg && !ok && q.text} mood={ok ? 'cheer' : no.length ? 'oops' : 'think'} onSpeak={msg ? undefined : ask}>
       <div class={ok ? 'acts' : 'asked'}><div class={`options ${q.options.every((o) => o.length < 3) ? 'short' : 'by' + q.options.length}`}>{order.map((i, k) => (ok && i ? null : <button type="button" key={i} data-ask={i} class={`option ${ok && !i ? 'yes' : no.includes(i) ? 'no' : ''} ${lit === k && !msg ? 'hear' : ''}`} disabled={no.includes(i) || (ok && i > 0)} onClick={() => pick(i)}>{q.options[i]}</button>))}</div>
       <div class="row">{ok ? <Btn big onClick={next}>Next</Btn> : msg !== q.hint && <Btn kind="soft" icon="hint" onClick={() => { slip(); setMsg(q.hint); }}>Hint</Btn>}</div></div></Side></div>;
 }

@@ -157,6 +157,11 @@ export class BoardFx {
   private fly(el: HTMLElement, ms: number, z: string) { el.style.zIndex = z; clearTimeout(this.above.get(el)); this.above.set(el, window.setTimeout(() => (el.style.zIndex = ''), ms)); }
   private above = new WeakMap<HTMLElement, number>();
 
+  /** "Here I am, tap me!" A hop, and a small one after it. */
+  call(key: number, wait = 0) {
+    const w = this.seen.get(key); if (!w || still() || this.lifted === key) return; const b = this.body(w.el); if (busy(b)) return; const up = (t: number, a: number, z: number) => (t > a && t < z ? 4 * seg(t, a, z) * (1 - seg(t, a, z)) : 0);
+    run(b, poses(860, (t) => { const s = 0.14 * up(t, 0, 130) - 0.08 * up(t, 110, 330) + 0.16 * up(t, 390, 500) + 0.09 * up(t, 650, 780); return pose(-34 * up(t, 110, 400) - 11 * up(t, 480, 660), 5 * up(t, 110, 400) - 4 * up(t, 480, 660), 1 + s * 0.8, 1 - s); }), { duration: 860, delay: wait });
+  }
   /** "I cannot go there", with a shake of the head. A piece that cannot go anywhere pulls and pulls, but its foot sticks to the board. */
   no(key: number, stuck: boolean) {
     const w = this.seen.get(key); feel('no'); if (!w || still()) return; const b = this.body(w.el), up = this.lifted === key; halt(b);

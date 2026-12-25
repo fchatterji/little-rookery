@@ -45,6 +45,7 @@ function Screen({ r }: { r: string[] }) {
   const [a, b, c] = r;
   switch (a) {
     case undefined: return <Home />;
+    case 'hatch': return <Home hatch />;
     case 'learn': return <Learn />;
     case 'lesson': return <LessonPlayer key={b} id={b} />;
     case 'test': return <RankTest key={b} id={b} />;

@@ -23,8 +23,4 @@
 @media (min-width: 720px) and (max-width: 899px) { .yard-in { grid-template-columns: 170px minmax(0, 1fr) 290px; } .yard-who { width: 170px; height: 170px; } .yard-says { font-size: 1rem; } }
 @media (hover: hover) { .plaything:hover .toy-sign { background: #fff; } }
 
-/* ---- lists: paper on the table ---- */
-.book-top { display: flex; align-items: center; gap: 12px; } .book-top .gear { width: 104px; flex: none; margin: -14px 0 -8px; } .book-top .searchbox { flex: 1; min-width: 0; } .paper :is(.searchbox, .words button, .open-card, .nextopen) { border: 3px solid var(--ink); }
-.paper .words button { padding: 7px 15px 7px 12px; min-height: 48px; border-radius: 6px 18px 18px 6px; background: #fffaf0; box-shadow: inset 7px 0 0 var(--c, var(--teal)), 0 4px 0 #22304a33; padding-left: 18px; } .paper .words .seen { background: #ddf1e3; } .paper .words .newword { background: #fff0c2; }
-.paper .open-card { background: #fffaf0; box-shadow: 0 4px 0 #22304a33; color: var(--ink); } .paper .open-card:not(.met) .tiny { opacity: .82; filter: grayscale(.45); } .paper .open-card:not(.met):is(:hover, :active) .tiny { opacity: 1; filter: none; }
 .stones .knot > b { font-size: .88rem; padding-inline: 5px; } @media (min-width: 720px) { .courses > .open { grid-column: 1 / -1; } .stones .knot > b { font-size: 1rem; padding-inline: 10px; } }

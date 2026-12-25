@@ -9,3 +9,5 @@
 .waits > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; } .waits a { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 18px; background: #f3edfa; font: 700 .92rem/1.15 var(--body); text-align: center; transition: transform .15s; } .waits a:hover { transform: translateY(-2px); }
 /* One thing on its own, see ui/alone.tsx */
 .alone { display: block; width: 100%; height: 100%; overflow: visible; } .alone.card-of { border-radius: 22%; overflow: hidden; } .alone.thing-nest { position: relative; background: none; overflow: visible; }
+/* On its way from the shelf or the parcel to the bird, see ui/hand.ts */
+.on-its-way { position: fixed; z-index: 60; pointer-events: none; } .on-its-way > * { width: 100%; height: 100%; } .on-its-way .thing-nest { background: none; overflow: visible; }
