@@ -14,6 +14,7 @@ import { lift } from '../anim/turn';
 import { dayStar, tally } from '../anim/joy';
 import { Side } from '../ui/stage';
 import { Solver } from '../ui/Solver';
+import { Cutout } from '../ui/cutout';
 import { RiddleView } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
 import { riddles, pickPuzzle, pickRiddle, dailyPuzzle, byId, kindOf, isRiddle, type Item, type Puzzle } from '../core/library';
@@ -63,7 +64,7 @@ export function Practice({ theme: asked }: { theme?: string }) {
 }
 export function Themes() {
   const p = useMe(), col = ['#f5a524', '#ef6351', '#7d4fb0', '#2f9488'];
-  return <main class="page scene-page in-place trick-place"><StageBack /><Top title="Pick a trick" back="#/puzzles" read /><Conjurer />{GROUPS.map((g, i) => <section class="group" key={g.name}><h2>{g.name} <small>{g.about}</small></h2><div class="cards small">{g.codes.split('').map((c) => { const t = THEMES[c], [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': col[i] }}><span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></section>)}</main>;
+  return <main class="page scene-page in-place trick-place"><StageBack /><Top title="Pick a trick" back="#/puzzles" read /><Conjurer />{GROUPS.map((g, i) => <section class="group" key={g.name}><h2>{g.name} <small>{g.about}</small></h2><div class="cards small">{g.codes.split('').map((c) => { const t = THEMES[c], [s, n] = p.themes[c] ?? [0, 0]; return <a key={c} class="card" href={`#/practice/${c}`} style={{ '--c': col[i] }}>{TRICK[c] && <Cutout trick={TRICK[c]} />}<span><b>{t.name}</b><small>{t.tip}</small>{n > 0 && <span class="mini"><Bar v={s} max={n} label={`${t.name} score`} /> {s}/{n}</span>}</span></a>; })}</div></section>)}</main>;
 }
 
 // ---- the riddle tree ----
