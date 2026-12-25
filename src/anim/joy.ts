@@ -30,6 +30,11 @@ export const plop = (el: Element | null | undefined, k = 1) => { const s = Math.
 const GOLD = ['#ffc93c', '#ffb224', '#fff0b0'];
 export function mark(at: Pt | null, size = 60, big = false) { burst(at, { kind: 'ring', n: 1, size: size * (big ? 4.6 : 3), life: big ? 0.6 : 0.42, colors: ['#ffc93c'] }); if (big) burst(at, { kind: 'ring', n: 1, size: size * 2.8, life: 0.5, colors: ['#fff6cf'], delay: 0.07 }); burst(at, { kind: 'spark', n: big ? 18 : 9, speed: size * (big ? 9.5 : 6.6), size: size * (big ? 0.4 : 0.32), colors: GOLD }); if (big) burst(at, { kind: 'star', n: 6, speed: size * 8, size: size * 0.32, fan: 210 }); }
 
+/** What is on a sheet or a card follows it: each thing a little later than the one above, and the main button last. */
+export function cascade(box: Element, gold = '.btn.gold, .btn.main') {
+  const kids = [...box.children].filter((e) => !e.matches('.x, .sr')); kids.forEach((e, i) => glide(e, (k) => ({ translate: `0 ${((26 + 9 * i) * (1 - k)).toFixed(1)}px` }), { hz: 2.9, z: 0.55, delay: 40 + i * 30 }));
+  glide(box.querySelector(gold), (k) => ({ scale: String(+(0.62 + 0.38 * k).toFixed(3)) }), { hz: 3.3, z: 0.4, delay: 110 + kids.length * 34 });
+}
 /** When star number `i` of the big stars lands. The third one lets the child wait a moment. */
 export const starAt = (i: number) => 640 + i * 400 + (i > 1 ? 190 : 0);
 export { feel };
