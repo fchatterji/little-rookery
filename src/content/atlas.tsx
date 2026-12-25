@@ -1,7 +1,7 @@
 // The painted map of the whole journey: twelve lands, one above the other, and one road through all of them.
 // A land is 1200 wide and 480 high; a phone shows x from 0 to 400. y is 0 at its horizon and 480 where the land before it begins.
 // Everything here stands still and is painted once. What lives on the map is in screens/Atlas.tsx.
-import { render, type ComponentChildren } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { bush, flower, gear, kelp, line, many, on, pine, puffy, reed, tree, wave } from './scenery';
 import { WORLDS } from './worlds';
 type C = ComponentChildren; type F = (x: number) => number;
@@ -154,19 +154,10 @@ export const LANDS: Land[] = [
 /** A lamp on its post. */
 const Post = ({ x, y, on: lit, w }: { x: number; y: number; on: boolean; /** On which side of the road. */ w: number }) => <g transform={`translate(${(x + w * 21).toFixed(1)} ${(y + 4).toFixed(1)})`}>{lit && <circle cy="-36" r="30" fill="url(#lamplight)" />}<ellipse cy="1" rx="9" ry="3" fill="#000" opacity=".25" /><g {...K} stroke-width="2.200"><path d="M0 0v-26" stroke-width="5" /><path d="M0 0v-26" stroke="#8a6a4a" stroke-width="1.800" /><path d="M-7-28h14l3-16H-10z" fill={lit ? '#ffe27a' : '#5d6a83'} /><path d="M-12-44L0-53l12 9z" fill="#39435f" /></g>{lit && <path d="M-4-31l-2-9" stroke="#fff" stroke-width="2.500" stroke-linecap="round" opacity=".9" />}</g>;
 /** One land of the map with its piece of the road. `n` is how many of its lanterns shine. */
-export function Ground({ i, k, n }: { i: number; k: number; n: number }) {
+export function ground(i: number, k: number, n: number) {
   const L = LANDS[i], id = 'land' + i, way = road(i, k), [edge, top, marks, dash, wide = 24] = L.way, d = line(L.ridge, 20), out = side(i, 100, k);
-  return <svg viewBox={`-400 ${-UP} 1200 ${HIGH + UP + (i ? DOWN : 150)}`} class="realm-art" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="lamplight"><stop offset="0" stop-color="#ffe88e" stop-opacity=".85" /><stop offset=".5" stop-color="#ffdf6e" stop-opacity=".34" /><stop offset="1" stop-color="#ffdf6e" stop-opacity="0" /></radialGradient><linearGradient id={id} x1="0" y1="0" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color={L.f[0]} /><stop offset="1" stop-color={L.f[1]} /></linearGradient><linearGradient id={id + 's'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140" stop-opacity="0" /><stop offset="1" stop-color="#1b2140" stop-opacity=".34" /></linearGradient></defs>
+  return <svg viewBox={`-400 ${-UP} 1200 ${HIGH + UP + (i ? DOWN : 150)}`} class="realm-art"><defs><radialGradient id="lamplight"><stop offset="0" stop-color="#ffe88e" stop-opacity=".85" /><stop offset=".5" stop-color="#ffdf6e" stop-opacity=".34" /><stop offset="1" stop-color="#ffdf6e" stop-opacity="0" /></radialGradient><linearGradient id={id} x1="0" y1="0" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color={L.f[0]} /><stop offset="1" stop-color={L.f[1]} /></linearGradient><linearGradient id={id + 's'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140" stop-opacity="0" /><stop offset="1" stop-color="#1b2140" stop-opacity=".34" /></linearGradient></defs>
     {i !== 4 && i !== 10 && i !== 11 && <path d={`${d}V600H-440z`} fill={`url(#${id})`} />}{L.art(L.ridge, (P, room = 46) => P.filter((q) => Math.abs(q[0] - out) > room))}
     <g fill="none" stroke-linejoin="round"><path d={way.d} stroke="#1b2140" stroke-width={wide + 11} opacity=".16" transform="translate(0 5)" /><path d={way.d} stroke={edge} stroke-width={wide + 7} /><path d={way.d} stroke={top} stroke-width={wide} stroke-dasharray={parseFloat(dash) > 3 ? dash : undefined} />{parseFloat(dash) <= 3 && <path d={way.d} stroke={marks} stroke-width="8" stroke-linecap="round" stroke-dasharray={dash} />}</g>
     {way.lamps.map(([x, y], j) => <Post key={j} x={x} y={y} on={j < n} w={(j + i) % 2 ? 1 : -1} />)}{i > 0 && <rect x="-440" y="400" width="1280" height="190" fill={`url(#${id}s)`} />}</svg>;
-}
-
-const pictures = new Map<string, Promise<string>>();
-/** The same land as one finished picture. A page with thousands of little shapes in it makes every other movement on it slow, and a land never changes while you look. */
-export function picture(i: number, k: number, n: number) {
-  const key = [i, k.toFixed(3), n].join(), old = pictures.get(key); if (old) return old;
-  const box = document.createElement('div'); render(<Ground i={i} k={k} n={n} />, box); const svg = box.firstElementChild!; svg.setAttribute('width', '1200'); svg.setAttribute('height', String(HIGH + UP + (i ? DOWN : 150)));
-  svg.insertAdjacentHTML('afterbegin', '<style>.unlit .glow{fill:#8a93a6}</style>'); const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })); render(null, box);
-  const im = new Image(); im.src = url; const p = new Promise<string>((ok, no) => { im.onload = () => ok(url); im.onerror = no; }); pictures.set(key, p); return p;
 }

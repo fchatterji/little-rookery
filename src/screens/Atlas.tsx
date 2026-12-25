@@ -2,7 +2,7 @@
 // It scrolls by itself inside the page, so the way back and the title stay in reach. The painted land is in content/atlas.tsx.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import '../styles/atlas.css';
-import { DOWN, HIGH, Ground, hub, picture, road, UP } from '../content/atlas';
+import { DOWN, HIGH, ground, hub, road, UP } from '../content/atlas';
 import { WORLDS, Spot } from '../content/worlds';
 import '../content/worlds2';
 import { botById } from '../content/bots';
@@ -13,6 +13,7 @@ import { Icon } from '../ui/icons';
 import { Gondola } from '../ui/journey';
 import { Glim } from '../ui/story';
 import { useSeen } from '../ui/motion';
+import { Still } from '../ui/still';
 import { Ambience, airOf } from '../anim/ambience';
 import { useTurn } from '../anim/acting';
 import { lookAt, perform } from '../anim/actor';
@@ -35,11 +36,6 @@ function view(B: HTMLElement, n: number, ways: Way[], u: number) { const i = Mat
 /** Which lantern the balloon was at the last time, and how far each child had scrolled when it left. */
 const stood = new Map<string, number>(), left = new Map<string, number>();
 
-/** The painted ground. It starts as a drawing in the page and becomes one picture as soon as that is ready. */
-function Painted({ i, k, n, near, wait }: { i: number; k: number; n: number; near: boolean; wait: number }) {
-  const [src, setSrc] = useState(''); useEffect(() => { let on = true; const t = setTimeout(() => picture(i, k, n).then((u) => on && setSrc(u), () => {}), 700 + wait * 130); return () => { on = false; clearTimeout(t); }; }, [i, k, n]);
-  return src ? <img class="realm-art" src={src} alt="" decoding="sync" draggable={false} /> : near ? <Ground i={i} k={k} n={n} /> : null;
-}
 /** Soft mist that lies over the land. */
 const Fog = ({ y, s, back }: { y: number; s: number; back?: boolean }) => <svg class={`fog ${back ? 'back' : ''}`} viewBox="0 0 1700 150" style={{ top: `calc(${y} * var(--u))` }}><defs><radialGradient id="fog"><stop offset="0" stop-color="#e8ecff" stop-opacity=".95" /><stop offset=".55" stop-color="#d9e0fb" stop-opacity=".5" /><stop offset="1" stop-color="#cfd8fa" stop-opacity="0" /></radialGradient></defs>{Array.from({ length: 11 }, (_, k) => <ellipse cx={60 + k * 158} cy={75 + ((k * 37 + s * 13) % 34) - 17} rx={150 + ((k * 53) % 60)} ry={38 + ((k * 29 + s * 7) % 26)} fill="url(#fog)" />)}</svg>;
 
@@ -75,7 +71,7 @@ export function Worlds() {
     <Top title="Lantern Journey" back="#/puzzles" read><a class="btn soft to-story" href="#/story" aria-label="The story so far" onClick={() => sfx('tap')}><Icon n="learn" size={24} /><span>Story</span></a></Top>
     <div class="atlas" ref={box}><div class="atlas-in worlds" style={{ height: `calc(${TALL} * var(--u))` }}>
       {near.has(11) && <LastSky done={p.worlds[11] >= 30} />}
-      {ORDER.map((w, i) => <div key={w} class="realm" data-i={i} style={{ top: `calc(${top(i) - UP} * var(--u))`, height: `calc(${HIGH + UP + (i ? DOWN : FOOT)} * var(--u))`, zIndex: 12 - i }}><Painted i={i} k={m.k} n={lit(p, i)} near={near.has(i)} wait={Math.abs(i - here)} /></div>)}
+      {ORDER.map((w, i) => <div key={w} class="realm" data-i={i} style={{ top: `calc(${top(i) - UP} * var(--u))`, height: `calc(${HIGH + UP + (i ? DOWN : FOOT)} * var(--u))`, zIndex: 12 - i }}><Still id={['land', i, m.k.toFixed(3), lit(p, i)].join()} later={!near.has(i)} wait={700 + Math.abs(i - here) * 130}>{ground(i, m.k, lit(p, i))}</Still></div>)}
       {sleeps < 12 && <i class="nightfall" style={{ height: `calc(${top(sleeps) + HIGH + 34} * var(--u))` }} />}{veil.current >= 0 && <i class={`nightfall veiled ${waking < 0 ? 'gone' : ''}`} style={{ top: `calc(${top(veil.current) - 60} * var(--u))`, height: `calc(${HIGH + 94} * var(--u))` }} />}
       {live.filter((i) => i < sleeps && i !== waking).slice(0, 2).map((i) => <div key={'air' + i} class="land-air" style={{ top: `calc(${top(i)} * var(--u))` }}><Ambience kind={airOf(WORLDS[ORDER[i]].id)} quiet /></div>)}
       {live.filter((i) => i >= sleeps || i === waking).map((i) => <Mist key={'fog' + i} i={i} first={i === sleeps || i === waking} />)}
