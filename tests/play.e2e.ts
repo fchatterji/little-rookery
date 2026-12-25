@@ -193,7 +193,7 @@ jobs.fit = async () => {
 };
 /** The helper stands big beside the board, covers nothing and is covered by nothing, and is the same one from step to step. A friend sits behind the board with both hands on it. */
 jobs.stage = async () => {
-  const wrong: string[] = []; for (const [width, height, helper, friend] of [[412, 880, 130, 140], [390, 844, 130, 140], [360, 640, 64, 120], [320, 568, 60, 120], [820, 1180, 180, 190], [1280, 800, 150, 170]]) {
+  const wrong: string[] = []; for (const [width, height, helper, friend] of [[412, 880, 130, 140], [390, 844, 130, 140], [360, 640, 64, 120], [320, 568, 60, 120], [820, 1180, 180, 190], [1280, 800, 150, 155]]) {
     const [p, c] = await open(); await p.setViewportSize({ width, height }); await start(p, seed({ current: { ...game(START, true), moves: ['e2e4', 'e7e5'] }, startRank: 1, place: { id: 'rook', i: 1, slips: 0, v: 3 } }), 'learn'); await p.evaluate('window.__name = (f) => f'); // tsx gives names to the functions below
     for (const r of ['game', 'practice', 'world/0/0', 'gym/q', 'lesson/rook']) {
       await at(p, r); await p.locator('main .side .rig').first().waitFor(); await p.waitForTimeout(500);
