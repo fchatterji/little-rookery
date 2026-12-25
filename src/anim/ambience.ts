@@ -72,7 +72,7 @@ function hear() {
 export function Ambience({ kind, quiet = false, class: cls = '', seats }: { kind: string; quiet?: boolean; class?: string; seats?: () => Pt[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const cv = ref.current!, still = calm(), s = put(cv, { kind, quiet, w: cv.clientWidth, h: cv.clientHeight, dpr: devicePixelRatio, top: scrollY, q: quality.level, still }), size = new ResizeObserver(() => s.give({ size: [cv.clientWidth, cv.clientHeight] })); size.observe(cv); if (still) return () => size.disconnect();
+    const cv = ref.current!, still = calm(), s = put(cv, { kind, quiet, w: cv.clientWidth, h: cv.clientHeight, dpr: devicePixelRatio, top: scrollY, q: quality.level, still, part: cls === 'in-sky' ? 0.56 : 1 }), size = new ResizeObserver(() => s.give({ size: [cv.clientWidth, cv.clientHeight] })); size.observe(cv); if (still) return () => size.disconnect();
     const see = new IntersectionObserver((e) => s.give({ seen: e[e.length - 1].isIntersecting })), sit = () => { const r = cv.getBoundingClientRect(); s.give({ seats: seats!().map((p) => ({ x: p.x - r.left, y: p.y - r.top })) }); }, T = seats ? window.setInterval(sit, 1700) : 0; if (seats) sit(); see.observe(cv); stages.add(s); hear();
     return () => { stages.delete(s); s.give({ end: true }); clearInterval(T); size.disconnect(); see.disconnect(); };
   }, [kind, quiet]);

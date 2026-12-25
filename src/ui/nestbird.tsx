@@ -54,13 +54,18 @@ export function NestBird({ outfit, lands, mood, talk, night, egg, onTap }: { out
     },
     /** Throws a ball out of the nest and keeps it in the air with its head. */
     play(b: Body, n: HTMLElement) {
-      const e = n.querySelector<HTMLElement>('.toy')!, G = 1250; let x = -46, y = 96, vx = 66, vy = -560, hits = 0, turn = 0, t = -0.62, gone = false; e.style.visibility = 'hidden'; b.to({ y: 20, r: -9, x: -8 }); lookAt(b.el, mid(n.querySelector('.nest-front'), 0.25, 0.4), 700);
-      beats([[0.5, () => b.to({ y: 0, r: 5, s: 0 }).kick({ s: 1.6 })]]);
-      stop.current.push(run((dt) => {
-        if (!e.isConnected) return false; t += dt; if (t < 0) return true; if (e.style.visibility !== 'visible') { e.style.visibility = 'visible'; lookAt(b.el, e, 4200); } vy += G * dt; x += vx * dt; y += vy * dt; turn += vx * dt * 5;
-        if (!gone) { b.x.to = x * 0.8; b.r.to = x * 0.22; b.kick({}); if (vy > 0 && y > 2 && hits < 4) { hits++; y = 2; b.kick({ s: -2.2, y: 110 }); nudge(n, 1); vy = hits === 4 ? -300 : -HITS[hits]; vx = hits === 4 ? -96 : (hits % 2 ? -1 : 1) * 34 - x * 0.7; if (hits === 4) { gone = true; b.to({ x: -14, r: -13 }); } } }
-        e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${turn.toFixed(0)}deg)`; if (y < 104) return true; e.style.visibility = 'hidden'; nudge(n, -1.6); beats([[0.35, () => b.to({ y: 16, r: -16 })], [1.0, () => { b.to({ y: 0, r: 0, x: 0 }); lookAt(b.el, null); perform(b.el, 'shrug'); }]]); return false;
-      })); return 5.2;
+      // Its whole way is worked out first and given to the browser, and the bird follows it.
+      const e = n.querySelector<HTMLElement>('.toy')!, G = 1250, D = 1 / 60, W0 = 0.62, way: [number, number][] = [], F: Keyframe[] = [], hit: [number, () => void][] = []; let x = -46, y = 96, vx = 66, vy = -560, hits = 0, turn = 0, gone = 99;
+      e.style.visibility = 'hidden'; b.to({ y: 20, r: -9, x: -8 }); lookAt(b.el, mid(n.querySelector('.nest-front'), 0.25, 0.4), 700);
+      for (let k = 0; y < 104 && k < 400; k++) {
+        vy += G * D; x += vx * D; y += vy * D; turn += vx * D * 5; const t = W0 + k * D;
+        if (gone > 90 && vy > 0 && y > 2) { hits++; y = 2; hit.push([t, () => { b.kick({ s: -2.2, y: 110 }); nudge(n, 1); }]); vy = hits === 4 ? -300 : -HITS[hits]; vx = hits === 4 ? -96 : (hits % 2 ? -1 : 1) * 34 - x * 0.7; if (hits === 4) { gone = t; hit.push([t, () => b.to({ x: -14, r: -13 })]); } }
+        way.push([x, y]); F.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${turn.toFixed(0)}deg)` });
+      }
+      const ms = way.length * D * 1000, end = W0 + ms / 1000, at = { x: 0, y: 0 }, list: [number, () => void][] = [[0.5, () => b.to({ y: 0, r: 5, s: 0 }).kick({ s: 1.6 })], [W0, () => { const r = e.getBoundingClientRect(); at.x = r.left + r.width / 2; at.y = r.top + r.height / 2; e.style.visibility = 'visible'; const a = e.animate(F, ms); stop.current.push(() => a.cancel()); }], ...hit];
+      for (let t = W0 + 0.02; t < end; t += 0.11) { const p = way[Math.min(way.length - 1, Math.round((t - W0 + 0.05) / D))]; list.push([t, () => { if (t < gone) b.to({ x: p[0] * 0.8, r: p[0] * 0.22 }); lookAt(b.el, { x: at.x + p[0], y: at.y + p[1] }, 400); }]); }
+      list.push([end, () => { e.style.visibility = 'hidden'; nudge(n, -1.6); }], [end + 0.35, () => b.to({ y: 16, r: -16 })], [end + 1, () => { b.to({ y: 0, r: 0, x: 0 }); lookAt(b.el, null); perform(b.el, 'shrug'); }]);
+      stop.current.push(beats(list.sort((p, q) => p[0] - q[0]))); return 5.2;
     },
     /** Listens at the egg. It knocks, and the bird jumps back and is glad. */
     listen(b: Body, n: HTMLElement) {

@@ -60,26 +60,29 @@ export function Tree() {
     <Squirrel />
     {MID.map((d, i) => <Bough key={i} d={d} f="var(--leaf)" c="b-mid" i={i} more={<><Leaves d={LIGHT[i]} f="var(--leaf-l)" o={0.75} /><g fill="var(--apple)">{APPLES[i].map(([x, y]) => <g><circle cx={x} cy={y} r="9" /><circle cx={x - 3} cy={y - 3} r="2.500" fill="#fff" opacity=".6" /></g>)}</g></>} />)}</div></div><Tuft c="a" /><Tuft c="b" /></div>;
 }
-/** Runs along the branch in little leaps, stops, sits up, looks around, and is gone. */
+/** Points along the big branch. Asking the drawing for them is slow, so it is done once. */
+let track: [number, number][] = [];
+const onTrack = (u: number): [number, number] => { const f = clamp(u, 0, 1) * (track.length - 1), i = Math.min(track.length - 2, Math.floor(f)); return [lerp(track[i][0], track[i + 1][0], f - i), lerp(track[i][1], track[i + 1][1], f - i)]; };
+/** Runs along the branch in little leaps, stops, sits up, looks around, and is gone. Each piece of it is a drawing of its own, and all of the way is worked out before it starts. */
 function Squirrel() {
-  const ref = useRef<SVGSVGElement>(null);
+  const ref = useRef<HTMLSpanElement>(null), runs = useRef<Animation[]>([]);
   useTurn(() => ref.current?.closest('.home')?.querySelector('.nest-spot'), () => {
-    const el = ref.current!, box = el.parentElement!, path = box.querySelector<SVGPathElement>('.along')!, view = box.parentElement!.clientWidth / box.clientWidth, len = path.getTotalLength(), dir = Math.random() < 0.5 ? 1 : -1, k = box.clientWidth / 1200, a = 0.5 - view / 2 - 0.05, z = 0.5 + view / 2 + 0.05, sit = dir > 0 ? lerp(0.66, z - 0.05, 0.35) : lerp(0.34, a + 0.05, 0.35);
-    const [tail, body, head, hind, fore] = ['.q-tail', '.q-body', '.q-head', '.q-hind', '.q-fore'].map((c) => el.querySelector<SVGGElement>(c)!); let u = dir > 0 ? a : z, t = 0, rest = 0, sat = 0, ph = 0, v = 0; const goal = dir > 0 ? z : a, speed = 250 / (1200 * k);
-    el.style.visibility = 'visible';
-    run((dt) => {
-      if (!el.isConnected) return false; t += dt; const near = !rest && (dir > 0 ? u >= sit : u <= sit); if (near) rest = 2.3;
+    const el = ref.current!, box = el.parentElement!, view = box.parentElement!.clientWidth / box.clientWidth, dir = Math.random() < 0.5 ? 1 : -1, k = box.clientWidth / 1200, a = 0.5 - view / 2 - 0.05, z = 0.5 + view / 2 + 0.05, sit = dir > 0 ? lerp(0.66, z - 0.05, 0.35) : lerp(0.34, a + 0.05, 0.35);
+    if (!track.length) { const path = box.querySelector<SVGPathElement>('.along')!, len = path.getTotalLength(); track = Array.from({ length: 65 }, (_, i) => { const p = path.getPointAtLength((i / 64) * len); return [p.x, p.y]; }); }
+    let u = dir > 0 ? a : z, t = 0, rest = 0, sat = 0, ph = 0, v = 0, last = -1; const goal = dir > 0 ? z : a, speed = 250 / (1200 * k), dt = 1 / 60, S = el.clientWidth / 64, film: [number, string[]][] = [];
+    while ((dir > 0 ? u < goal : u > goal) && t < 14) {
+      t += dt; const near = !rest && (dir > 0 ? u >= sit : u <= sit); if (near) rest = 2.3;
       if (rest > 0.01 && rest < 99) { rest -= dt; if (rest <= 0.01) rest = 99; } const running = !(rest > 0.01 && rest < 99);
-      v += ((running ? speed : 0) - v) * Math.min(1, dt * 9); u += dir * v * dt; ph += v * dt * 1200 * k * 0.105; sat += ((running ? 0 : 1) - sat) * Math.min(1, dt * 8); const m = v / speed;
-      const p = path.getPointAtLength(clamp(u, 0, 1) * len), q = path.getPointAtLength(clamp(u + 0.01, 0, 1) * len), slope = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI, leap = Math.abs(Math.sin(ph)) * m;
-      el.style.transform = `translate(${(p.x * k).toFixed(1)}px,${(p.y * k - leap * 8).toFixed(1)}px) scale(${dir},1) rotate(${((slope * dir) + Math.cos(ph) * -11 * m * Math.sign(Math.sin(ph) || 1)).toFixed(1)}deg)`;
-      const flick = sat * (Math.sin(t * 5) * 5 + (Math.sin(t * 2.1) > 0.9 ? 14 : 0));
-      tail.setAttribute('transform', `rotate(${(Math.cos(ph * 2 - 1.1) * 13 * m - 22 * m + flick).toFixed(1)} 20 40)`); body.setAttribute('transform', `rotate(${(-46 * sat).toFixed(1)} 23 42)`); head.setAttribute('transform', `translate(${(-13 * sat).toFixed(1)} ${(-13 * sat).toFixed(1)}) rotate(${(Math.sin(t * 2.6) * 9 * sat).toFixed(1)} 43 27)`);
-      hind.setAttribute('transform', `rotate(${(Math.sin(ph * 2) * 34 * m).toFixed(1)} 25 40)`); fore.setAttribute('transform', `translate(${(-9 * sat).toFixed(1)} ${(-13 * sat).toFixed(1)}) rotate(${(Math.sin(ph * 2 + 2.4) * 38 * m - 50 * sat).toFixed(1)} 40 37)`);
-      if (dir > 0 ? u < goal : u > goal) return true; el.style.visibility = 'hidden'; return false;
-    }); return ((z - a) / speed) + 2.6;
+      v += ((running ? speed : 0) - v) * Math.min(1, dt * 9); u += dir * v * dt; ph += v * dt * 1200 * k * 0.105; sat += ((running ? 0 : 1) - sat) * Math.min(1, dt * 8); const m = v / speed; if (m < 0.03 && t - last < 0.06) continue; last = t;
+      const p = onTrack(u), q = onTrack(u + 0.01), slope = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, leap = Math.abs(Math.sin(ph)) * m, flick = sat * (Math.sin(t * 5) * 5 + (Math.sin(t * 2.1) > 0.9 ? 14 : 0));
+      film.push([t, [`translate(${(p[0] * k).toFixed(1)}px,${(p[1] * k - leap * 8).toFixed(1)}px) scale(${dir},1) rotate(${((slope * dir) + Math.cos(ph) * -11 * m * Math.sign(Math.sin(ph) || 1)).toFixed(1)}deg)`, `rotate(${(Math.cos(ph * 2 - 1.1) * 13 * m - 22 * m + flick).toFixed(1)}deg)`, `rotate(${(Math.sin(ph * 2) * 34 * m).toFixed(1)}deg)`, `rotate(${(-46 * sat).toFixed(1)}deg)`,
+        `translate(${(-9 * sat * S).toFixed(1)}px,${(-13 * sat * S).toFixed(1)}px) rotate(${(Math.sin(ph * 2 + 2.4) * 38 * m - 50 * sat).toFixed(1)}deg)`, `translate(${(-13 * sat * S).toFixed(1)}px,${(-13 * sat * S).toFixed(1)}px) rotate(${(Math.sin(t * 2.6) * 9 * sat).toFixed(1)}deg)`]]);
+    }
+    if (film.length < 2) return 0.5; const t0 = film[0][0], T = film[film.length - 1][0] - t0; el.style.visibility = 'visible'; runs.current = [el, ...el.children].map((e, i) => e.animate(film.map(([s, f]) => ({ transform: f[i], offset: Math.min(1, (s - t0) / T) })), T * 1000)); runs.current[0].onfinish = () => { el.style.visibility = 'hidden'; };
+    return ((z - a) / speed) + 2.6;
   }, 0.45);
-  return <svg ref={ref} class="squirrel" viewBox="0 0 64 50" aria-hidden="true"><g {...O} stroke-width="2.2"><g class="q-tail"><path d="M22 41Q2 42 4 24 6 6 20 7q9 1 7 9-3 6-8 3 5 9 4 22z" fill="#c9703a" /><path d="M17 36Q8 32 11 21" fill="none" stroke="#e8a36c" stroke-width="3" /></g><g class="q-hind"><path d="M25 38q-4 4-3 8h9" fill="#a9562a" /></g><g class="q-body"><path d="M18 40q0-14 14-14 12 0 13 9-2 9-14 9-12 1-13-4z" fill="#c9703a" /><path d="M29 43q8 1 13-5-6-3-10 0t-3 5z" fill="#f6dfbf" stroke="none" /></g><g class="q-fore"><path d="M39 36q2 5 1 10h5" fill="none" stroke="#22304a" stroke-width="6.500" /><path d="M39 36q2 5 1 10h5" fill="none" stroke="#a9562a" stroke-width="3" /></g><g class="q-head"><path d="M38 17l1-9 6 6z" fill="#a9562a" /><path d="M34 26q0-12 11-12 9 0 13 10 1 4-4 5-6 5-13 3-7-1-7-6z" fill="#c9703a" /><path d="M46 32q8 0 11-5-7-1-11 5z" fill="#f6dfbf" stroke="none" /><circle cx="48" cy="21.500" r="1.900" fill="#22304a" stroke="none" /><circle cx="58" cy="24.500" r="1.200" fill="#22304a" /></g></g></svg>;
+  const P = ({ o, children }: { o: [number, number]; children: C }) => <svg viewBox="0 0 64 50" style={{ transformOrigin: `${(o[0] / 64) * 100}% ${o[1] * 2}%` }}><g {...O} stroke-width="2.2">{children}</g></svg>;
+  return <span ref={ref} class="squirrel" aria-hidden="true"><P o={[20, 40]}><path d="M22 41Q2 42 4 24 6 6 20 7q9 1 7 9-3 6-8 3 5 9 4 22z" fill="#c9703a" /><path d="M17 36Q8 32 11 21" fill="none" stroke="#e8a36c" stroke-width="3" /></P><P o={[25, 40]}><path d="M25 38q-4 4-3 8h9" fill="#a9562a" /></P><P o={[23, 42]}><path d="M18 40q0-14 14-14 12 0 13 9-2 9-14 9-12 1-13-4z" fill="#c9703a" /><path d="M29 43q8 1 13-5-6-3-10 0t-3 5z" fill="#f6dfbf" stroke="none" /></P><P o={[40, 37]}><path d="M39 36q2 5 1 10h5" fill="none" stroke="#22304a" stroke-width="6.500" /><path d="M39 36q2 5 1 10h5" fill="none" stroke="#a9562a" stroke-width="3" /></P><P o={[43, 27]}><path d="M38 17l1-9 6 6z" fill="#a9562a" /><path d="M34 26q0-12 11-12 9 0 13 10 1 4-4 5-6 5-13 3-7-1-7-6z" fill="#c9703a" /><path d="M46 32q8 0 11-5-7-1-11 5z" fill="#f6dfbf" stroke="none" /><circle cx="48" cy="21.500" r="1.900" fill="#22304a" stroke="none" /><circle cx="58" cy="24.500" r="1.200" fill="#22304a" /></P></span>;
 }
 
 // ---- the sky and the grass ----
