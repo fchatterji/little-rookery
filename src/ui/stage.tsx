@@ -96,7 +96,7 @@ export function useLanded(on: boolean) { const [v, set] = useState(false); useEf
 /** How big the helper is on a phone: bigger beside short answers, smaller when a button would be pushed off the screen. Decided once, before the first picture, so that nothing moves later. */
 function fit(el: HTMLElement, full?: boolean) {
   const b = el.querySelector<HTMLElement>('.bubble'), set = (f: number, few = f) => { el.style.setProperty('--face', f + 'px'); el.style.setProperty('--few', few + 'px'); }; el.style.cssText = ''; if (!b || el.closest('.solo') || !matchMedia('(max-width: 719px) and (orientation: portrait)').matches) return;
-  const free = () => b.getBoundingClientRect().top - el.getBoundingClientRect().top, over = () => document.documentElement.scrollHeight > innerHeight + 2;
+  const free = () => b.getBoundingClientRect().top - el.getBoundingClientRect().top, /* Only this page counts: the one before may still be on its way out. */ page = el.closest('main')!, over = () => page.offsetHeight > innerHeight - 10;
   if (over()) { for (const f of [112, 96, 80, 68]) { set(f); if (!over()) return; } set(innerWidth < 350 ? 68 : 88, 100); return; }
   // Room for two more lines, for the answer.
   if (!full || free() < 60) return; for (const f of [164, 142, 122]) { set(f); if (free() >= 60) return; } el.style.cssText = '';
