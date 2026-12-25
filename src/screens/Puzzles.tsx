@@ -54,7 +54,7 @@ export function Practice({ theme: asked }: { theme?: string }) {
     const x = await pickPuzzle(practiceAim(me().rating), me().seen, { theme, past: past.current }); past.current.push(kindOf(x)); return x;
   }, [n, theme]);
   if (bad) return <Trouble again={again} />; const home = T ? '#/themes' : '#/puzzles';
-  if (look && T) return <main class="page game"><Top title={T.name} back={home} /><Show s={{ t: 'say', ...TRICK[theme!], flip: TRICK[theme!].fen.split(' ')[1] === 'b' && theme !== 'x' }} next={() => setLook(false)} /></main>;
+  if (look && T) return <main class="page game"><Top title={T.name} back={home} /><Show s={{ t: 'say', ...TRICK[theme!], arrows: [TRICK[theme!].demo[0].slice(0, 4)], flip: TRICK[theme!].fen.split(' ')[1] === 'b' && theme !== 'x' }} next={() => setLook(false)} /></main>;
   if (did.length === 5) return <FiveDone did={did} to={home} more={() => { lift(); setDid([]); }} text={T ? `You have solved ${p.themes[theme!]?.[0] ?? 0} of these so far.` : undefined} />;
   const end = (clean: boolean) => { setRun(clean ? run + 1 : 0); setOk({ clean, d: score(z!, clean) }); }, on = (clean: boolean) => { if (did.length === 4) lift(); setDid([...did, { name: nameOf(z!), clean }]); setOk(null); setN(n + 1); };
   return <main class="page game"><Top title={T ? T.name : z && isRiddle(z) ? KINDS[z.kind].name : 'Puzzle practice'} back={home}>{T && TRICK[theme!] && <Btn kind="plain" icon="eye" label="Show me the trick again" onClick={() => setLook(true)} />}<span class="count" title="Your puzzle score"><Icon n="target" size={18} /> {p.rating}</span></Top>

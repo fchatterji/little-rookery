@@ -98,7 +98,7 @@ export function Side({ who = '', q, full, few, text, children, inside, at, mood 
   useEffect(() => { if (words !== undefined && speak && !asks && !onSpeak) autoSay(read ?? words); }, [v.text]);
   // Glad or surprised when the piece is down, not while it is still on its way.
   useEffect(() => {
-    if (felt === mood) return; const go = () => { feel(mood); if (mood === 'cheer') helperFeels('right'); else if (mood === 'oops') helperFeels(cls.includes('warn') ? 'warn' : 'wrong'); }, ms = lands - performance.now();
+    if (felt === mood) return; const go = () => { feel(mood); if (mood === 'cheer') { helperFeels('right'); /* A jump for joy goes in front of the words, not with the head behind them. */ const el = ref.current; if (el && !calm()) { el.dataset.leap = ''; setTimeout(() => { delete el.dataset.leap; }, 1000); } } else if (mood === 'oops') helperFeels(cls.includes('warn') ? 'warn' : 'wrong'); }, ms = lands - performance.now();
     if (ms <= 0) return go(); const t = setTimeout(go, ms + 30); return () => clearTimeout(t);
   }, [mood]);
   useEffect(() => { if (!at) return; const t = setTimeout(() => { const p = place(at); if (p) { lookAt(guide(), p, 2600); helperFeels('show', p); } }, first.current ? 900 : 0); return () => clearTimeout(t); }, [at]);
