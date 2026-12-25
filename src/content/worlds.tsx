@@ -1,15 +1,19 @@
-import type { ComponentChildren } from 'preact';
+import { Fragment, toChildArray, type ComponentChildren, type VNode } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { SCENES, hills, night, anyFar, anyNear } from './scenery';
 import { useSeen } from '../ui/motion';
 export interface World { id: string; name: string; theme: string; guide: string; dark: boolean; sky: [string, string]; hills: [string, string, string]; /** Small things on the hills, for a world that has no painting in scenery.tsx. */ bits?: () => ComponentChildren; /** Things there is only one of, like the sun. */ one?: () => ComponentChildren; spots: { name: string; art: () => ComponentChildren }[] }
 const K = '#22304a', G = '#ffe27a';
 const st = { stroke: K, 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
-const S = ({ children }: { children: ComponentChildren }) => <g {...st}>{children}</g>;
-const Win = ({ x, y, w = 9, h = 11 }: { x: number; y: number; w?: number; h?: number }) => <rect x={x} y={y} width={w} height={h} rx={Math.min(w, h) / 2.4} fill={G} class="glow" />;
-/** A part of a drawing that moves once its lantern is lit. `a` is the movement (motion.css), `o` the point it turns around, `d` its time, `k` how far it is ahead. */
-const M = ({ a, o, d, k, children }: { a: string; o?: string; d?: number; k?: number; children: ComponentChildren }) => <g class={`s-${a}`} style={{ transformOrigin: o, animationDuration: d ? `${d}s` : undefined, animationDelay: k ? `${-k}s` : undefined }}>{children}</g>;
-const Puff = ({ x, y, r = 6, f = '#fff' }: { x: number; y: number; r?: number; f?: string }) => <>{[0, 1, 2].map((k) => <M a="puff" k={k * 1.2} o={`${x}px ${y}px`}><circle cx={x} cy={y} r={r} fill={f} stroke-width="2" /></M>)}</>;
-const Door = ({ x, y, w = 13, h = 19 }: { x: number; y: number; w?: number; h?: number }) => <path d={`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z`} fill="#6b4326" />;
+/** One drawing. `Spot` gives its moving parts layers of their own. */
+export const S = ({ children }: { children: ComponentChildren }) => <g {...st}>{children}</g>;
+export const Win = ({ x, y, w = 9, h = 11 }: { x: number; y: number; w?: number; h?: number }) => <rect x={x} y={y} width={w} height={h} rx={Math.min(w, h) / 2.4} fill={G} class="glow" />;
+/** A part of a drawing that moves once its lantern is lit. `a` is the movement (scenes.css), `o` the point it turns around, `d` its time, `k` how far it is ahead. */
+type Moving = { a: string; o?: string; d?: number; k?: number; children?: ComponentChildren };
+const how = ({ a, o, d, k }: Moving) => ({ class: `s-${a}`, style: { transformOrigin: o?.replace(/px/g, '%'), animationDuration: d ? `${d}s` : undefined, animationDelay: k ? `${-k}s` : undefined } });
+export const M = (m: Moving) => <g {...how(m)}>{m.children}</g>;
+export const Puff = ({ x, y, r = 6, f = '#fff' }: { x: number; y: number; r?: number; f?: string }) => <>{[0, 1, 2].map((k) => <M a="puff" k={k * 1.2} o={`${x}px ${y}px`}><circle cx={x} cy={y} r={r} fill={f} stroke-width="2" /></M>)}</>;
+export const Door = ({ x, y, w = 13, h = 19 }: { x: number; y: number; w?: number; h?: number }) => <path d={`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z`} fill="#6b4326" />;
 
 export const WORLDS: World[] = [
   { id: 'meadow', name: 'Acorn Meadow', theme: 'Free pieces and first mates', dark: false, guide: 'tumble',
@@ -93,9 +97,16 @@ export const WORLDS: World[] = [
       { name: 'The great telescope', art: () => <S><path d="M14 92q0-34 36-34t36 34z" fill="#8d86b8" /><M a="tilt" o="50px 66px" d={6}><path d="M40 60L76 12l16 12-36 46z" fill="#c9962f" /><path d="M74 8l22 16-5 7L69 15z" fill="#f5b52e" /></M><M a="spark" o="94px 8px" d={2.2}><path d="M94 0q1.500 7 8 8-6.500 1-8 8-1.500-7-8-8 6.500-1 8-8z" fill={G} stroke="none" /></M><Door x={42} y={72} w={16} h={20} /><Win x={24} y={76} /><Win x={67} y={76} /></S> },
     ] },
 ];
+/** Takes a drawing apart: what stands still becomes a picture, what moves becomes a layer between the pictures. So the graphics chip can move it, and nothing is painted again. */
+function layers(children: ComponentChildren): ComponentChildren {
+  const out: ComponentChildren[] = []; let still: ComponentChildren[] = [];
+  const flush = () => { if (still.length) out.push(<svg viewBox="0 0 100 100"><g {...st}>{still}</g></svg>); still = []; };
+  const walk = (all: ComponentChildren) => { for (const v of toChildArray(all)) { const n = v as VNode<Moving>, is = (f: unknown) => n.type === f; if (is(S) || is(Fragment)) walk(n.props.children); else if (is(Puff)) walk((Puff as (p: unknown) => ComponentChildren)(n.props)); else if (is(M)) { flush(); out.push(<span {...how(n.props)}>{layers(n.props.children)}</span>); } else still.push(v); } };
+  walk(children); flush(); return out;
+}
 export function Spot({ w, i, lit, size = 96 }: { w: number; i: number; lit: boolean; size?: number | string }) {
-  const ref = useSeen<SVGSVGElement>();
-  return <svg ref={ref} viewBox="0 0 100 100" width={size} height={size} class={`spot-art ${lit ? 'lit' : ''}`} aria-hidden="true">{WORLDS[w].spots[i].art()}</svg>;
+  const ref = useSeen<HTMLSpanElement>(), art = useMemo(() => layers(WORLDS[w].spots[i].art()), [w, i]);
+  return <span ref={ref} style={{ width: size, height: size }} class={`spot-art ${lit ? 'lit' : ''}`} aria-hidden="true">{art}</span>;
 }
 /** The tall painted background of a world. As a background of a page (`scene-bg`) it is alive: things move in it, and it gets lighter when lanterns are lit. */
 export function Backdrop({ w, class: cls = '', lit = 0, live = cls.includes('scene-bg') }: { w: number; class?: string; lit?: number; live?: boolean }) {

@@ -44,17 +44,3 @@ export function Journey({ w, P, at, bird }: { w: number; /** The places, in perc
     <span ref={ref} class="traveller" aria-hidden="true"><Bird outfit={bird} round={false} size="100%" move={move} mood={all && !move ? 'cheer' : 'happy'} /></span>
   </>;
 }
-
-/** The biggest moment of the journey: the bird brings a spark, the lantern catches it, and the light spreads. The buttons (children) are there from the start, and a tap goes straight to the end. */
-export function LanternLit({ w, i, first, bird, line, children }: { w: number; i: number; /** The first time, so not when playing it again. */ first: boolean; bird: Profile['outfit']; /** What stands under the last lantern of a world. */ line: string; children: ComponentChildren }) {
-  const W = WORLDS[w], last = i === W.spots.length - 1 && first, name = W.spots[i].name, spot = useRef<HTMLDivElement>(null);
-  const [k, skip] = useScript([900, 1450, 2150]), lit = k >= 2;
-  useEffect(() => { if (!lit) return; sfx('lantern'); const m = middle(spot.current); burst(m, { n: 18, r: 170, size: 24, ms: 1000 }); if (last) { const T = W.spots.map((_, j) => setTimeout(() => sfx('star'), 1000 + j * 150)); return () => T.forEach(clearTimeout); } }, [lit]);
-  return <main class={`page finish lantern ${W.dark ? 'dark' : ''} l${k} ${lit ? 'is-lit' : ''} ${last ? 'whole' : ''}`} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>
-    <Backdrop w={w} class="scene-bg" lit={lit ? 1 : i / 12} /><i class="gloom" aria-hidden="true" />{lit && <Say text={`${name} is glowing! ${last ? line : ''}`} />}{lit && first && <Confetti n={last ? 70 : 40} />}
-    <div class="kindle" ref={spot}><i class="warm" /><i class="sunrays" /><i class="hoop" /><i class="hoop b" /><Spot w={w} i={i} lit={lit} size="100%" /><i class="flash" />
-      <span class="kindle-bird"><Bird outfit={bird} round={false} size="100%" move={k < 1 ? 'fly' : undefined} mood={lit ? 'cheer' : 'happy'} /></span>{!lit && <span class="flare"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#ffd84d" opacity=".35" /><circle cx="20" cy="20" r="11" fill="#ffc93c" /><circle cx="20" cy="20" r="5.500" fill="#fffbe0" /></svg></span>}</div>
-    <h1 class="late">{name} is glowing!</h1>
-    {last ? <><div class="six" aria-hidden="true">{W.spots.map((_, j) => <Spot key={j} w={w} i={j} lit={k >= 3} size={54} />)}</div><p class="late">{line}</p></> : <p class="late">{first ? 'One more lantern shines in the dark.' : 'It shines as bright as ever.'}</p>}
-    <div class="row center">{children}</div></main>;
-}
