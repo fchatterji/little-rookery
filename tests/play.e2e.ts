@@ -191,6 +191,25 @@ jobs.fit = async () => {
     } await c.close();
   } if (wrong.length) throw Error(wrong.join('; '));
 };
+/** The helper stands big beside the board, covers nothing and is covered by nothing, and is the same one from step to step. A friend sits behind the board with both hands on it. */
+jobs.stage = async () => {
+  const wrong: string[] = []; for (const [width, height, helper, friend] of [[412, 880, 130, 140], [390, 844, 130, 140], [360, 640, 64, 120], [320, 568, 60, 120], [820, 1180, 180, 190], [1280, 800, 150, 170]]) {
+    const [p, c] = await open(); await p.setViewportSize({ width, height }); await start(p, seed({ current: { ...game(START, true), moves: ['e2e4', 'e7e5'] }, startRank: 1, place: { id: 'rook', i: 1, slips: 0, v: 3 } }), 'learn'); await p.evaluate('window.__name = (f) => f'); // tsx gives names to the functions below
+    for (const r of ['game', 'practice', 'world/0/0', 'gym/q', 'lesson/rook']) {
+      await at(p, r); await p.locator('main .side .rig').first().waitFor(); await p.waitForTimeout(500);
+      const bad = await p.evaluate(([big, far]) => {
+        const R = (e: Element) => e.getBoundingClientRect(), hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2, out: string[] = [], one = (s: string) => document.querySelector('main ' + s);
+        const board = R(one('.board')!), rig = one('.troupe .rig'), words = one('.side .bubble'), parts = [...document.querySelectorAll('main .side :is(.btn, .bubble)')].filter((e) => R(e).width);
+        if (!rig || R(rig).width < big) out.push(`the helper is ${rig ? Math.round(R(rig).width) : 'not there'}`); if (rig && hit(R(rig), board)) out.push('the helper stands on the board');
+        for (const e of parts) { if (hit(R(e), board)) out.push('something covers the board: ' + e.className); if (words && e !== words && !words.contains(e) && hit(R(e), R(words))) out.push('a button covers the words'); if (R(e).right > innerWidth + 1) out.push('off the screen: ' + e.className); }
+        if (location.hash === '#/game') { const f = one('.seat .rig'); if (!f || R(f).width < far) out.push(`the friend is ${f ? Math.round(R(f).width) : 'not there'}`); if (document.querySelectorAll('main .seat .paw').length !== 2) out.push('no hands on the board'); } return out;
+      }, [helper, friend]); if (bad.length) wrong.push(`${r} at ${width}x${height}: ${[...new Set(bad)].join(', ')}`);
+    }
+    // One step on: it is still the same drawing.
+    if (width === 412) { await p.evaluate(() => { (document.querySelector('.troupe .rig') as any).mine = true; }); await btn(p, 'Hint').click(); await p.locator('main .side .q').waitFor(); await at(p, 'practice'); await p.locator('main .solver .troupe .rig').waitFor(); if (!(await p.evaluate(() => (document.querySelector('.troupe .rig') as any).mine))) wrong.push('the helper was exchanged'); }
+    await c.close();
+  } if (wrong.length) throw Error(wrong.join('; '));
+};
 /** A won game: the nests, the crown of a first win, and the stars and gems that were really earned. */
 jobs.won = async () => {
   const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
