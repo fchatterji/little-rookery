@@ -110,17 +110,17 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
 const finger = new Map<string, number>();
 /** The book of the story. Every chapter the child has been to can be heard again; the others are still closed. */
 export function Story() {
-  const p = useMe(), told = ORDER.map((w) => heard(p, w)), last = Math.max(0, told.map((s) => s.length > 0).lastIndexOf(true)), [at, setAt] = useState(() => Math.min(finger.get(p.id) ?? last, 11)), now = currentWorld(p);
+  const p = useMe(), told = ORDER.map((w) => heard(p, w)), last = Math.max(0, told.map((s) => s.length > 0).lastIndexOf(true)), [at, setAt] = useState(() => Math.min(finger.get(p.id) ?? last, 11)), [aim, setAim] = useState(at), now = currentWorld(p);
   const mq = useRef(matchMedia('(min-width: 760px)')), [wide, setWide] = useState(mq.current.matches); useEffect(() => { const f = () => setWide(mq.current.matches); mq.current.addEventListener('change', f); return () => mq.current.removeEventListener('change', f); }, []);
-  const go = (i: number) => { finger.set(p.id, i); setAt(i); }, closed = (i: number) => !told[i].length, name = (i: number) => (closed(i) ? 'What happens next?' : WORLDS[ORDER[i]].name);
+  const go = (i: number) => { finger.set(p.id, i); setAt(i); setAim(i); }, closed = (i: number) => !told[i].length, name = (i: number) => (closed(i) ? 'What happens next?' : WORLDS[ORDER[i]].name);
   const picture = (i: number) => { const w = ORDER[i], W = WORLDS[w], shut = closed(i); return <div class={`plate-pic ${shut ? 'bk-shut' : ''}`} aria-hidden="true"><Backdrop w={w} class="hero-bg" lit={shut ? 0 : told[i].length / 4} />{shut ? <span class="who-comes"><Critter kind={botById(W.guide).animal} bare size="100%" /></span> : <><span class="pic-spot"><Spot w={w} i={Math.max(0, told[i][told[i].length - 1].at - 1)} lit={told[i].length > 1} size="100%" /></span><span class="pic-guide"><Critter kind={botById(W.guide).animal} bare size="100%" mood={told[i].length > 3 ? 'cheer' : 'happy'} /></span></>}</div>; };
   const page = (i: number) => { const w = ORDER[i], s = told[i], shut = closed(i), end = s[s.length - 1], line = end?.lines[0], before = WORLDS[ORDER[i - 1]]?.name; return <div class={`bk-paper ${shut ? 'bk-shut' : ''}`}>{!wide && picture(i)}<div class="bk-text"><small>Chapter {i + 1}</small><h2>{name(i)}</h2><span class="lights">{STORY[w].scenes.map((x) => <i key={x.at} class={s.includes(x) ? 'on' : ''} />)}</span>
     {shut ? <><p>This page is still closed. {i === last + 1 ? `The story goes on when you light the lanterns in ${WORLDS[now].name}.` : `First comes ${closed(i - 1) ? `chapter ${i}` : before}.`}</p><span class="bk-seal"><Icon n="lock" size={30} /></span></> : <><blockquote>{line.say}<cite>{nameOf(line.who)}</cite></blockquote><Btn big kind="gold" icon="learn" href={`#/story/${w}`}>Tell me</Btn></>}
     {shut && i === last + 1 && <Btn kind="gold" href={`#/world/${now}`}>Go to {WORLDS[now].name}</Btn>}</div></div>; };
   const s = told[at], aloud = closed(at) ? `Chapter ${at + 1}. What happens next?` : `Chapter ${at + 1}. ${name(at)}. ${nameOf(s[s.length - 1].lines[0].who)}: ${s[s.length - 1].lines[0].say}`;
   return <main class="page scene-page book-page"><Say text={aloud} /><Top title="The story so far" back="#/worlds">{canSpeak && <Btn kind="plain" icon="sound" label="Read this page to me" onClick={() => say(aloud)} />}</Top>
-    <Book n={12} at={at} go={go} wide={wide} left={picture} right={page} name={name} />
-    <Marks n={12} at={at} go={go} name={name} closed={closed} face={(i) => (closed(i) ? <Icon n="lock" size={18} /> : <b>{i + 1}</b>)} /></main>;
+    <Book n={12} at={at} go={go} wide={wide} left={picture} right={page} name={name} aim={setAim} />
+    <Marks n={12} at={aim} go={go} name={name} closed={closed} face={(i) => (closed(i) ? <Icon n="lock" size={18} /> : <b>{i + 1}</b>)} /></main>;
 }
 export function Chapter({ w }: { w: number }) {
   const s = useRef(STORY[w] && WORLDS[w] ? heard(me(), w) : []).current, [i, setI] = useState(0); const back = () => { begun(); go('/story'); };

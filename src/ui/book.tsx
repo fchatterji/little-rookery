@@ -9,15 +9,15 @@ import { air, awake, sfx } from '../core/sound';
 import { me } from '../state/store';
 
 type C = ComponentChildren;
-export interface Leaves { n: number; /** The picture on the left side, only in a wide book. */ left: (i: number) => C; /** The right side. In a small book it is the whole page. */ right: (i: number) => C; name: (i: number) => string }
+export interface Leaves { n: number; /** The picture on the left side, only in a wide book. */ left: (i: number) => C; /** The right side. In a small book it is the whole page. */ right: (i: number) => C; name: (i: number) => string; /** Hears where the book will be, as soon as that is sure. */ aim?: (i: number) => void }
 const rustle = () => { if (me()?.set.sound !== false) awake(() => { air(0, 0.22, 1500, 3400, 0.05, 0.7, 0.3); air(0.24, 0.2, 2600, 1100, 0.045, 0.7, 0.2); }); };
-export function Book({ at, go, wide, n, left, right, name }: Leaves & { at: number; go: (i: number) => void; wide: boolean }) {
+export function Book({ at, go, wide, n, left, right, name, aim }: Leaves & { at: number; go: (i: number) => void; wide: boolean }) {
   // While a page turns, `turn` says from where to where. `a` is how far it is: 0 lies on the right, 1 on the left.
   const [turn, setTurn] = useState<{ from: number; to: number } | null>(null), box = useRef<HTMLDivElement>(null), leaf = useRef<HTMLDivElement>(null), a = useRef(0), off = useRef<() => void>(() => {}), hold = useRef<{ x: number; y: number; w: number; dir: number; id: number } | null>(null), live = useRef(turn); live.current = turn;
   const pose = () => { const L = leaf.current, k = a.current, s = Math.sin(k * Math.PI); if (!L) return; L.style.transform = `rotateY(${(-180 * k).toFixed(2)}deg) skewY(${(s * -3.2).toFixed(2)}deg)`; L.style.setProperty('--shade', (s * 0.42).toFixed(3)); box.current!.style.setProperty('--cast', (s * 0.4 + (1 - k) * 0.12).toFixed(3)); if (!wide) L.style.opacity = String(clamp((1 - k) * 5, 0, 1)); };
   /** Lets the page fall to its side, and then the book is at the other place, or at the same one. */
-  const settle = (t: { from: number; to: number }, done: boolean, secs: number) => { const fwd = t.to > t.from, a0 = a.current, a1 = fwd === done ? 1 : 0; let u = 0; off.current(); off.current = run((dt) => { u = Math.min(1, u + dt / secs); a.current = lerp(a0, a1, a0 === 0 || a0 === 1 ? ease.inOut(u) : ease.out(u)); pose(); if (u < 1) return true; hold.current = null; setTurn(null); if (done) go(t.to); return false; }); };
-  const flip = (to: number) => { if (to < 0 || to >= n || to === at || live.current) return; if (calm()) { go(to); return; } rustle(); const t = { from: at, to }; a.current = to > at ? 0 : 1; setTurn(t); requestAnimationFrame(() => settle(t, true, 0.78)); };
+  const settle = (t: { from: number; to: number }, done: boolean, secs: number) => { const fwd = t.to > t.from, a0 = a.current, a1 = fwd === done ? 1 : 0; let u = 0; aim?.(done ? t.to : t.from); off.current(); off.current = run((dt) => { u = Math.min(1, u + dt / secs); a.current = lerp(a0, a1, a0 === 0 || a0 === 1 ? ease.inOut(u) : ease.out(u)); pose(); if (u < 1) return true; hold.current = null; setTurn(null); if (done) go(t.to); return false; }); };
+  const flip = (to: number) => { if (to < 0 || to >= n || to === at || live.current) return; if (calm()) { aim?.(to); go(to); return; } rustle(); const t = { from: at, to }; a.current = to > at ? 0 : 1; setTurn(t); requestAnimationFrame(() => settle(t, true, 0.78)); };
   useLayoutEffect(pose, [turn]); useEffect(() => () => off.current(), []);
   const flipRef = useRef(flip); flipRef.current = flip;
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('.veil')) return; const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); flipRef.current(at + d); } }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [at]);
