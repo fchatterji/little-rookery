@@ -4,6 +4,7 @@ import { calm } from './loop';
 import { glide, pose } from './keys';
 import { burst, mid, type Kind, type Pt } from './particles';
 import { feel } from './haptics';
+import { sfx } from '../core/sound';
 
 /** Two poppers, one in each corner: paper, stars and feathers fly up, slow down in the air and flutter to the ground. The big ones are for rare moments. */
 export function party(n = 54, delay = 0) {
@@ -30,6 +31,11 @@ export const plop = (el: Element | null | undefined, k = 1) => { const s = Math.
 const GOLD = ['#ffc93c', '#ffb224', '#fff0b0'];
 export function mark(at: Pt | null, size = 60, big = false) { burst(at, { kind: 'ring', n: 1, size: size * (big ? 4.6 : 3), life: big ? 0.6 : 0.42, colors: ['#ffc93c'] }); if (big) burst(at, { kind: 'ring', n: 1, size: size * 2.8, life: 0.5, colors: ['#fff6cf'], delay: 0.07 }); burst(at, { kind: 'spark', n: big ? 18 : 9, speed: size * (big ? 9.5 : 6.6), size: size * (big ? 0.4 : 0.32), colors: GOLD }); if (big) burst(at, { kind: 'star', n: 6, speed: size * 8, size: size * 0.32, fan: 210 }); }
 
+/** A list of things that went well is counted: each star lands on its line, higher and higher, and when all of them shine it is a party. For `ref`. */
+export function tally(list: HTMLElement | null) {
+  if (!list || calm()) return; const L = [...list.children], all = L.every((e) => e.classList.contains('on')); let n = 0;
+  L.forEach((e, i) => { const t = 420 + i * 230 + (all && i === L.length - 1 ? 160 : 0), ok = e.classList.contains('on'), big = all && i === L.length - 1; glide(e, (k) => ({ translate: `0 ${(36 * (1 - k)).toFixed(1)}px`, opacity: Math.min(1, k * 4) }), { hz: 3.2, z: 0.55, delay: t - 260 }); if (!ok) return; n++; const icon = e.querySelector('.icon'); slam(icon, t - HIT, big ? 4.6 : 3); setTimeout(() => { if (!e.isConnected) return; sfx('star'); feel(big ? 'big' : 'drop'); mark(mid(icon), 26, big); hit([e], big ? 10 : 5); if (big) party(60, 60); }, t); });
+}
 /** What is on a sheet or a card follows it: each thing a little later than the one above, and the main button last. */
 export function cascade(box: Element, gold = '.btn.gold, .btn.main') {
   const kids = [...box.children].filter((e) => !e.matches('.x, .sr')); kids.forEach((e, i) => glide(e, (k) => ({ translate: `0 ${((26 + 9 * i) * (1 - k)).toFixed(1)}px` }), { hz: 2.9, z: 0.55, delay: 40 + i * 30 }));

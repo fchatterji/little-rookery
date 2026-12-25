@@ -12,6 +12,7 @@ const ROOT = typeof document === 'undefined' ? (null as unknown as HTMLElement) 
 const HAS = typeof document !== 'undefined' && !!Element.prototype.animate;
 let old: HTMLElement | null = null, now: HTMLElement | null = null, wind: { a: Animation[]; t: number; way: Turn } | null = null, moves: Animation[] = [], over = 0, born = 0, spot = 0;
 /** What was touched last: a page that comes because of it grows out of it. */
+const seen = new Set<string>(); let fresh = true;
 let hand: { el: Element; box: Box; t: number; x: number; y: number } | null = null;
 const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const THING = 'a[href], button, [role=button]';
@@ -66,7 +67,7 @@ export function lift() {
 const cssQuote = (s: string) => s.replace(/["\\]/g, '\\$&');
 /** The new page is there and nothing of it has been seen yet. */
 export function turn(way: Turn, from: string, to: string, row: Turn = null) {
-  const p = page(); for (const a of wind?.a ?? []) a.cancel(); wind = null; if (!p) return; const o = old?.isConnected ? old : null; born = performance.now();
+  const p = page(); for (const a of wind?.a ?? []) a.cancel(); wind = null; if (!p) return; if (fresh && way) ROOT.dataset.way = way; else delete ROOT.dataset.way; /* pages with an entrance of their own play it the first time only */ const o = old?.isConnected ? old : null; born = performance.now();
   const y0 = +(o?.dataset.y ?? 0), back = way === 'out' ? trail.get(from) : undefined; if (way === 'in' && hand) { const a = hand.el.closest('a[href]'); trail.set(to, { sel: a ? `a[href="${cssQuote(a.getAttribute('href')!)}"]` : '', y: o ? y0 : scrollY }); } else if (way === 'in') trail.set(to, { sel: '', y: o ? y0 : scrollY });
   const y = back?.y ?? 0; if (!o || !way) { if (o) { old = null; Element.prototype.remove.call(o); } scrollTo(0, y); return; }
   clearTimeout(over); for (const a of moves) a.cancel(); moves = []; const W = p.parentElement!.getBoundingClientRect(), H = innerHeight; let side = way === 'on' || way === 'back'; const w = +o.dataset.w!, x0 = +o.dataset.x!, s0 = +o.dataset.s!; now = p; spot = y;
@@ -102,7 +103,6 @@ export function turn(way: Turn, from: string, to: string, row: Turn = null) {
   // The round corners go while the window is a little bigger than the screen, where nobody sees them.
   if (inwards) setTimeout(() => { if (now === p) p.classList.remove('pg-round'); }, Math.max(1, K.findIndex((k) => k > 1)) * (1000 / 60) + 30); over = window.setTimeout(end, inwards ? ms - 30 : Math.min(ms - 30, 460));
 }
-const seen = new Set<string>(); let fresh = true;
 /** The first time a page is seen, its list comes in as a wave. */
 export const visit = (k: string) => { fresh = !seen.has(k); seen.add(k); };
 /** True while a page is being built that has not been seen before. */

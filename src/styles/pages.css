@@ -22,6 +22,7 @@ html.turning .pages { overflow: hidden; overflow: clip; } .pg:is(.pg-new, .pg-ol
 .chips .on, .sides .on, .bot-row .on, .items .on { animation: settle .5s var(--spring); } @keyframes settle { 0% { transform: scale(.88, .8); } 45% { transform: scale(1.06, 1.05); } 72% { transform: scale(.985); } }
 .side .btn.big { animation: pop-in .32s var(--spring); }
 .toggle > b::after { transition: transform .4s cubic-bezier(.3, 1.700, .5, 1); } .toggle:is(:active, .dn) > b::after { transform: scale(1.28, .9); transition-duration: .07s; transform-origin: 0 50%; } .toggle:is(:active, .dn) input:checked + b::after { transform: translateX(17px) scale(1.28, .9); } .toggle > b { overflow: hidden; } .toggle > b::before { content: ''; position: absolute; inset: 0; border-radius: 99px; background: var(--teal); transform: scale(0); transform-origin: 17px 50%; transition: transform .34s var(--out); } .toggle input:checked + b::before { transform: scale(1.500); } .toggle input:checked + b { background: #9fb0bb; }
+.lights:not(.big) i.on { animation: light-on .6s var(--spring); } @keyframes light-on { 0% { transform: scale(.6, .5); } 40% { transform: scale(1.7, 1.6); } 70% { transform: scale(.9); } }
 .hear { animation: hear .5s var(--spring); } @keyframes hear { 40% { transform: scale(1.025); } }
 
 /* ---- bubbles, sheets, waiting ---- */
