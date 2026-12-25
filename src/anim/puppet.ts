@@ -236,8 +236,8 @@ export class Puppet implements Actor {
   }
   private wetted(ink: InkOf) { ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); }
   /** Starts on the canvas. Who is not seen in the next seconds gives it back, one after the other. */
-  born(nr: number) {
-    if (!this.el.isConnected || nr > 14 || !(this.ink = InkOf.born(this.el, this.look0))) { this.ink = null; this.el.removeAttribute('data-ink'); return; } const ink = this.ink; this.wetted(ink); this.inkAt = 0;
+  born(nr: number, size: [number, number]) {
+    if (!this.el.isConnected || nr > 14 || !(this.ink = InkOf.born(this.el, this.look0, size))) { this.ink = null; this.el.removeAttribute('data-ink'); return; } const ink = this.ink; this.wetted(ink); this.inkAt = 0;
     for (const p of this.knots) if (p.no >= 0 && p !== this.body && p.was !== '?') ink.put(p.no, p.was); for (const p of this.lines) if (p.no >= 0 && p.was && p.was !== '?') ink.put(p.no, p.was); this.bodyWas = ''; this.draw(false);
     this.away = window.setTimeout(() => { if (!this.shown) { this.dry(); post(); } }, 4000 + nr * 130);
   }
@@ -302,7 +302,7 @@ export class Puppet implements Actor {
 }
 
 /** Everybody on a new page who has been painted before gets the canvas in one go, before the page is seen. */
-let births: Puppet[] = []; const been = new WeakSet<Element>(); function birth() { const all = births; births = []; all.forEach((p, i) => p.born(i)); post(); }
+let births: Puppet[] = []; const been = new WeakSet<Element>(); function birth() { const all = births; births = []; const at = all.map((p): [number, number] => [p.el.clientWidth, p.el.clientHeight]); all.forEach((p, i) => p.born(i, at[i])); post(); }
 // ---- who is on, and whose turn it is ----
 const cast = new Set<Puppet>(); let going: (() => void) | null = null, beat = false, tick = 0, nextTurn = 0, turn = 0, order: Puppet[] = [];
 /** While a child thinks about a position nobody does tricks. */

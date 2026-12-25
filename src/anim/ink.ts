@@ -19,11 +19,11 @@ function painter() {
   try { if ('transferControlToOffscreen' in HTMLCanvasElement.prototype && new OffscreenCanvas(1, 1).getContext('2d')) worker = new Worker(new URL('./ink.worker.ts', import.meta.url), { type: 'module' }); } catch { /* the page paints */ }
   if (!worker) return; const w = worker;
   w.onmessage = ({ data }: MessageEvent<number[] | { n: number; t: number }>) => { if (Array.isArray(data)) data.forEach((id) => waiting.get(id)?.()); else tick(data.n, data.t - performance.timeOrigin); };
-  w.onerror = () => { worker = null; beatBy(null); for (const i of [...inks]) i.lost(); }; beatBy((n) => w.postMessage(n));
+  w.onerror = () => { worker = null; known.clear(); beatBy(null); for (const i of [...inks]) i.lost(); }; beatBy((n) => w.postMessage(n));
 }
 const size = able ? new ResizeObserver((all) => { for (const e of all) of.get(e.target)?.fit(); }) : null;
 /** Drawings that have been read before. Who looks exactly the same starts on the canvas at once, and the page never has to work out the styles, the place and the paint of all its lines: that is most of what a new page has to do. */
-const known = new Map<string, { list: List; at: number[]; lines: number[] }>();
+const known = new Map<string, { list: List; no: number; at: number[]; lines: number[] }>();
 /** How a new drawing looks. Empty when it cannot be known by that, because the page around it changes something in it. */
 export const looks = (el: Element) => { const all = able && !el.closest('.unpack, .shop-top') && el.querySelector('.c-all'); return all ? `${el.getAttribute('class')!.replace(/m-\w+/, '')}|${all.parentElement === el ? '' : all.parentElement!.getAttribute('transform')}|${all.outerHTML}` : ''; };
 export const knows = (look: string) => !!look && known.has(look);
@@ -37,14 +37,14 @@ export class InkOf {
   /** Null when there is something in the drawing that cannot be painted. */
   static make(el: SVGSVGElement, now: (e: Element) => string | undefined, look = ''): InkOf | null {
     if (!able) return null; const all = el.querySelector('.c-all'); if (!all) return null; const i = new InkOf(el, all), l = i.list(now); if (!l || !i.fit(l)) return null;
-    if (look && i.plain) { const E = [all, ...all.querySelectorAll('*')]; if (known.size > 50) known.delete(known.keys().next().value!); known.set(look, { list: l, at: E.map((e) => i.at.get(e) ?? -1), lines: E.map((e) => i.lines.get(e) ?? -1) }); } return i;
+    if (look && i.plain && known.size < 60 && !known.has(look)) { const E = [all, ...all.querySelectorAll('*')]; known.set(look, { list: l, no: i.id, at: E.map((e) => i.at.get(e) ?? -1), lines: E.map((e) => i.lines.get(e) ?? -1) }); send({ id: i.id, keep: true }); } return i;
   }
   /** For somebody who looks like one that has been painted before. The parts are where the list has them; `put` says how they stand now. */
-  static born(el: SVGSVGElement, look: string): InkOf | null {
+  static born(el: SVGSVGElement, look: string, size: [number, number]): InkOf | null {
     const k = known.get(look), all = el.querySelector('.c-all'); if (!k || !all) return null; const i = new InkOf(el, all), E = [all, ...all.querySelectorAll('*')]; if (E.length !== k.at.length) return null;
-    E.forEach((e, n) => { if (k.at[n] >= 0) i.at.set(e, k.at[n]); if (k.lines[n] >= 0) i.lines.set(e, k.lines[n]); }); return i.fit(k.list) ? i : null;
+    E.forEach((e, n) => { if (k.at[n] >= 0) i.at.set(e, k.at[n]); if (k.lines[n] >= 0) i.lines.set(e, k.lines[n]); }); i.like = k.no; return i.fit(k.list, size) ? i : null;
   }
-  /** Nothing in it depends on the page around it. */ private plain = true;
+  /** Nothing in it depends on the page around it. */ private plain = true; /** The number of the one whose list the painter can use again. */ private like = 0;
   private constructor(readonly el: SVGSVGElement, all: Element) { this.all = all; this.cv = document.createElement('canvas'); this.cv.setAttribute('aria-hidden', 'true'); this.box = document.createElementNS(NS, 'foreignObject'); this.box.setAttribute('class', 'ink'); this.box.append(this.cv); }
   /** The number of a part, for `put`. */
   no(e: Element) { return this.at.get(e) ?? -1; }
@@ -79,12 +79,12 @@ export class InkOf {
   again(now: (e: Element) => string | undefined): boolean { this.stale = false; const l = this.list(now); if (!l) return false; this.drop(); send({ id: this.id, list: l }); this.eye.takeRecords(); return true; }
   private drop() { if (this.letter) mail = mail.filter((o) => o !== this.letter); this.sent(); }
   /** How big it is on the screen. */
-  fit(list?: List): boolean {
-    const w = this.el.clientWidth, h = this.el.clientHeight, vb = this.el.viewBox.baseVal; if (!w || !h || !vb.width) return !list; const dpr = devicePixelRatio, zoom = Math.min(w / vb.width, h / vb.height) * (this.up ??= scaleOf(this.all.parentElement!, this.el)) * (dpr < 1.5 ? 2 : Math.min(dpr, 2.625)), free = this.el.matches('.bare'), u = vb.width / 120, side = this.el.matches('.owl') ? 44 : 34;
+  fit(list?: List, [w, h] = [this.el.clientWidth, this.el.clientHeight]): boolean {
+    const vb = this.el.viewBox.baseVal; if (!w || !h || !vb.width) return !list; const dpr = devicePixelRatio, zoom = Math.min(w / vb.width, h / vb.height) * (this.up ??= scaleOf(this.all.parentElement!, this.el)) * (dpr < 1.5 ? 2 : Math.min(dpr, 2.625)), free = this.el.matches('.bare'), u = vb.width / 120, side = this.el.matches('.owl') ? 44 : 34;
     // Room for arms, hats and wings, as far as anybody reaches in any clip. In a frame nothing is wider than the frame.
     const [x, y, r, b] = (this.rect = free ? [vb.x - side * u, vb.y - 38 * u, vb.width + side * u, vb.height + 33 * u] : [vb.x, vb.y - vb.height * 0.36, vb.width, vb.height + 2]), k = Math.round(zoom * 100) / 100; if (!list && k === this.k) return true; this.k = k;
     const f = this.box, W = r - x, H = b - y; f.setAttribute('x', String(x)); f.setAttribute('y', String(y)); f.setAttribute('width', String(W)); f.setAttribute('height', String(H)); const o: Ink = { id: this.id, size: [k, x, y, W, H] };
-    if (list) { painter(); o.cv = worker ? this.cv.transferControlToOffscreen() : this.cv; o.list = list; of.set(this.el, this); inks.add(this); waiting.set(this.id, () => this.show()); this.all.after(this.box); size!.observe(this.el); } send(o); if (!list) post(); return true;
+    if (list) { painter(); o.cv = worker ? this.cv.transferControlToOffscreen() : this.cv; if (this.like && worker) o.like = this.like; else o.list = list; of.set(this.el, this); inks.add(this); waiting.set(this.id, () => this.show()); this.all.after(this.box); size!.observe(this.el); } send(o); if (!list) post(); return true;
   }
   private up: number | undefined;
   /** The first picture is there. */

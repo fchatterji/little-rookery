@@ -119,7 +119,9 @@ const LIST = '.cards, .ranks, .worlds, .bots, .items, .badges, .glist, .leaves, 
 function trailing(p: HTMLElement, d: number) {
   const main = p.querySelector('main'); if (!main || main.matches('.scene-page, .game, .welcome, .finish, .stage')) return; const H = innerHeight, all: Element[] = [];
   for (const e of main.querySelector('.home-land')?.children ?? main.children) { if (e.matches('.scene-bg, .veil, .confetti, .stick, .heaven, .tree, .meadow, .flies')) continue; if (e.matches(LIST)) all.push(...e.children); else all.push(e); }
-  let n = 0; for (const e of all) { if (n > 13) break; const r = e.getBoundingClientRect(); if (!r.height || r.top > H + 40 || r.bottom < 0) continue; const lag = Math.max(0, r.top / H), i = n++;
+  // first all that is read, then all that is written: otherwise the browser works out the page again for each of them
+  const at = all.slice(0, 60).map((e) => e.getBoundingClientRect());
+  let n = 0; for (const [j, r] of at.entries()) { const e = all[j]; if (n > 13) break; if (!r.height || r.top > H + 40 || r.bottom < 0) continue; const lag = Math.max(0, r.top / H), i = n++;
     if (fresh) glide(e, (k) => ({ translate: `${(-d * 34 * lag * (1 - k)).toFixed(1)}px ${((18 + 60 * lag) * (1 - k)).toFixed(1)}px`, scale: String(+(1 - 0.05 * (1 - k)).toFixed(4)) }), { hz: 2.7, z: 0.62, delay: 40 + i * 26 });
     else if (d) glide(e, (k) => ({ translate: `${(-d * (10 + 46 * lag) * (1 - k)).toFixed(1)}px 0px` }), { hz: 2.9, z: 0.66, delay: 30 }); }
 }

@@ -8,7 +8,7 @@ export type Shape = [1, d: string | number[], fill: string, stroke: string, widt
 /** A knot holds everything until its 0. */
 export type List = (Knot | Shape | 0)[];
 /** What the page tells the painter. */
-export interface Ink { id: number; cv?: HTMLCanvasElement | OffscreenCanvas; /** Pixels for each unit of the drawing, and the piece of it that is on the canvas. */ size?: [k: number, x: number, y: number, w: number, h: number]; list?: List; /** Number and value, in turns: a transform, or the way of a line. */ set?: (number | string)[]; end?: boolean }
+export interface Ink { id: number; cv?: HTMLCanvasElement | OffscreenCanvas; /** Pixels for each unit of the drawing, and the piece of it that is on the canvas. */ size?: [k: number, x: number, y: number, w: number, h: number]; list?: List; /** The same list as the one with this number had when it was new. */ like?: number; /** This list will be needed again. */ keep?: boolean; /** Number and value, in turns: a transform, or the way of a line. */ set?: (number | string)[]; end?: boolean }
 
 const RAD = Math.PI / 180, mul = (p: M, q: M): M => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
 /** Reads a transform as it is written in CSS or in SVG. */
@@ -59,7 +59,9 @@ export class Brush {
 }
 /** All the characters of a page. What comes in one go is painted in one go. */
 export class Painters {
-  private all = new Map<number, Brush>(); private due = new Set<Brush>();
-  take(o: Ink) { let b = this.all.get(o.id); if (o.end) { b?.free(); if (b) this.due.delete(b); this.all.delete(o.id); return; } if (!b) { if (!o.cv) return; this.all.set(o.id, (b = new Brush(o.cv))); } b.take(o); this.due.add(b); }
+  private all = new Map<number, Brush>(); private due = new Set<Brush>(); private lists = new Map<number, List>(); private last: { id: number; list: List } | null = null;
+  take(o: Ink) {
+    if (o.keep && this.last?.id === o.id) this.lists.set(o.id, this.last.list); if (o.like) o.list = this.lists.get(o.like); if (o.list) this.last = { id: o.id, list: o.list };
+    let b = this.all.get(o.id); if (o.end) { b?.free(); if (b) this.due.delete(b); this.all.delete(o.id); return; } if (!b) { if (!o.cv) return; this.all.set(o.id, (b = new Brush(o.cv))); } b.take(o); this.due.add(b); }
   paint() { for (const b of this.due) b.paint(); this.due.clear(); }
 }
