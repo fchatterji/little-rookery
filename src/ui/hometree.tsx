@@ -21,16 +21,13 @@ function Part({ vb: [x, y, w, h], of: [W, H] = [200, 172], o, c = '', el, childr
   return <svg ref={el} class={`part ${c}`} viewBox={`${x} ${y} ${w} ${h}`} style={{ left: (x / W) * 100 + '%', top: (y / H) * 100 + '%', width: (w / W) * 100 + '%', height: (h / H) * 100 + '%', transformOrigin: o && `${((o[0] - x) / w) * 100}% ${((o[1] - y) / h) * 100}%` }}>{children}</svg>;
 }
 /** Lets all parts with a name bend, each in its own way. */
-type Bend = [css: string, draw: (e: SVGElement, w: number, now: number, i: number) => void, how?: { hz?: number; z?: number; free?: boolean }];
-function useWind(ref: { current: Element | null }, list: Bend[], deps: unknown[] = []) {
-  useEffect(() => { if (calm()) return; const T = list.flatMap(([css, draw, how]) => [...ref.current!.querySelectorAll<SVGElement>(css)].map((e, i) => blow(e, (w, now) => draw(e, w, now, i), { ...how, hz: (how?.hz ?? 1.2) * (1 + (i % 3) * 0.09) }))); return () => T.forEach((f) => f()); }, deps);
+type Way = [css: string, bend: (w: number, now: number, i: number) => string, how?: { hz?: number; z?: number; free?: boolean }];
+function useWind(ref: { current: Element | null }, list: Way[]) {
+  useEffect(() => { if (calm()) return; const T = list.flatMap(([css, bend, how]) => [...ref.current!.querySelectorAll(css)].map((e, i) => blow(e, (w, now) => bend(w, now, i), { ...how, hz: (how?.hz ?? 1.2) * (1 + (i % 3) * 0.09) }))); return () => T.forEach((f) => f()); }, []);
 }
-/** Cloth on a pole: it hangs when it is still, stands out in the wind, and waves run through it. Drawn from the pole at 0,0 to the right. */
-export function cloth(w: number, now: number, L: number, H: number, cut = 0.22): string {
-  const k = clamp(Math.abs(w) * 1.5 + 0.12, 0, 1), side = clamp(w * 4 + 0.7, -1, 1), a = lerp(1.0, -0.06, k), top: string[] = [], low: string[] = [];
-  for (let i = 0; i <= 8; i++) { const u = i / 8, bend = Math.sin(u * 5.6 - now * (4.5 + 7 * k)) * H * (0.1 + 0.16 * k) * u ** 0.8, x = side * (Math.cos(a) * u * L * (1 - 0.06 * k) + Math.sin(a) * bend * 0.5), y = Math.sin(a) * u * L + bend; top.push(`${x.toFixed(1)} ${y.toFixed(1)}`); low.unshift(`${(x - (i === 8 ? 0 : 0)).toFixed(1)} ${(y + H * (1 - 0.1 * u)).toFixed(1)}`); if (i === 8 && cut) low.unshift(`${(x - side * L * cut).toFixed(1)} ${(y + H * 0.45).toFixed(1)}`); }
-  return `M${top.join('L')}L${low.join('L')}z`;
-}
+/** A flag of four pieces that hang on each other: it droops when it is still, stands out in the wind, and waves run through it. */
+const Cloth = ({ c }: { c: string }) => <span class="cloth" style={{ '--f': c }}><i><i><i><i /></i></i></i></span>;
+const CLOTH: Way[] = [0, 1, 2, 3].map((k) => [`.cloth ${'> i '.repeat(k + 1)}`, (w, now) => { const up = clamp(Math.abs(w) * 1.5 + 0.1, 0, 1); return `rotate(${(lerp(k ? 7 : 47, k ? 0 : -5, up) + Math.sin(now * 7 - k * 1.25) * (k ? 15 : 5) * (0.35 + 0.75 * up)).toFixed(2)}deg)`; }, { hz: 1.3, z: 0.4 }]);
 
 // ---- the tree ----
 const Leaves = ({ d, f, o }: { d: Dots; f: string; o?: number }) => <g fill={f} opacity={o}>{d.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>;
@@ -42,11 +39,11 @@ const APPLES = [[], [[350, 206], [250, 226], [440, 176]], [[840, 210], [1000, 22
 const Bough = ({ d, f, o, c, more, i }: { d: Dots; f: string; o?: number; c: string; more?: C; i: number }) => { const x0 = Math.min(...d.map((q) => q[0] - q[2])) - 6, x1 = Math.max(...d.map((q) => q[0] + q[2])) + 6, y0 = Math.min(...d.map((q) => q[1] - q[2])) - 6, y1 = Math.max(...d.map((q) => q[1] + q[2])) + 8; return <Part of={[1200, 460]} vb={[x0, y0, x1 - x0, y1 - y0]} o={[lerp((x0 + x1) / 2, 600, 0.35), y1 + 30]} c={`bough ${c}`} key={c + i}><Leaves d={d} f={f} o={o} />{more}</Part>; };
 /** The way along the big branch, for whoever runs over it. */
 const ALONG = 'M-20 224C150 238 320 232 432 270 502 294 540 302 566 292Q600 280 634 292C660 302 698 294 768 270 880 232 1050 238 1220 224';
-const swayBough = (push: number, lift: number, turn: number) => (e: SVGElement, w: number, now: number, i: number) => { const b = Math.sin(now * 0.9 + i * 1.7); e.style.transform = `translate(${(w * push + b * push * 0.07).toFixed(2)}px,${(-Math.abs(w) * lift + b * lift * 0.18).toFixed(2)}px) rotate(${(w * turn).toFixed(3)}deg) scale(${(1 + b * 0.006 + w * 0.012).toFixed(4)},${(1 - b * 0.005 - Math.abs(w) * 0.012).toFixed(4)})`; };
+const swayBough = (push: number, lift: number, turn: number) => (w: number, now: number, i: number) => { const b = Math.sin(now * 0.9 + i * 1.7); return `translate(${(w * push + b * push * 0.07).toFixed(2)}px,${(-Math.abs(w) * lift + b * lift * 0.18).toFixed(2)}px) rotate(${(w * turn).toFixed(3)}deg) scale(${(1 + b * 0.006 + w * 0.012).toFixed(4)},${(1 - b * 0.005 - Math.abs(w) * 0.012).toFixed(4)})`; };
 const Tuft = ({ c }: { c: string }) => <svg class={`tuft ${c}`} viewBox="0 0 160 130"><Leaves d={[[50, 60, 44], [98, 52, 48], [70, 88, 36], [120, 84, 32]]} f="var(--leaf)" /><Leaves d={[[42, 46, 16], [92, 34, 20]]} f="var(--leaf-l)" o={0.75} /></svg>;
 export function Tree() {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.b-back', swayBough(11, 3, 0.7), { hz: 0.62, z: 0.34 }], ['.b-mid', swayBough(19, 5, 1.5), { hz: 0.85, z: 0.26 }], ['.b-light', swayBough(27, 7, 2), { hz: 1.05, z: 0.22 }], ['.tuft', (e, w, now, i) => { e.style.transform = `rotate(${(w * (i ? 5 : 6) + Math.sin(now * 0.8 + i * 2) * 0.9).toFixed(2)}deg)`; }, { hz: 0.8, z: 0.22 }]]);
+  useWind(ref, [['.b-back', swayBough(11, 3, 0.7), { hz: 0.62, z: 0.34 }], ['.b-mid', swayBough(19, 5, 1.5), { hz: 0.85, z: 0.26 }], ['.b-light', swayBough(27, 7, 2), { hz: 1.05, z: 0.22 }], ['.tuft', (w, now, i) => `rotate(${(w * (i ? 5 : 6) + Math.sin(now * 0.8 + i * 2) * 0.9).toFixed(2)}deg)`, { hz: 0.8, z: 0.22 }]]);
   // Who touches the leaves shakes them, and some fall.
   useEffect(() => {
     const page = ref.current!.parentElement!, tap = (e: PointerEvent) => {
@@ -100,7 +97,7 @@ const FLOWERS = [[6, 8, '#fff'], [14, 34, '#ffd166'], [90, 14, '#f48fb1'], [82, 
 /** Grass, flowers and tufts in front of the tree. */
 export function Meadow() {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.lawn svg', (e, w, now, i) => { e.style.transform = `rotate(${(w * 13 + Math.sin(now * 1.3 + i) * 2).toFixed(2)}deg)`; }, { hz: 1.1, z: 0.2 }], ['.blades', (e, w, now, i) => { e.style.transform = `skewX(${(-w * 17 + Math.sin(now * 1.5 + i * 2) * 1.6).toFixed(2)}deg)`; }, { hz: 1.3, z: 0.24 }]]);
+  useWind(ref, [['.lawn svg', (w, now, i) => `rotate(${(w * 13 + Math.sin(now * 1.3 + i) * 2).toFixed(2)}deg)`, { hz: 1.1, z: 0.2 }], ['.blades', (w, now, i) => `skewX(${(-w * 17 + Math.sin(now * 1.5 + i * 2) * 1.6).toFixed(2)}deg)`, { hz: 1.3, z: 0.24 }]]);
   return <div class="meadow" ref={ref} aria-hidden="true"><svg class="rise" viewBox="0 0 1200 90" preserveAspectRatio="none"><path d="M0 60Q200 0 460 34T900 30 1200 50V90H0z" fill="var(--grass)" /></svg><div class="lawn">{[[4, -34], [27, -46], [68, -44], [90, -36], [12, 120], [86, 260], [5, 420]].map(([x, y], i) => <svg key={'b' + i} class="blades" viewBox="0 0 60 34" style={{ left: x + '%', top: y + 'px' }}><path d="M4 34Q6 14 0 6q12 8 12 28zM14 34Q16 10 12 0q12 12 13 34zM26 34q2-20 12-28-3 14-1 28zM38 34q4-14 16-18-7 8-6 18z" fill="var(--grass2)" /></svg>)}{FLOWERS.map(([x, y, c], i) => <svg key={i} viewBox="0 0 24 34" style={{ left: x + '%', top: y + '%' }}><path d="M12 34V14M12 28q-7 0-8-6M12 30q7 0 8-6" stroke="var(--stem)" stroke-width="2.500" fill="none" stroke-linecap="round" /><g fill={c}><circle cx="12" cy="6" r="4" /><circle cx="6.500" cy="10" r="4" /><circle cx="17.500" cy="10" r="4" /><circle cx="8.500" cy="15.500" r="4" /><circle cx="15.500" cy="15.500" r="4" /></g><circle cx="12" cy="11" r="3.200" fill="#f5b52e" /></svg>)}</div></div>;
 }
 
@@ -110,7 +107,7 @@ const Lit = ({ vb, k, children }: { vb: Box; k: number; children: C }) => <Part 
 /** The school in the tree. The board shows what the next lesson is about. */
 export function School({ rank, icon }: { rank: number; icon: string }) {
   const ref = useRef<HTMLDivElement>(null), peek = useRef<Body | null>(null), one = (c: string) => ref.current?.querySelector<SVGElement>(c);
-  useWind(ref, [['.h-bell', (e, w) => { e.style.transform = `rotate(${(w * 9).toFixed(2)}deg)`; }, { hz: 1.25, z: 0.05, free: true }], ['.h-clap', (e, w) => { e.style.transform = `rotate(${(w * 15).toFixed(2)}deg)`; }, { hz: 1.12, z: 0.06, free: true }], ['.h-flag', (e, w, now) => { e.firstElementChild!.setAttribute('d', cloth(w, now, 27, 13)); }, { hz: 1.4, z: 0.4 }]]);
+  useWind(ref, [['.h-bell', (w) => `rotate(${(w * 9).toFixed(2)}deg)`, { hz: 1.25, z: 0.05, free: true }], ['.h-clap', (w) => `rotate(${(w * 15).toFixed(2)}deg)`, { hz: 1.12, z: 0.06, free: true }], ...CLOTH]);
   useLayoutEffect(() => { peek.current = new Body(ref.current!.querySelector<HTMLElement>('.porthole > *')!); return () => peek.current?.free(); }, []);
   const ring = (v = 26) => { nudge(one('.h-bell'), v); beats([[0.05, () => nudge(one('.h-clap'), v * 0.9)]]); };
   useTurn(() => ref.current, () => { ring(); return 1.8; }, 0.8);
@@ -124,14 +121,14 @@ export function School({ rank, icon }: { rank: number; icon: string }) {
     <g {...O}><path d="M150 152l8-52M192 152l-8-52" stroke="#9a6331" stroke-width="5" /><path d="M148 98h46v34h-46z" fill="#2f5d55" /><path d="M148 98h46v34h-46z" fill="none" stroke="#c98a45" stroke-width="3.500" /></g><g class="chalk" style={{ color: '#fff' }}><svg x="157" y="101" width="28" height="28" viewBox="0 0 24 24">{/^p[1-6]$/.test(icon) ? <Piece p={+icon[1]} set="storybook" /> : <Icon n={icon} size={24} />}</svg></g>
     <g {...O}><path d="M4 152h192v10H4z" fill="#b98049" /><path d="M40 152v10M84 152v10M128 152v10M166 152v10" stroke-width="2" /></g></svg>
     <Part vb={[68, 28, 30, 28]} o={[83, 30]} c="h-clap"><circle cx="83" cy="50" r="2.800" fill="#c98612" {...O} stroke-width="2" /></Part><Part vb={[68, 26, 30, 28]} o={[83, 30]} c="h-bell"><path d="M74 47q2-4 2-9 0-7 7-7t7 7q0 5 2 9z" fill="#f5b52e" {...O} /><path d="M80 44q-1-6 1-9" stroke="#fff3c4" stroke-width="2.400" fill="none" stroke-linecap="round" /></Part>
-    <Part vb={[52, -34, 64, 44]} c="h-flag"><path transform="translate(83 -6)" d={cloth(0.35, 0, 27, 13)} fill="#ffc93c" {...O} stroke-width="2.400" /></Part>
+    <Cloth c="#ffc93c" />
     <span class="porthole" style={{ left: '24.5%', top: '57.6%', width: '19%', height: '22%' }}><span><NestEgg i={rank} size={100} /></span></span><Part vb={[44, 94, 48, 48]} c="ring"><circle cx="68" cy="118" r="21" fill="none" {...O} /><path d="M56 108q5-7 12-7" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8" /></Part>
-    <Lit vb={[28, 78, 80, 80]} k={0}><circle cx="68" cy="118" r="38" fill="url(#lampglow)" /></Lit><Lit vb={[94, 104, 34, 50]} k={1}><path d="M103 151v-27a8 8 0 0 1 16 0v27z" fill="#ffd978" opacity=".55" /></Lit></div>;
+    <Lit vb={[24, 74, 88, 88]} k={0}><circle cx="68" cy="118" r="44" fill="url(#ringglow)" /></Lit><Lit vb={[94, 104, 34, 50]} k={1}><path d="M103 151v-27a8 8 0 0 1 16 0v27z" fill="#ffd978" opacity=".55" /></Lit></div>;
 }
 /** A round gate. Through it you see the world where the journey goes on, with its own weather. */
 export function Gate({ w, i, lit, done = false }: { w: number; i: number; lit: number; done?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.h-lamp', (e, v) => { e.style.transform = `rotate(${(v * 21).toFixed(2)}deg)`; }, { hz: 0.92, z: 0.07 }], ['.h-sprig', (e, v, now, j) => { e.style.transform = `rotate(${(v * (j ? -14 : 14) + Math.sin(now * 1.4 + j) * 2.4).toFixed(2)}deg)`; }, { hz: 1.3, z: 0.2 }]]);
+  useWind(ref, [['.h-lamp', (v) => `rotate(${(v * 21).toFixed(2)}deg)`, { hz: 0.92, z: 0.07 }], ['.h-sprig', (v, now, j) => `rotate(${(v * (j ? -14 : 14) + Math.sin(now * 1.4 + j) * 2.4).toFixed(2)}deg)`, { hz: 1.3, z: 0.2 }]]);
   return <div class="art port" ref={ref} aria-hidden="true" onPointerDown={() => ref.current?.querySelectorAll('.h-lamp').forEach((e, j) => nudge(e, j ? 12 : -12))}><div class="hole"><div class="view"><Backdrop w={w} lit={lit} /></div><Ambience kind={airOf(WORLDS[w].id)} class="in-gate" /><Spot w={w} i={i} lit={done} size="100%" /></div><svg viewBox="0 0 200 172"><g {...O}>
     <path d="M4 152h192v10H4zM22 162l22 10M178 162l-22 10" fill="#b98049" /><circle cx="100" cy="84" r="73" fill="none" stroke-width="16" /><circle cx="100" cy="84" r="73" fill="none" stroke="#a9795a" stroke-width="10.500" />{Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return <path d={`M${100 + c * 68} ${84 + s * 68}L${100 + c * 78} ${84 + s * 78}`} stroke="#6f4a2e" stroke-width="2.200" />; })}</g></svg>
     {[[24, 34], [176, 34]].map(([x, y], k) => <Part key={k} vb={[x - 16, y - 2, 32, 46]} o={[x, y]} c="h-lamp"><g {...O}><path d={`M${x} ${y}v12`} /><path d={`M${x - 9} ${y + 14}h18l3 6-3 18h-18l-3-18z`} fill="var(--lamp-off)" /><path class="lamp-in" style={{ '--k': 2 + k }} d={`M${x - 9} ${y + 14}h18l3 6-3 18h-18l-3-18z`} fill="var(--lamp)" /><path d={`M${x - 9} ${y + 14}h18l-5-6h-8zM${x - 9} ${y + 38}h18`} fill="#39435f" /></g></Part>)}
@@ -153,7 +150,7 @@ export function Table({ kind, mood }: { kind: string; mood?: 'think' }) {
   }, 1.1, [kind]);
   return <div class="art table-art" ref={ref} aria-hidden="true" onPointerDown={() => { const f = who.current; if (f) { f.hop(ref.current!.clientWidth * 0.07, 0.36); perform(f.el, 'wave'); } }}><span class="sitter"><Critter kind={kind} bare size="100%" mood={mood} /></span><svg viewBox="0 0 200 172"><g {...O}><path d="M58 138h84l10 34H48z" fill="#94653f" /><path d="M76 142l-4 28M100 142v28M124 142l4 28" stroke="#6f4a2e" stroke-width="2.400" /><path d="M38 112h124l24 28H14z" fill="#fdf3d3" /></g>
     <g fill="#6d9a57">{[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3, 4, 5].filter((c) => (r + c) % 2).map((c) => { const y0 = 112 + r * 7, x = (cc: number, rr: number) => 38 - rr * 6 + (cc * (124 + rr * 12)) / 6; return <path d={`M${x(c, r)} ${y0}L${x(c + 1, r)} ${y0}L${x(c + 1, r + 1)} ${y0 + 7}L${x(c, r + 1)} ${y0 + 7}z`} />; }))}</g><path d="M38 112h124l24 28H14zM14 140v5h172v-5" fill="none" {...O} /></svg>
-    {([[4, 0, 0, 40], [9, 3, 0, 36]] as const).map(([p, c, r, s]) => <Man key={p} p={p} at={sq(c - (p === 9 ? 0.9 : 0), r)} s={s} />)}{P.map((p, i) => <Man key={p} p={p} at={sq(at.current[i][0], at.current[i][1])} s={i ? 38 : 40} c={`man-${i}`} />)}</div>;
+    {([[4, 0, 0, 40], [9, 5, 0, 36]] as const).map(([p, c, r, s]) => <Man key={p} p={p} at={sq(c, r)} s={s} />)}{P.map((p, i) => <Man key={p} p={p} at={sq(at.current[i][0], at.current[i][1])} s={i ? 38 : 40} c={`man-${i}`} />)}</div>;
 }
 const Man = ({ p, at, s, c = '' }: { p: number; at: { x: number; y: number }; s: number; c?: string }) => <span class={`man ${c}`} style={{ left: `${at.x / 2}%`, top: `${at.y / 1.72}%`, width: `${s / 2}%`, marginLeft: `${-s / 4}%`, marginTop: `${-s * 0.47}%` }}><svg viewBox="0 0 45 45"><Piece p={p} set="storybook" /></svg></span>;
 
@@ -171,4 +168,4 @@ export function Playhouse() {
     {[36, 62, 88, 112, 138, 164].map((x, i) => <i key={x} class="foot" style={{ left: x / 2 + '%', top: `${148 / 1.72}%`, '--k': i }} />)}</div>;
 }
 /** The light around a lamp, used by all of them. */
-export const Glow = () => <svg class="defs" width="0" height="0" aria-hidden="true"><radialGradient id="lampglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".95" /><stop offset=".35" stop-color="#ffd978" stop-opacity=".5" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient></svg>;
+export const Glow = () => <svg class="defs" width="0" height="0" aria-hidden="true"><radialGradient id="lampglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".95" /><stop offset=".35" stop-color="#ffd978" stop-opacity=".5" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient><radialGradient id="ringglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".18" /><stop offset=".44" stop-color="#ffd978" stop-opacity=".3" /><stop offset=".5" stop-color="#ffd978" stop-opacity=".62" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient></svg>;

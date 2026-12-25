@@ -12,7 +12,7 @@ import type { Outfit } from '../state/store';
 const STRAW = ['#e0b77c', '#cf9a5c', '#b07a45'];
 /** Bends the whole nest in the wind, and gives it a push when something lands in it. */
 export function useNest(ref: { current: HTMLElement | null }) {
-  useEffect(() => { const e = ref.current; return e ? blow(e, (w, now) => { e.style.transform = `translateY(${(Math.sin(now * 0.8) * 0.8).toFixed(2)}px) rotate(${(w * 1.3).toFixed(3)}deg)`; }, { hz: 0.95, z: 0.16 }) : undefined; }, []);
+  useEffect(() => { const e = ref.current; return e ? blow(e, (w, now) => `translateY(${(Math.sin(now * 0.8) * 0.8).toFixed(2)}px) rotate(${(w * 1.3).toFixed(3)}deg)`, { hz: 0.95, z: 0.16 }) : undefined; }, []);
 }
 export function NestBird({ outfit, lands, mood, talk, night, egg, onTap }: { outfit: Outfit; /** It comes flying from far away. */ lands: boolean; mood?: Mood; talk: boolean; night: boolean; /** The egg is still in the nest. */ egg: boolean; onTap: () => void }) {
   const box = useRef<HTMLButtonElement>(null), me = useRef<Body | null>(null), stop = useRef<(() => void)[]>([]), last = useRef(-1), [air, setAir] = useState(lands && !calm()), [sleep, setSleep] = useState(false), nap = useRef(false), busy = useRef(0), flies = useRef(air);
@@ -35,13 +35,13 @@ export function NestBird({ outfit, lands, mood, talk, night, egg, onTap }: { out
     const see = (p: Pt, ms: number) => { const r = el.getBoundingClientRect(), dx = p.x - r.left - r.width / 2; lookAt(el, p, ms); if (busy.current <= 0) { me.current!.to({ r: Math.max(-7, Math.min(7, dx / 26)), x: Math.max(-6, Math.min(6, dx / 40)) }); left = ms / 1000; } };
     const down = (e: PointerEvent) => { idle = 3; if (nap.current) { nap.current = false; setSleep(false); hush(4); perform(el, 'gasp'); me.current!.hop(24, 0.36, undefined, () => nudge(nest(), 3)); } still = 0; if (!(e.target as Element).closest('.nest-bird')) see({ x: e.clientX, y: e.clientY }, 1700); };
     let still = 0, moved = 0; const move = (e: PointerEvent) => { if (e.pointerType !== 'mouse' || performance.now() - moved < 140) return; moved = performance.now(); if (!nap.current) see({ x: e.clientX, y: e.clientY }, 1500); };
-    const off = run((dt) => {
-      still += dt; busy.current -= dt; if (left > 0 && (left -= dt) <= 0 && busy.current <= 0) me.current!.to({ r: 0, x: 0 });
+    const dt = 0.1, T = window.setInterval(() => {
+      if (document.hidden) return; still += dt; busy.current -= dt; if (left > 0 && (left -= dt) <= 0 && busy.current <= 0) me.current!.to({ r: 0, x: 0 });
       if (!nap.current && still > (night ? 26 : 75) && busy.current <= 0) { nap.current = true; setSleep(true); perform(el, 'yawn'); me.current!.to({ y: 9, r: 5, x: 0 }); }
       // Shifts its weight now and then.
-      if (!nap.current && busy.current <= 0 && left <= 0 && (idle -= dt) < 0) { idle = 1.8 + Math.random() * 2.4; me.current!.to({ x: (Math.random() - 0.5) * 11, r: (Math.random() - 0.5) * 6 }); } return true;
-    });
-    document.addEventListener('pointerdown', down, { passive: true }); document.addEventListener('pointermove', move, { passive: true }); return () => { off(); document.removeEventListener('pointerdown', down); document.removeEventListener('pointermove', move); };
+      if (!nap.current && busy.current <= 0 && left <= 0 && (idle -= dt) < 0) { idle = 1.8 + Math.random() * 2.4; me.current!.to({ x: (Math.random() - 0.5) * 11, r: (Math.random() - 0.5) * 6 }); }
+    }, dt * 1000);
+    document.addEventListener('pointerdown', down, { passive: true }); document.addEventListener('pointermove', move, { passive: true }); return () => { clearInterval(T); document.removeEventListener('pointerdown', down); document.removeEventListener('pointermove', move); };
   }, []);
   const act = {
     /** Dives into the nest, rummages, comes up with a straw and puts it where it belongs. */
