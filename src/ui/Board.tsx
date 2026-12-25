@@ -90,6 +90,7 @@ export function Board(q: BoardProps) {
   const at0 = useRef(q.fen); useLayoutEffect(() => { if (at0.current === q.fen) return; at0.current = q.fen; setSel(null); setPromo(null); letGo(false); }, [q.fen]);
   useLayoutEffect(() => { if (can === null) { setSel(null); letGo(false); } }, [can]);
   useLayoutEffect(() => { lifted.current = sel === null ? null : keyOf(sel); fx.current!.settle(can !== null || !!q.onTap, sel !== null || held !== null || !!promo, lifted.current); });
+  useLayoutEffect(() => { if (q.arrows?.length && !q.quiet) fx.current!.arrows(); }, [q.arrows?.join()]);
   useLayoutEffect(() => { if (q.show) fx.current!.show(); }, [q.show]);
   useLayoutEffect(() => { if (q.solved) fx.current!.won(q.last?.slice(2, 4) ?? null, q.solved === 'clean'); }, [q.solved]);
 

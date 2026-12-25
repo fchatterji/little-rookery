@@ -110,7 +110,7 @@ export class BoardFx {
     const big = touch ? 0.42 : 0.26, L = clamp((now.h - 1) / big, 0, 1), h: Hand = { key, el, at, box, big, rise: touch ? 26 : 9, dx: new Spring(p[0] - at[0], 5.5, 0.72, 0), dy: new Spring(p[1] - at[1], 5.5, 0.72, 0), lift: new Spring(L, 4.4, 0.42, 1), swing: new Spring(now.r, 2.5, 0.2, 0), long: new Spring(0, 4.6, 0.3), v: [0, 0], was: at, told: at, calm: 0, stop: () => {} };
     if (still()) { h.dx.set(0); h.dy.set(0); h.lift.set(1); } this.hand = h; this.draw(h); h.stop = still() ? () => {} : clock((dt) => this.swing(h, dt));
   }
-  drag(at: XY) { const h = this.hand; if (!h) return; h.at = at; h.calm = 0; if (still()) { this.draw(h); this.told(h); } }
+  drag(at: XY) { const h = this.hand; if (!h) return; h.at = at; h.calm = 0; if (still()) { this.draw(h); this.carried(h); } }
   /** One picture of the piece in the hand. The body hangs by its head: it stays behind when the hand speeds up, and swings on when it stops. */
   private swing(h: Hand, dt: number): boolean {
     if (this.hand !== h || !h.el.isConnected) return false; const k = 1 - Math.exp(-dt / 0.038);
@@ -118,9 +118,9 @@ export class BoardFx {
     h.swing.to = 34 * Math.tanh(h.v[0] / 13); h.swing.step(dt); h.long.to = -0.14 * Math.tanh(h.v[1] / 12); h.long.step(dt);
     // Held still for a while, it kicks its legs a little.
     h.calm += dt; if (h.calm > 1.5) { h.calm = 0.2 + Math.random() * 0.4; h.swing.kick(any([-1, 1]) * 95); h.long.kick(0.7); }
-    this.draw(h); this.told(h); return true;
+    this.draw(h); this.carried(h); return true;
   }
-  private told(h: Hand) { if (Math.hypot(h.at[0] - h.told[0], h.at[1] - h.told[1]) < 0.04) return; h.told = h.at; const r = h.box; this.tell('drag', { at: { x: r.left + ((h.at[0] + 0.5) * r.width) / 8, y: r.top + ((h.at[1] + 0.5) * r.height) / 8 } }); }
+  private carried(h: Hand) { if (Math.hypot(h.at[0] - h.told[0], h.at[1] - h.told[1]) < 0.04) return; h.told = h.at; const r = h.box; this.tell('drag', { at: { x: r.left + ((h.at[0] + 0.5) * r.width) / 8, y: r.top + ((h.at[1] + 0.5) * r.height) / 8 } }); }
   private hx = (h: Hand): XY => [h.at[0] + h.dx.x, h.at[1] + h.dy.x];
   private draw(h: Hand) {
     const p = held(h), L = Math.max(0, h.lift.x), b = this.body(h.el) as HTMLElement, s = h.el.children[0] as HTMLElement; h.el.style.transform = place(this.hx(h)); b.style.transform = hang(p);
@@ -255,11 +255,13 @@ export class BoardFx {
     // The square of the king turns red when the piece is there, not before.
     if (check) this.alarm(king, now);
     if (stuck) this.caught(v, king, check, now, quiet, main ?? null); else if (check && !quiet) this.shiver(v, king, now);
-    this.landed = performance.now() + land; return land;
+    this.told = performance.now() + (mate && !quiet ? now + FALL + 420 : down); return land;
   }
-  private landed = 0;
+  /** When the move and what it did have been seen, so that explanations may come. */ private told = 0;
+  /** New arrows wait for the piece, and for the king to fall. */
+  arrows() { const ms = Math.round(Math.max(0, this.told - performance.now())); this.root.querySelectorAll<HTMLElement>('.arw:not([data-t])').forEach((e) => { e.dataset.t = ''; if (ms && !still()) e.style.setProperty('--after', `${ms}ms`); }); }
   /** The whole puzzle is solved. Told when the last piece is down. */
-  won(sq: string | null, clean: boolean) { const v = this.v; if (!v || v.quiet) return; this.later(Math.max(0, this.landed - performance.now()), () => { this.box = null; this.tell('solved', { at: sq ? this.screen(v.xy(sqOf(sq))) : null, clean }); }); }
+  won(sq: string | null, clean: boolean) { const v = this.v; if (!v || v.quiet) return; this.later(Math.max(0, this.told - (this.finale ? 420 : 0) - performance.now()), () => { this.box = null; this.tell('solved', { at: sq ? this.screen(v.xy(sqOf(sq))) : null, clean }); }); }
 
   private alarm(king: number, ms: number) { if (king >= 0) this.root.querySelector<HTMLElement>(`[data-sq="${sqName(king)}"]`)?.style.setProperty('--say', `${Math.round(ms)}ms`); }
   /** Dust under it, and the neighbours feel it when somebody heavy comes down. */
@@ -337,7 +339,7 @@ export class BoardFx {
     const g = v.pos, c = g.turn, foe = (1 - c) as Color, k = this.on(king); if (!k) return; const me = g.b[king], all: Animation[] = [], fine = (a: Animation) => { all.push(a); return a; };
     g.b[king] = 0; const shut = KG[king].filter((q) => !g.b[q] || g.b[q] >> 3 !== c).map((q) => [q, g.attackers(q, foe)[0]] as const).filter((x) => x[1] !== undefined); g.b[king] = me; const hunters = mate ? g.attackers(king, foe) : [];
     if (mate && !quiet) {
-      const night = make('b-hush', this.low); this.scene.push(night); fine(run(night, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: t, fill: 'both', easing: 'ease-out' })); fine(run(night, [{ opacity: 1 }, { opacity: 0.35 }], { duration: 700, delay: t + FALL + 500, fill: 'forwards' }));
+      const night = make('b-hush', this.low); this.scene.push(night); fine(run(night, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: t, fill: 'both', easing: 'ease-out' })); fine(run(night, [{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: t + FALL + 500, fill: 'forwards' }));
       for (const w of [k, ...hunters.map((a) => this.on(a))]) w?.el.classList.add('b-lit'); this.ring(k.at, '', t + 60, 1.2);
     }
     for (const a of hunters) this.beam(v, a, king, 'alarm', quiet ? 0 : t, 0.75);
@@ -377,12 +379,13 @@ export class BoardFx {
 
   /** Marks and stars that changed. */
   private marked(was: View, v: View, land: number, first = false) {
-    const own = v.last?.slice(2, 4);
+    const own = v.last?.slice(2, 4), wait = Math.round(Math.max(0, this.told - performance.now())), mate = !!this.finale && land > 0, seen = land && !mate ? wait : land;
     for (const [s, m] of Object.entries(v.marks)) {
+      if (was.marks[s] !== m && !still()) { const e = this.root.querySelector<HTMLElement>(`[data-sq="${s}"]`); e?.style.setProperty('--after', `${s === own ? Math.round(land) : first ? 0 : wait}ms`); }
       if (was.marks[s] === m || (m !== 'good' && m !== 'bad') || first) continue; const q = sqOf(s), at = v.xy(q), w = this.on(q), mine = s === own || !v.pos.b[q] || !own;
-      if (!v.quiet && mine) this.later(land, () => { this.box = null; this.tell(m === 'good' ? 'right' : 'wrong', { at: this.screen(at) }); });
+      if (!v.quiet && mine) this.later(seen, () => { this.box = null; this.tell(m === 'good' ? 'right' : 'wrong', { at: this.screen(at) }); });
       if (still()) continue;
-      if (m === 'good') { if (!v.quiet) { if (!v.solved) this.wave(at, land, false); this.spray(land, this.screen(at, 0.35), { kind: ['star', 'spark', 'spark'], n: 9, speed: 260, colors: gold, size: this.box!.width / 26 }); } if (w && !this.scene.length) { const h = hop(26, 8); run(this.body(w.el), h.body, { duration: h.all, delay: land + 170 }); } }
+      if (m === 'good') { if (!v.quiet) { if (!v.solved) this.wave(at, mate ? wait - 360 : seen, false); this.spray(land, this.screen(at, 0.35), { kind: ['star', 'spark', 'spark'], n: 9, speed: 260, colors: gold, size: this.box!.width / 26 }); } if (w && !this.scene.length) { const h = hop(26, 8); run(this.body(w.el), h.body, { duration: h.all, delay: land + 170 }); } }
       else if (w) run(this.body(w.el), poses(420, (t) => ({ ...pose(0, shake(t)), x: shake(t) * 0.4 })), { duration: 420, delay: land + 120 });
     }
     if (still()) return; const caught = was.stars.filter((s) => !v.stars.includes(s));
