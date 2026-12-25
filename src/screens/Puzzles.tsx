@@ -10,6 +10,7 @@ import { Icon } from '../ui/icons';
 import { Bird, Critter, PIP, type Mood } from '../ui/critters';
 import { Perches } from '../ui/nest';
 import { calm } from '../ui/motion';
+import { Side } from '../ui/stage';
 import { Solver } from '../ui/Solver';
 import { RiddleView, Friend } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
@@ -107,8 +108,8 @@ function Week({ day }: { day: string }) {
 export function Daily() {
   const p = useMe(), [day] = useState(today), h = hostOf(day); const was = useRef(p.daily[day]); const [z, bad, again] = useLoad(() => dailyPuzzle(day, me().rating), []); const [ok, setOk] = useState(false), [open, setOpen] = useState(false);
   if (bad) return <Trouble again={again} />; if (!z) return <Loading />; const r = RIDDLES.find((k) => KINDS[k].who === h.who)!;
-  if (!open) return <main class="page finish"><h1>{h.name}</h1><Friend id={h.who} size={130} /><div class="tale"><Pip text={h.say} /></div><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></main>;
-  return <main class="page game"><Top title={h.name} back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} onDone={(x) => { setOk(true); const clean = x.mistakes + x.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; note(q, z, clean); q.rating = newRating(q, z.rating, clean); reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}
+  if (!open) return <main class="page game"><Top title={h.name} back="#/puzzles" /><div class="duo solo"><Side who={h.who} text={h.say}><Week day={day} />{was.current !== undefined && <p class="note">You already played today. Play it again for fun!</p>}<Btn big kind="gold" onClick={() => setOpen(true)}>Show me</Btn></Side></div></main>;
+  return <main class="page game"><Top title={h.name} back="#/puzzles"><span class="count"><Icon n="fire" size={18} /> {streak(p)}</span></Top><Solver p={z} who={h.who} onDone={(x) => { setOk(true); const clean = x.mistakes + x.hints === 0; if (was.current === undefined && p.daily[day] === undefined) update((q) => { q.daily[day] = clean; const keys = Object.keys(q.daily).sort(); for (const k of keys.slice(0, -60)) delete q.daily[k]; note(q, z, clean); q.rating = newRating(q, z.rating, clean); reward(q, clean ? 5 : 2, clean ? 5 : 2, 'Puzzle of the day!'); }); }}
     side={ok && <><Week day={day} /><div class="row"><Btn big href="#/puzzles">Done</Btn><Btn kind="soft" href={`#/riddle/${r}`}>Riddles with {botById(h.who).name}</Btn></div></>} /></main>;
 }
 

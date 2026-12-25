@@ -11,6 +11,7 @@ import { Journey, LanternLit } from '../ui/journey';
 import { Critter } from '../ui/critters';
 import { Piece } from '../ui/pieces';
 import { Stage } from '../ui/story';
+import { Side } from '../ui/stage';
 import { Solver } from '../ui/Solver';
 import { RiddleView, Friend } from '../ui/Riddle';
 import { KINDS } from '../core/riddles';
@@ -80,14 +81,14 @@ export function WorldStop({ w, i }: { w: number; i: number }) {
   const ways = [...(up && !(i === 5 && up.to.startsWith('/world/')) ? [up] : []), road].map((x, j) => <Btn key={x.to} big kind={j ? 'soft' : 'gold'} href={`#${x.to}`}>{x.text}</Btn>);
   if (tell) return <Stage w={w} scene={tell} after={ways} />;
   if (fin) return <LanternLit w={w} i={i} first={!replay.current} bird={p.outfit} line={`All six lanterns of ${W.name} are lit!`}>{scene ? <Btn big kind="gold" icon="learn" onClick={() => { setTell(withPast(p, w, scene)); begun(); }}>{w === 11 && i === 5 ? 'Look up!' : 'The story goes on'}</Btn> : ways}</LanternLit>;
-  if (!piecesKnown(p) && !k && !brave) { const l = nextLesson(p); return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="duo solo"><div class="side"><Pip text="All six kinds of pieces play in these puzzles, and you have not met all of them yet. Learn them first, or just try! When you tap a piece, dots show where it can go." /><div class="friends-met" aria-hidden="true">{['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].map((x, j) => <span key={x} class={p.lessons[x] ? 'on' : ''}><Piece p={j + 1} set={p.pieces} /></span>)}</div><div class="row center">{l && <Btn big kind="gold" href={`#/lesson/${l.id}`}>Next: {l.name}</Btn>}<Btn big kind="soft" onClick={() => setBrave(true)}>Just try</Btn></div></div></div></main>; }
-  if (i === 5 && !k && !dared) return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="duo solo"><div class="side"><Pip text={STORY[w].dare} who={<Friend id={W.guide} />} mood="cheer" /><ol class="tasks">{five.map((x, j) => <li key={j}><b>{j + 1}</b>{label(x)}</li>)}</ol><Btn big kind="gold" onClick={() => setDared(true)}>I am ready</Btn></div></div></main>;
+  if (!piecesKnown(p) && !k && !brave) { const l = nextLesson(p); return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="duo solo"><Side text="All six kinds of pieces play in these puzzles, and you have not met all of them yet. Learn them first, or just try! When you tap a piece, dots show where it can go."><div class="friends-met" aria-hidden="true">{['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].map((x, j) => <span key={x} class={p.lessons[x] ? 'on' : ''}><Piece p={j + 1} set={p.pieces} /></span>)}</div><div class="row center">{l && <Btn big kind="gold" href={`#/lesson/${l.id}`}>Next: {l.name}</Btn>}<Btn big kind="soft" onClick={() => setBrave(true)}>Just try</Btn></div></Side></div></main>; }
+  if (i === 5 && !k && !dared) return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="duo solo"><Side who={W.guide} text={STORY[w].dare} mood="cheer"><ol class="tasks">{five.map((x, j) => <li key={j}><b>{j + 1}</b>{label(x)}</li>)}</ol><Btn big kind="gold" onClick={() => setDared(true)}>I am ready</Btn></Side></div></main>;
   if (trick && first?.t === 'say') return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={`New trick: ${trick.name}`} back={`#/world/${w}`} /><Show s={first} next={() => setMet(k)} /></main>;
   const book = (clean: boolean) => { if (!clean) hard.current++; update((q) => { note(q, z, clean); if (!replay.current) { if (!isRiddle(z)) q.rating = newRating(q, z.rating, clean); q.worlds[w] = Math.max(q.worlds[w], i * 5 + k + 1); reward(q, clean ? 2 : 1, 1); if (k === 4) reward(q, 3, i === 5 ? 20 : 8, 'Lantern lit!'); } }); };
   const on = () => { setOk(false); if (k < 4) setK(k + 1); else setFin(true); };
   return <main class="page game"><Around w={w} lit={(i * 5 + k) / 30} /><Top title={W.spots[i].name} back={`#/world/${w}`} /><div class="lights big">{[0, 1, 2, 3, 4].map((j) => <i key={j} class={j < k + (ok ? 1 : 0) ? 'on' : ''} />)}</div>
     {isRiddle(z) ? <RiddleView key={z.id} r={z} next={(clean) => { book(clean); on(); }} />
-      : <Solver p={z} onDone={(r) => { setOk(true); book(r.mistakes + r.hints === 0); }} side={ok ? <Btn big onClick={on}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} />}</main>;
+      : <Solver p={z} who={W.guide} onDone={(r) => { setOk(true); book(r.mistakes + r.hints === 0); }} side={ok ? <Btn big onClick={on}>{k < 4 ? 'Next puzzle' : 'Light the lantern!'}</Btn> : null} />}</main>;
 }
 
 /** The book of the story. Every chapter the child has been to can be heard again. */
