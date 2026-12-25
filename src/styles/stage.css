@@ -59,7 +59,7 @@
   .playing { --sit: clamp(152px, 100dvh - 100vw - 290px, 196px); } .playing .them { height: calc(var(--sit) * .775 - 46px); }
   .match > .side.here { --face: clamp(116px, 100dvh - 100vw - var(--sit) * .775 - 176px, 47vw); gap: 4px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .here .acts { align-self: end; }
   /* Many words take the place of the moves, so that the buttons stay where they are. */
-  .page.game .duo.match:not(.solo) { flex: 1 1 0px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px) { .match.said .me { opacity: 0; } }
+  .page.game .duo.match:not(.solo) { flex: 1 1 0px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px), (max-height: 790px) { .match.said .me { opacity: 0; } }
   .playing .me .who-line { min-height: 29px; } .playing .me .lost { --lost: 27px; } .them .lost { --lost: 24px; }
 }
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {
