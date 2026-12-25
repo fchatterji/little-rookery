@@ -91,7 +91,7 @@
 /* Side by side there is no room beside a word: the cross sits on the corner of its answer. */
 :is(.by2, .by3, .short, .abreast) > .option { position: relative; } :is(.by2, .by3, .short, .abreast) > .option.option.no { padding-right: 10px; } :is(.by2, .by3, .short, .abreast) > .option.option.no::after { top: -9px; right: -7px; }
 .options.by3 .option, .options.by2 .option { line-height: 1.2; }
-@media (min-width: 900px) and (orientation: landscape) { .ask .acts .btn.big { flex: 1; } }
+@media (min-width: 900px) and (orientation: landscape) { .ask .acts > .row > .btn.big { flex: 1; } }
 /* A riddle on a short phone: a smaller board, so that the question, all answers and the button are seen together. */
 @media (max-width: 719px) and (max-height: 700px) and (orientation: portrait) { .ask > .board-frame { width: min(100%, max(228px, 100dvh - 318px)); min-width: 0; } .ask .options.short { grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); } .ask .options .option { padding: 9px 6px; min-height: 48px; font-size: 1.02rem; } .ask .options.short .option { font-size: 1.3rem; } /* The words begin with Yes. */ .ask .acts > .acts > .options { display: none; } }
 @media (max-width: 340px) { .riddle .duo > .board-frame { width: 262px; min-width: 0; } }

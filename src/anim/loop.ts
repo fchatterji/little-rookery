@@ -45,7 +45,7 @@ export const alone = () => nobody;
 /** Tells when that begins and when it ends. */
 export const whenAlone = (f: (on: boolean) => void) => { sleepers.push(f); };
 function leave(on: boolean) { if (nobody === on) return; nobody = on; stop(); document.documentElement.toggleAttribute('data-hidden', on || document.hidden); sleepers.forEach((f) => f(on)); next(); }
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof cancelAnimationFrame !== 'undefined') {
   const here = () => { touched = performance.now(); if (nobody) leave(false); }; for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'visibilitychange']) document.addEventListener(k, here, { passive: true, capture: true });
   setInterval(() => { if (!nobody && !document.hidden && performance.now() - touched > 180000 && !document.querySelector('.show')) leave(true); }, 15000); // a play in the theatre is there to be watched
 }
