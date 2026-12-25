@@ -51,12 +51,12 @@ export class InkOf {
   put(i: number, v: string) { if (!this.set.length) { send((this.letter = { id: this.id, set: this.set })); open.add(this); } this.set.push(i, v); }
   /** The letter is gone, and a new one is begun. */
   sent() { this.set = []; this.letter = null; }
-  /** Reads the drawing. */
+  /** Reads the drawing. While the canvas is what can be seen, the whole drawing is hidden, and that does not count. */
   private list(now: (e: Element) => string | undefined): List | null {
     const out: List = [], at = this.at; at.clear(); let ok = true; type S = string[];
     const real = (e: Element, k: string, v: string) => (/var\(|currentcolor|url|em$|%/i.test(v) ? ((this.plain = false), getComputedStyle(e).getPropertyValue(k)) : v);
     const walk = (e: Element, was: S) => {
-      const css = (e as SVGElement).style, cls = e.getAttribute('class'), name = e.localName; if (cls && getComputedStyle(e).display === 'none') { at.set(e, -1); this.plain = false; return; }
+      const css = (e as SVGElement).style, cls = e.getAttribute('class'), name = e.localName; if (cls && e !== this.all && getComputedStyle(e).display === 'none') { at.set(e, -1); this.plain = false; return; }
       const st = AT.map(([k], n) => { const v = css?.getPropertyValue(k) || e.getAttribute(k); return v === null || v === '' ? was[n] : real(e, k, v); }), tr = e.getAttribute('transform') ?? '', shape = name !== 'g', v = now(e), knot = !shape || !!tr || !!cls || v !== undefined, [ox, oy] = (css?.transformOrigin || '0 0').split(' ').map(parseFloat);
       if (knot) { at.set(e, out.length); out.push([0, tr, ox || 0, oy || 0, +(e.getAttribute('opacity') ?? 1), v ?? (css?.visibility === 'hidden' ? '' : (css?.transform ?? '') + '|' + (css?.opacity || 1))]); }
       if (shape) {

@@ -66,7 +66,7 @@ html.calm :is(.line, .sheet, .waiting, .toast) { animation: fade .3s ease-out !i
 .hatch.hatch > .eggpic { animation: none; transform-origin: 50% 94%; } .hatch.hatch .chick { animation: none; transform-origin: 50% 92%; } .hatch .bottom { transform-origin: 50px 98px; } .unpack.unpack > .rig { animation: none; } .unpack > :is(.rig, .fitting) { transform-origin: 50% 94%; } .unpack:not(.open) { cursor: pointer; } .unpack .sunrays { transition: opacity .3s; } .unpack:not(.open) .sunrays { opacity: .25; } .wrapped { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px; overflow: visible; transform-origin: 50% 88%; } .wrapped .lid, .wrapped .box { transform-origin: 28px 49px; } .wrapped .lid { transform-origin: 28px 26px; } .wrapped .bow { transform-origin: 28px 17px; }
 .loot > span { animation: pop-in .4s var(--spring) .5s backwards; } .loot .l-gem { animation-delay: .6s; } .loot .in .icon { animation: catch .42s var(--spring); }
 /* A button that cannot be used for a moment only, while the other side moves, stays as it is. */
-.side .btn:disabled { animation: dim .3s ease-out 1.4s backwards; } @keyframes dim { from { opacity: 1; } }
+.side :not(.fresh) > .btn:disabled { animation: dim .3s ease-out 1.4s backwards; } @keyframes dim { from { opacity: 1; } }
 /* the race */
 .lane b { animation: pop-in .4s var(--spring); } .countdown > div { animation: count .8s var(--spring); } @keyframes count { 0% { transform: scale(.3); opacity: 0; } 35% { transform: scale(1.14); opacity: 1; } 60%, 86% { transform: none; opacity: 1; } 100% { transform: scale(.92); } }
 /* small phones: the way on stays on the screen, and what is said about the days gets its room */

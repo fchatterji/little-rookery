@@ -215,6 +215,15 @@ jobs.won = async () => {
   const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
   if (stars !== s.stars || gems + 5 * Object.keys(s.badges).length !== s.gems) throw Error(`shown ${stars} and ${gems}, saved ${s.stars} and ${s.gems}`); await c.close();
 };
+/** With movement the figures are painted on canvases, see anim/ink.ts. On every page somebody has to be on them, also after a change of clothes. And the styles of a page come after the general ones. */
+jobs.painted = async () => {
+  const c = await b.newContext({ viewport: { width: 412, height: 880 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), seed({ stars: 400, gems: 90 })); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (x) => bad.push('painted: ' + x));
+  const look = (where: string, least = 1) => p.waitForFunction(({ least }) => { const all = [...document.querySelectorAll('.rig[data-ink] canvas')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 40 && r.top < innerHeight && r.bottom > 0; }) as HTMLCanvasElement[]; if (all.length < least) return false;
+    return all.every((e) => { const t = document.createElement('canvas'); t.width = t.height = 40; const g = t.getContext('2d')!; g.drawImage(e, 0, 0, 40, 40); let n = 0; for (const [i, v] of g.getImageData(0, 0, 40, 40).data.entries()) if (i % 4 === 3 && v > 100) n++; return n > 120; }); }, { least }, { timeout: 7000 }).catch(() => { throw Error('nobody is painted: ' + where); });
+  await p.goto(URL_); for (const r of ['', 'learn', 'puzzles', 'worlds', 'play', 'friend/ziggy', 'setup/ziggy', 'train', 'me', 'who', 'lesson/fork']) { await at(p, r); await p.waitForTimeout(600); await look('/' + r); }
+  await at(p, 'shop'); await look('/shop', 2); for (const n of ['Cap', 'Party hat']) { await p.getByText(n, { exact: true }).first().click(); await p.waitForTimeout(2600); await look('a new hat: ' + n, 2); }
+  await at(p, 'puzzles'); await p.locator('.puzzle-place').waitFor(); if ((await p.locator('.puzzle-place').evaluate((e) => getComputedStyle(e).paddingLeft)) !== '0px') throw Error('the general styles win over those of the page'); await c.close();
+};
 /** Things move while they are pressed: what the finger came down on is what counts, once, and a double tap does nothing to what has just appeared. */
 jobs.taps = async () => {
   const [p, c] = await open(); await at(p, 'setup/dot'); const card = p.locator('.modepick'), sheets = () => p.locator('.sheet').count(), r = (await (await card.elementHandle())!.boundingBox())!, x = r.x + r.width / 2, y = r.y + r.height / 2;
