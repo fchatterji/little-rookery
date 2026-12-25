@@ -16,8 +16,8 @@ import { sfx, autoSay } from '../core/sound';
 import { useMe } from '../state/store';
 import { suggested, pawnsFirst } from '../core/pace';
 import { Card } from '../ui/small';
-import { Tokens, Replace, onTable } from '../ui/dare';
-import { news } from '../content/friends';
+import { Glade, Wood } from '../ui/clearing';
+import { Replace, onTable } from '../ui/dare';
 import { dareById } from '../content/dares';
 export { Game } from './Game';
 export { Review, OwnPuzzles } from './Review';
@@ -28,23 +28,25 @@ export function Play() {
   const p = useMe(), s = suggested(p), c = p.current, pawns = pawnsFirst(p), waiting = p.mine.filter((x) => !x.done).length, met = OPENINGS.filter((x) => x.id in p.opens).length;
   /** One friend the child has played with but never visited. More flags than this would only be noise. */
   const last = p.games.find((g) => !p.friends[g.bot])?.bot, shy = last ? botById(last) : [...BOTS].reverse().find((b) => p.bots[b.id] && !p.friends[b.id]); const [line] = useState(() => s.voice[hello(p, s)][0].replace('{n}', p.name));
+  const foe = c ? botById(c.bot) : s;
   return (
-    <main class="page"><Top title="Play" read />
-      {c ? <a class="hero resume" href="#/game"><div><small>Game in progress</small><h2>You against {botById(c.bot).name}</h2><p>{dareById(c.dare)?.name ?? modeById(c.variant).name}, move {Math.floor(c.moves.length / 2) + 1}</p><span class="btn gold"><span>Carry on</span></span></div><Critter kind={botById(c.bot).animal} size={130} /></a>
-        : <section class="hero challenge"><div><small>{pawns ? 'A pawn race against' : 'Your next friend'}</small><h2>{s.name}</h2><p class="quote">{line}</p><div class="row"><Btn kind="gold" big onClick={() => begin({ bot: s.id, mode: pawns ? 'pawnrace' : 'chess', me: 0, coach: helps(s.level) })}>Play!</Btn><a class="other" href={`#/setup/${s.id}`} onClick={() => sfx('tap')}>Choose how</a></div></div><Critter kind={s.animal} size={130} /></section>}
-      <h2 class="sub">Choose who to play</h2>
-      <div class="bots">{BOTS.map((b) => { const [w, l, d] = p.bots[b.id] ?? [0, 0, 0]; return (
-        <a key={b.id} class={`bot ${b.id === s.id ? 'next' : ''}`} href={`#/friend/${b.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size="100%" /><b>{b.name}</b><small>Level {b.level}</small>{w + l + d > 0 && <Tokens bot={b.id} size={19} />}{w > 0 && <span class="beat" title="Beaten"><Icon n="crown" size={18} /></span>}{b.id === s.id ? <span class="flagn">Try me</span> : w + l + d > 0 && news(p, b.id) >= 0 && (p.friends[b.id] || b === shy) && <span class="flagn tells">New tale</span>}</a>); })}</div>
-      <h2 class="sub">Other games <small>with other rules</small></h2>
-      <div class="mtiles">{MODES.slice(1).filter((m) => !m.fun).map((m) => <a key={m.id} href={`#/setup/${s.id}/${m.id}`} onClick={() => sfx('tap')}><Mini fen={m.win.fen} /><b>{m.name}</b></a>)}</div>
-      <h2 class="sub">A head start <small>dare a stronger friend</small></h2>
-      <div class="mtiles">{MODES.filter((m) => m.fun).map((m, i) => { const b = BOTS[Math.min(13, s.level + i * 2)]; return <a key={m.id} href={`#/setup/${b.id}/${m.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size={76} /><span><b>{b.name}</b><small>without {['a knight', 'the rooks', 'the queen'][i]}</small></span></a>; })}</div>
-      <h2 class="sub">Look back and explore</h2>
-      <div class="cards">
-        <Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={p.games.length ? `${p.games.length} saved. Read their stories with Pip` : 'Your finished games go here'} />
-        <Card to="#/again" icon="puzzle" c="#ef6351" t="My own puzzles" d={waiting ? `${waiting} from your own games` : 'Chances from your games come here'} />
-        <Card to="#/openings" icon="learn" c="#7d4fb0" t="My openings" d={`${met} of ${OPENINGS.length} met. Which one is next?`} />
-        <Card to="#/board" icon="board" c="#2f9488" t="Free board" d="Set up any position and explore" /></div>
+    <main class="page clearing"><Top title="Play" read />
+      <Glade key={foe.id} b={foe} line={c ? undefined : line} kind={c ? 'thinks' : 'asks'}>
+        {c ? <a class="sign next" href="#/game" onClick={() => sfx('tap')}><small>Game in progress</small><b>You against {foe.name}</b><i>{dareById(c.dare)?.name ?? modeById(c.variant).name}, move {Math.floor(c.moves.length / 2) + 1}</i><span class="btn gold big"><span>Carry on</span></span></a>
+          : <div class="sign next"><small>{pawns ? 'A pawn race against' : 'Your next friend'}</small><b>{s.name}</b><div class="row"><Btn kind="gold" big onClick={() => begin({ bot: s.id, mode: pawns ? 'pawnrace' : 'chess', me: 0, coach: helps(s.level) })}>Play!</Btn><a class="other" href={`#/setup/${s.id}`} onClick={() => sfx('tap')}>Choose how</a></div></div>}
+      </Glade>
+      <h2 class="board-sign">Choose who to play</h2>
+      <Wood next={s.id} away={foe.id} shy={shy?.id} />
+      <div class="lodge"><h2 class="board-sign">Other games <small>with other rules</small></h2>
+        <div class="mtiles hung">{MODES.slice(1).filter((m) => !m.fun).map((m) => <a key={m.id} href={`#/setup/${s.id}/${m.id}`} onClick={() => sfx('tap')}><Mini fen={m.win.fen} /><b>{m.name}</b></a>)}</div>
+        <h2 class="board-sign">A head start <small>dare a stronger friend</small></h2>
+        <div class="mtiles hung">{MODES.filter((m) => m.fun).map((m, i) => { const b = BOTS[Math.min(13, s.level + i * 2)]; return <a key={m.id} href={`#/setup/${b.id}/${m.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size={76} /><span><b>{b.name}</b><small>without {['a knight', 'the rooks', 'the queen'][i]}</small></span></a>; })}</div>
+        <h2 class="board-sign">Look back and explore</h2>
+        <div class="cards">
+          <Card to="#/games" icon="clock" c="#3a86c8" t="My games" d={p.games.length ? `${p.games.length} saved. Read their stories with Pip` : 'Your finished games go here'} />
+          <Card to="#/again" icon="puzzle" c="#ef6351" t="My own puzzles" d={waiting ? `${waiting} from your own games` : 'Chances from your games come here'} />
+          <Card to="#/openings" icon="learn" c="#7d4fb0" t="My openings" d={`${met} of ${OPENINGS.length} met. Which one is next?`} />
+          <Card to="#/board" icon="board" c="#2f9488" t="Free board" d="Set up any position and explore" /></div></div>
     </main>
   );
 }
