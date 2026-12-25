@@ -115,7 +115,7 @@ export class Safe extends Component<{ children: ComponentChildren }, { bad: bool
 export function keepFocus() {
   let keys = false; const lost = () => { const a = document.activeElement; return !a || a === document.body || (a.matches('.board:not(.live)') && !!document.querySelector('.side .btn.big')); };
   const find = () => { if (!lost()) return; const m = document.querySelector('.sheet') ?? document.querySelector('main, [role=main]'); if (!m) return; const t = m.querySelector<HTMLElement>('.board.live') ?? m.querySelector<HTMLElement>('.side .btn.big, .finish .btn, .loading .btn, .sheet .btn, .welcome .btn.gold, .option') ?? m.querySelector<HTMLElement>('h1, h2'); if (!t) return; if (/^H/.test(t.tagName)) t.tabIndex = -1; t.focus({ preventScroll: !t.matches('.btn') }); };
-  const soon = () => { for (const ms of [60, 350, 900, 1300]) setTimeout(find, ms); };
+  const soon = () => { for (const ms of [60, 350, 480, 900, 1300]) setTimeout(find, ms); };
   document.addEventListener('keydown', (e) => { keys = true; if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') soon(); });
   document.addEventListener('pointerdown', () => { keys = false; });
   // A new page tells its name: in the title of the window, and to a screen reader, which hears nothing when the button it was on is gone.

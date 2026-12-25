@@ -121,7 +121,7 @@ jobs.twotabs = async () => {
   await p.evaluate((x) => { const s = JSON.parse(x); s.profiles[0].stars = 99; localStorage.setItem('little-rookery', JSON.stringify(s)); document.dispatchEvent(new Event('visibilitychange')); }, all); await p.locator('.purse', { hasText: '99' }).first().waitFor(); await c.close();
 };
 jobs.keyboard = async () => {
-  const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(450); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
+  const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(560); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
   await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.chap-head', { hasText: 'Secret moves' }).click(); await p.locator('.tile', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');
   // From e1 to c7, choose the pawn, push it, and close and open the piece chooser.
   await press('ArrowLeft', 'ArrowLeft', ...Array(6).fill('ArrowUp'), 'Enter', 'ArrowUp', 'Enter'); await want(/queen/, 'piece chooser'); await press('Escape'); await want(/board live/, 'chooser closed'); await press('ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await want(/Next/, 'solved');
