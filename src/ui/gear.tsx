@@ -55,7 +55,7 @@ export const GEAR: Record<string, Gear> = {
 };
 /** A thing of the playground. It moves when it is touched, and by itself when it is its turn. */
 export function Thing({ id, class: cls = '' }: { id: string; class?: string }) {
-  const ref = useRef<HTMLSpanElement>(null), go = () => GEAR[id].act((s) => ref.current!.querySelector(s), ref.current!);
+  const ref = useRef<HTMLSpanElement>(null), go = () => { const e = ref.current!; /* It may still be moving when the page is gone. */ return GEAR[id].act((s) => e.querySelector(s), e); };
   useTurn(() => ref.current, go, 1, [id]);
   return <span ref={ref} class={`gear g-${id} ${cls}`} aria-hidden="true"><svg viewBox="0 0 160 130">{GEAR[id].draw}</svg></span>;
 }

@@ -9,7 +9,8 @@
 /* ---- riddles ---- */
 .options.short { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); } .options.short .option { text-align: center; font-size: 1.5rem; }
 /* Few answers stand side by side, so that the button for the next one stays on a small screen. */
-.options.by2 { grid-template-columns: 1fr 1fr; } .options.by3 { grid-template-columns: repeat(3, 1fr); } .options.by2 .option, .options.by3 .option { text-align: center; padding-inline: 10px; } .options.by2 .option.yes, .options.by3 .option.yes, .options.short .option.yes { grid-column: 1 / -1; }
+.options.by2 { grid-template-columns: 1fr 1fr; } .options.by3 { grid-template-columns: repeat(3, 1fr); } .options.by2 .option, .options.by3 .option { text-align: center; padding-inline: 10px; } .options.by2 .option.yes, .options.by3 .option.yes, .options.short .option.yes { grid-column: 1 / -1; } .options.by2 .option.yes { padding-inline: 44px; }
+@media (max-width: 719px) and (max-aspect-ratio: 530/1000), (min-width: 720px) and (orientation: portrait) { .ask > .here:not(.full) .options.by2 { grid-template-columns: 1fr; } .ask > .here:not(.full) .acts > * { width: 100%; } .ask > .here:not(.full) .acts .btn.big { flex: 1; } }
 .card.friend { padding-left: 14px; } .card.friend .stars { margin-top: 3px; }
 .group { display: grid; gap: 10px; } .group h2 { font-size: 1.25rem; } .group h2 small { font: 400 1rem/1.3 var(--body, inherit); color: var(--ink2); margin-left: 6px; }
 .five { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; } .five li { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 99px; padding: 7px 14px 6px 10px; font-weight: 700; color: var(--ink2); } .five li.on { color: var(--ink); } .five li.on .icon { color: #d58a00; }
