@@ -1,18 +1,19 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Btn, Bar, Sheet, Confetti, Pip, Say, ReadPage } from '../ui/common';
+import { Btn, Bar, Sheet, Confetti, Say, ReadPage } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Piece } from '../ui/pieces';
-import { act, useCount, useScript, useSeen, burst, fly, middle, calm } from '../ui/motion';
-import { Bird, Critter, BODIES } from '../ui/critters';
+import { useCount, useScript, useSeen, burst, fly, middle, calm } from '../ui/motion';
+import { Bird, Critter } from '../ui/critters';
 import { WORLDS, Backdrop, Spot } from '../content/worlds';
 import { RANKS } from '../content/lessons';
 import { NestEgg } from '../ui/small';
 import { Twigs } from '../ui/nest';
 import { nextLesson, nextTest, currentWorld, suggested, pawnsFirst, playLink, eggReady, nextUp, piecesKnown } from '../core/pace';
-import { useMe, useStore, update, updateSave, getSave, newProfile, keepStorage, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
+import { useMe, useStore, update, updateSave, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
+import { PlayerChip, greeted } from './Players';
 import { botById as BOT } from '../content/bots';
-import { sfx, canSpeak, say, sayList } from '../core/sound';
+import { sfx } from '../core/sound';
 import { canInstall, install, useInstall, isIos, standalone, saveBackup } from '../pwa';
 
 /** Stars and gems. The numbers count up from where the child last saw them. */
@@ -59,6 +60,11 @@ const Table = ({ kind, mood }: { kind: string; mood?: 'think' }) => <div class="
   <g fill="#6d9a57">{[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3, 4, 5].filter((c) => (r + c) % 2).map((c) => { const y0 = 112 + r * 7, x = (cc: number, rr: number) => 38 - rr * 6 + (cc * (124 + rr * 12)) / 6; return <path d={`M${x(c, r)} ${y0}L${x(c + 1, r)} ${y0}L${x(c + 1, r + 1)} ${y0 + 7}L${x(c, r + 1)} ${y0 + 7}z`} />; }))}</g><path d="M38 112h124l24 28H14zM14 140v5h172v-5" fill="none" {...O} />
   <svg x="26" y="86" width="42" height="42"><Piece p={4} set="storybook" /></svg><svg x="66" y="98" width="38" height="38"><Piece p={1} set="storybook" /></svg><svg x="112" y="94" width="38" height="38"><Piece p={9} set="storybook" /></svg><svg x="140" y="84" width="42" height="42"><Piece p={14} set="storybook" /></svg></svg></div>;
 
+/** The small theatre: a stage on a branch, with the king in the light. */
+const Playhouse = () => <svg viewBox="0 0 200 172" class="art" aria-hidden="true"><g {...O}><path d="M4 152h192v10H4zM24 162l22 10M176 162l-22 10" fill="#b98049" /><path d="M28 50h144v102H28z" fill="#3a2f6b" /><path d="M100 50L62 144h76z" fill="#ffe9a8" stroke="none" opacity=".5" /><ellipse cx="100" cy="143" rx="42" ry="7" fill="#ffe9a8" stroke="none" opacity=".8" /></g><svg x="66" y="76" width="68" height="68"><Piece p={6} set="friends" /></svg><g {...O}>
+  <path d="M28 50h40q2 58-26 74l4 28H28zM172 50h-40q-2 58 26 74l-4 28h18z" fill="#d23f45" /><path d="M42 54q2 40-8 62M54 54q0 32-10 52M158 54q-2 40 8 62M146 54q0 32 10 52" fill="none" stroke="#9d2733" stroke-width="2.4" /><path d="M38 124l8 2M162 124l-8 2" stroke="#ffc93c" stroke-width="5" />
+  <path d="M16 54Q100-14 184 54z" fill="#6d3f9c" /><path d="M20 52h160v6q-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0z" fill="#d23f45" stroke="#22304a" /><path d="M100 24l4 8 9 1-6.500 6 1.600 9-8.100-4.400-8.100 4.400 1.600-9-6.500-6 9-1z" fill="#ffc93c" stroke-width="2" /><path d="M20 152v-9h160v9" fill="#8a5a34" /></g><g fill="#ffe08a" class="lamps">{[36, 62, 88, 112, 138, 164].map((x) => <circle cx={x} cy="148" r="3" />)}</g><g fill="#6fb05a"><path d="M22 50q-16-4-20 8 14 6 20-8zM30 38q-12-10-20-2 8 12 20 2zM178 50q16-4 20 8-14 6-20-8zM170 38q12-10 20-2-8 12-20 2z" /></g></svg>;
+
 /** The egg of the day. Every goal that is done makes a crack. */
 const EggPic = ({ n, class: cls }: { n: number; class?: string }) => <svg viewBox="0 0 100 112" class={`eggpic ${cls ?? ''}`} aria-hidden="true"><path d="M50 6c22 0 36 32 36 56a36 38 0 0 1-72 0C14 38 28 6 50 6z" fill="#fff3d9" stroke="#22304a" stroke-width="3" /><path d="M72 30q12 22 8 44-4 18-20 23 14-16 12-67z" fill="#efd9ae" /><g><circle cx="38" cy="44" r="7" fill="#ef6351" /><circle cx="64" cy="62" r="9" fill="#f5a524" /><circle cx="36" cy="74" r="8" fill="#3aa17e" /><circle cx="60" cy="28" r="5" fill="#3a86c8" /><circle cx="56" cy="88" r="4" fill="#9a62c7" /></g><path d="M32 26q6-12 14-13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" /><g fill="none" stroke="#22304a" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round">{n > 0 && <path d="M84 50l-10 4 2 8-9 3" />}{n > 1 && <path d="M15 56l10 3-1 8 10 2 2 8" />}{n > 2 && <path d="M15 56l10 6 9-7 9 8 9-8 8 8 9-8 8 6 9-7" />}</g></svg>;
 
@@ -68,13 +74,13 @@ function grewSince(p: Profile, lv: number): number { try { const s = JSON.parse(
 const HEY = ['That tickles!', 'Chirp!', 'Hello there!', 'Ready to fly?', 'Hee hee!'];
 const timeOf = (h: number) => (h < 5 || h >= 21 ? 'night' : h < 8 ? 'dawn' : h < 18 ? 'day' : 'dusk');
 
-const greeted = new Set<string>();
 export function Home() {
   const p = useMe(), s = useStore(), l = nextLesson(p), t = nextTest(p), w = currentWorld(p), b = suggested(p), pawns = pawnsFirst(p), lv = level(p.stars), st = streak(p), dn = goalsDone(p), ready = eggReady(p), done = p.egg === today(); const [egg, setEgg] = useState(0), out = done && !egg; useInstall(); const [ios, setIos] = useState(false);
   const h = new Date().getHours(); const hello = h < 12 ? 'Good morning' : h < 18 ? 'Hello' : 'Good evening', time = timeOf(h);
   const hatch = () => { const g = 8 + Math.floor(Math.random() * 13); update((q) => { if (q.egg === today()) return; q.egg = today(); q.gems += g; }); setEgg(g); };
   const visit = Object.keys(p.lessons).length + p.solved + p.games.length, bot = p.current ? BOT(p.current.bot) : b, n = p.worlds[w], up = nextUp(p)?.to ?? '', known = piecesKnown(p), all = n >= 30, badges = Object.keys(p.badges).length;
   // A new child starts with lessons, so they stand first, and the signs come up when there is something behind them.
+  const more = s.profiles.length === 1 && !s.moreHint && visit > 0;
   const goals = known ? GOALS : [GOALS[1], GOALS[2], GOALS[0]];
   const [hi] = useState(() => { if (greeted.has(p.id)) return ''; greeted.add(p.id); return `${hello}, ${p.name}! ${ready ? 'Your egg is ready to hatch!' : done ? 'What shall we play?' : l ? (visit ? `Your next lesson is: ${l.name}. It is in the red school.` : 'Tap the red school to start your first lesson.') : t >= 0 ? `You are ready for the ${RANKS[t].name} test. It is in the red school.` : 'What shall we play today?'}`; });
   const [air, setAir] = useState(!!hi && !calm()); useEffect(() => { if (!air) return; const t = setTimeout(() => setAir(false), 860); return () => clearTimeout(t); }, []);
@@ -92,22 +98,24 @@ export function Home() {
       <Sky time={time} /><div class="tree" aria-hidden="true"><i class="trunk" />{CROWN}<Tuft c="a" /><Tuft c="b" /></div><div class="meadow" aria-hidden="true">{MEADOW}</div>
       {(time === 'night' || time === 'dusk') && <div class="flies" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</div>}
       <div class="home-land">
-        <header class="hello"><h1>{hello}, {p.name}!</h1><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
-        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><Twigs />
+        <header class="hello"><h1>{hello}, {p.name}!</h1><PlayerChip p={p} /><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
+        <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><Twigs lining={p.outfit.nest} />
           <button type="button" class={`nest-bird ${hi ? 'lands' : ''}`} aria-label="My bird" onClick={() => note(HEY[Math.floor(Math.random() * HEY.length)])}><Bird outfit={p.outfit} round={false} size="100%" mood={doze ? 'sleep' : grew > 0 && bubble ? 'cheer' : 'happy'} talk={!!bubble} move={air ? 'fly' : undefined} /></button>
           {bubble && <span class="chirp" role="status">{bubble}</span>}
-          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <EggPic n={dn} />}</div><Twigs front level={lv.level} was={grew} />
+          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <EggPic n={dn} />}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} />
           <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <span class="tag warm" role="img" aria-label={`Egg: ${Math.min(2, dn)} of 2 done`}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</span>}</div>
         </section>
         <nav class="places" aria-label="Where to go">
           <a class={`place learn ${up.startsWith('/lesson') || up.startsWith('/test') ? 'next' : ''}`} href={l ? `#/lesson/${l.id}` : t >= 0 ? `#/test/${RANKS[t].id}` : '#/learn'} onClick={() => sfx('tap')}><School rank={l ? l.rank : t >= 0 ? t : RANKS.length - 1} icon={l ? l.icon : 'crown'} /><span class="sign"><small>{l ? (visit ? 'Next lesson' : 'Start here') : t >= 0 ? 'You are ready' : 'Lessons'}</small><b>{l ? l.name : t >= 0 ? `${RANKS[t].name} test` : 'You know it all!'}</b><i>{l ? l.about : t >= 0 ? 'Show what you know' : 'Play your favourites again'}</i></span></a>
           <a class={`place world ${up.startsWith('/world') ? 'next' : ''}`} href={all ? '#/worlds' : `#/world/${w}`} onClick={() => sfx('tap')}><Gate w={w} i={Math.min(5, Math.floor(n / 5))} lit={n / 30} done={all} /><span class="sign"><small>Lantern Journey</small><b>{all ? 'All 72 shine!' : WORLDS[w].name}</b><i>{all ? 'Visit your lanterns, or hear the story again' : `${Math.floor(n / 5)} of 6 lanterns lit`}</i></span></a>
           <a class={`place bot ${up.startsWith('/setup') ? 'next' : ''}`} href={p.current ? '#/game' : `#${playLink(p)}`} onClick={() => sfx('tap')}><Table kind={bot.animal} mood={p.current ? 'think' : undefined} /><span class="sign"><small>{p.current ? 'Carry on playing' : pawns ? 'Pawn race' : 'Play a game'}</small><b>{bot.name}</b><i>{p.current ? `Move ${Math.floor(p.current.moves.length / 2) + 1}` : pawns ? 'A small game with only pawns' : b.blurb}</i></span></a>
+          <a class="place shows" href="#/shows" onClick={() => sfx('tap')}><Playhouse /><span class="sign"><small>Sit back and watch</small><b>Theatre</b><i>The friends put on a show</i></span></a>
         </nav>
         <section class="today"><h2>Today</h2><ul>{goals.map((g) => { const c = goalCount(p, g.key), ok = c >= g.need; return <li key={g.key} class={ok ? 'ok' : ''}><a href={goalTo(g.key, g.to)}><span class="tick">{ok && <Icon n="check" size={20} />}</span>{g.text}{g.need > 1 && <em>{Math.min(c, g.need)} / {g.need}</em>}</a></li>; })}</ul>
           <p class="egg-note">{done ? 'Hatched! A new egg comes tomorrow. Play on or stop, both are fine.' : ready ? 'Your egg is ready!' : `Do ${2 - dn} more to hatch the egg`}</p></section>
         {(known || p.tried > 0 || badges > 0) && <nav class="planks" aria-label="More to do">{(known || p.tried > 0) && <><Plank to="#/daily" icon="star" c="#f5a524" t="Puzzle of the day" d={p.daily[today()] === undefined ? 'A fresh one every day' : 'Done for today'} done={p.daily[today()] !== undefined} /><Plank to="#/race" icon="bolt" c="#ef6351" t="Puzzle race" d="Two minutes. Go!" /></>}{badges > 0 && <Plank to="#/badges" icon="crown" c="#7d4fb0" t="My badges" d={`${badges} earned`} />}</nav>}
-        {!standalone() && !s.installHint && (canInstall() || isIos()) && visit > (isIos() ? 0 : 2) && <div class="install"><p><b>Keep Little Rookery on this device.</b> {isIos() ? 'Ask a grown-up! It opens like an app, works without internet and keeps your stars safe.' : 'It opens like an app and works without internet.'}</p><div class="row">{canInstall() ? <Btn kind="soft" icon="down" onClick={() => { void install(); }}>Install</Btn> : <Btn kind="soft" onClick={() => setIos(true)}>Show me how</Btn>}<Btn kind="plain" onClick={() => updateSave((q) => { q.installHint = true; })}>Not now</Btn></div></div>}
+        {more && <div class="install more"><p><b>Does another child play here too?</b> Everyone can have their own bird, lessons, stars and settings.</p><div class="row"><Btn kind="soft" icon="plus" href="#/new">Add a child</Btn><Btn kind="plain" onClick={() => updateSave((q) => { q.moreHint = true; })}>Just me</Btn></div></div>}
+        {!more && !standalone() && !s.installHint && (canInstall() || isIos()) && visit > (isIos() ? 0 : 2) && <div class="install"><p><b>Keep Little Rookery on this device.</b> {isIos() ? 'Ask a grown-up! It opens like an app, works without internet and keeps your stars safe.' : 'It opens like an app and works without internet.'}</p><div class="row">{canInstall() ? <Btn kind="soft" icon="down" onClick={() => { void install(); }}>Install</Btn> : <Btn kind="soft" onClick={() => setIos(true)}>Show me how</Btn>}<Btn kind="plain" onClick={() => updateSave((q) => { q.installHint = true; })}>Not now</Btn></div></div>}
       </div>
       {ios && <Sheet label="Add to Home Screen" onClose={() => setIos(false)}><h2>Add to your Home Screen</h2><ol class="how"><li>Tap the Share button in Safari.</li><li>Choose "Add to Home Screen".</li><li>Tap Add. Done!</li></ol><p class="note"><b>For grown-ups:</b> Safari clears a page that nobody has opened for a week. The app on the Home Screen is safe from that. It starts empty, so save a backup now. Then open it in the app: "I have a backup" on the first page.</p><Btn kind="soft" icon="down" onClick={() => { void saveBackup(); }}>Save a backup</Btn></Sheet>}
       {egg > 0 && <Hatching gems={egg} n={dn} onClose={() => { setEgg(0); const from = middle(nest.current); if (from) void fly('gem', Math.min(6, egg), from, () => middle(nest.current?.parentElement?.querySelector('.hello .purse a')), () => sfx('tap'), 180); }} />}
@@ -136,28 +144,4 @@ function Hatching({ gems, n, onClose }: { gems: number; n: number; onClose: () =
     <div ref={spot} class={`hatch k${k}`} onClick={skip}><i class="sunrays" />{open && <Chick size={130} up />}{open ? <Shells /> : <EggPic n={Math.max(k, Math.min(n, 2))} />}</div>
     {open ? <><h2>{Math.max(1, count)} gems!</h2><p>Spend them on hats, boards and pieces, or save them up.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={onClose}>Save them</Btn></div><p class="muted">This is a good place to stop for today.</p></> : <><h2>Something is moving...</h2><Btn kind="plain" onClick={skip}>Open it</Btn></>}</Sheet>;
 }
-
-const LEVELS = [['I am new to chess', 0], ['I know how the pieces move', 1], ['I can checkmate', 2], ['I know forks and pins', 3]] as const;
-/** With a daily limit on, new players are added in the grown-ups' corner, or the limit would be easy to dodge. */
-export function NewPlayer({ first, onDone }: { first?: boolean; onDone: () => void }) {
-  const [step, setStep] = useState(first ? 0 : 1), [name, setName] = useState(''), [body, setBody] = useState('indigo'), [voice, setVoice] = useState(false), [lit, setLit] = useState(-1), nest = useRef<HTMLDivElement>(null);
-  const [air, setAir] = useState(!calm()); useEffect(() => { const t = setTimeout(() => setAir(false), 950); return () => clearTimeout(t); }, []);
-  const know = `Nice to meet you, ${name.trim()}! How much chess do you know?`, ask = () => sayList(know, LEVELS.map(([t]) => t), setLit);
-  const bird = { body, hat: 'none', eyes: 'none', neck: 'scarf-red', bg: 'sky' };
-  const make = (rank: number) => { const p = newProfile(name.trim(), body, rank, voice); updateSave((s) => { s.profiles.push(p); s.active = p.id; }); void keepStorage(); sfx('win'); location.hash = first && !rank ? '/lesson/board' : '/'; onDone(); };
-  return (
-    <main class="welcome"><Backdrop w={0} class="scene-bg" lit={1} />
-      <div class="welcome-box">{step === 0 && <div class="peekers" aria-hidden="true">{['frog', 'fox', 'owl', 'puppy'].map((x) => <span key={x}><Critter kind={x} size="100%" bare /></span>)}</div>}<div class="welcome-card">
-        {step === 0 && <><span class="lands"><Bird outfit={bird} round={false} size={170} mood={air ? 'happy' : 'cheer'} move={air ? 'fly' : undefined} /></span><h1>Little Rookery</h1><p>Learn chess with a nest full of friends.</p><Btn big kind="gold" onClick={() => setStep(1)}>Let's play</Btn>{first && <Btn kind="plain" href="#/grownups">I have a backup</Btn>}</>}
-        {step === 1 && <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { sfx('tap'); setStep(canSpeak ? 2 : 3); } }}><div ref={nest}><Bird outfit={bird} size={140} mood={name.trim() ? 'cheer' : 'happy'} /></div><h2>What is your name?</h2><input class="name" value={name} maxLength={14} autocomplete="off" autocapitalize="words" aria-label="Your name" placeholder="A nickname is fine" ref={(el) => { if (el && !name) el.focus(); }} onInput={(e) => setName((e.target as HTMLInputElement).value)} /><h3>Pick your colour</h3><div class="swatches">{BODIES.filter((b) => !b.cost).map((b) => <button type="button" key={b.id} aria-label={b.name} aria-pressed={body === b.id} class={body === b.id ? 'on' : ''} style={{ background: b.f }} onClick={() => { setBody(b.id); sfx('tap'); burst(middle(nest.current), { n: 10, r: 92, size: 18 }); act(nest.current?.querySelector('svg'), 'poke', 700); }} />)}</div><button class={`btn gold big ${name.trim() ? '' : 'off'}`} disabled={!name.trim()}><span>Next</span></button>{!first && <Btn kind="plain" onClick={onDone}>Cancel</Btn>}</form>}
-        {step === 3 && <><Pip text={know} speak={false} onSpeak={ask} /><div class="options">{LEVELS.map(([t, r], k) => <button type="button" key={r} class={`option pic ${lit === k ? 'hear' : ''}`} onClick={() => make(r)}><NestEgg i={r} size={44} />{t}</button>)}</div></>}
-        {step === 2 && <><Pip text="Shall I read things out loud for you?" speak={false} />{canSpeak ? <div class="options"><button type="button" class="option pic" onClick={() => { setVoice(true); setStep(3); ask(); }}><Icon n="sound" size={34} />Yes, read to me</button><button type="button" class="option pic" onClick={() => { setStep(3); sfx('tap'); }}><Icon n="learn" size={34} />No, I can read</button></div> : null}{canSpeak && <Btn kind="plain" icon="sound" onClick={() => say('Hello! I am Pip. Let us play chess!')}>Hear Pip's voice</Btn>}</>}
-      </div></div>
-    </main>
-  );
-}
 export const Logo = () => <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6f66" /><path d="M16 14h7v5h5v-5h8v5h5v-5h7v13q0 4-4 4H20q-4 0-4-4z" fill="#ffc93c" /><path d="M21 31h22l3 19H18z" fill="#fff3d9" /><circle cx="28" cy="39" r="2.600" fill="#22304a" /><circle cx="36" cy="39" r="2.600" fill="#22304a" /><path d="M28.500 43h7L32 48z" fill="#ef6351" /></svg>;
-export function Who() {
-  const s = useStore(); const [add, setAdd] = useState(false); if (add || !s.profiles.length) return <NewPlayer first={!s.profiles.length} onDone={() => setAdd(false)} />;
-  return <main class="welcome"><Backdrop w={0} class="scene-bg" lit={1} /><div class="welcome-card wide"><h1>Who is playing?</h1><div class="who">{s.profiles.map((p) => <button type="button" key={p.id} onClick={() => { updateSave((q) => { q.active = p.id; }); sfx('good'); location.hash = '/'; }}><Bird outfit={p.outfit} size={120} /><b>{p.name}</b></button>)}{getSave().profiles.length < 8 && !s.limit && <button type="button" onClick={() => setAdd(true)}><span class="addbird"><Icon n="plus" size={48} /></span><b>New player</b></button>}</div><Btn kind="plain" icon="gear" href="#/grownups">Grown-ups</Btn></div></main>;
-}

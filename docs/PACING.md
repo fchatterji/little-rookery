@@ -53,6 +53,9 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 - Characters say idle things less and less during a game, at most six times. Their faces react to more than they talk about.
 - A game is told as a story of at most three moments. Slips with one clear answer become puzzles, at most 40 are kept.
 - After two losses in a row an easier friend is suggested. After 40 moves each, a game can end as a draw.
+- Each friend has four challenges, from easy to hard, open from the first day with whole games. Every one was reached by a player one level above the friend, in 8 to 12 games each (bot against friend, most of them without trying for it; for Old Ember it was a player as strong as he is), and the positions were checked with Stockfish. The hardest: bringing the king to the middle against Maple, two pieces lost at most against Tumble, the running king against Juniper. A challenge from its own position does not count as a win against the friend.
+- A challenge is shown as one line in the title of the game, and a tap tells more. The first time brings a token, 3 stars and 6 gems. A miss costs nothing and is told in one sentence.
+- The five tales of a friend open with a visit, a game, a win or a token, two tokens and all four. The last one ends with a present.
 
 **Training**
 - The training page starts with two things to do next: an exercise of the gym and a board game for today. The gym has its own page, with the part open that the child is in. Openings and the free board are found under Play.
@@ -60,12 +63,17 @@ A visit is 10 to 15 minutes: a lesson, a lantern or two, sometimes a game.
 - The gym is one path of 34 exercises in seven parts, from a mate in two to the hardest endings. Nothing is locked, the next one is marked. Three stars need about a third more moves than the shown line. Trying again never costs stars.
 - The new board games have six rounds a level and no clock. Four right at the first try open the next suggestion, and any level can be chosen. The four older games can be played without the clock too.
 
+**The report for the parents**
+- It only says what there is enough of: a trick after five tries (good from 75% at the first try, hard below 60%), careful moves after four and four games, lost games after five of six. With less than two lessons, two games and 15 puzzles it says that it is too early.
+- Never more than two things to do together, and no word about other children, days missed or what should have been.
+
 **A visit**
 - After each thing, one clear button for the next. When the egg has hatched, nothing asks for more, and the game says that it is a good place to stop.
 - Practice comes in fives, the Try again box in tens, the ones that wait longest first.
 
 **Rewards**
 - The first badge comes with the first lesson. No more than three days of play without a badge or a level (guess, from the model).
+- A world leaves its treasure when all its lanterns shine, at the next quiet moment. Children who finished worlds before get all of them at once, and only once.
 - Things earned in the same moment share one note. One big note at a time.
 
 **Time to look and read**

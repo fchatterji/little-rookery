@@ -9,8 +9,8 @@ import { me, type Outfit } from '../state/store';
 
 // ---- routing: #/play/dot ----
 export const go = (to: string) => { location.hash = to.replace(/^#/, ''); };
-const TAB = ['', 'learn', 'puzzles', 'play', 'train', 'me'], DEEP: Record<string, number> = { world: 2, certificate: 2, game: 2, review: 2, replay: 2 };
-const depth = (r: string[]) => (TAB.includes(r[0] ?? '') ? 0 : (DEEP[r[0]] ?? 1) + (r[0] === 'world' && r[2] !== undefined ? 1 : 0));
+const TAB = ['', 'learn', 'puzzles', 'play', 'train', 'me'], DEEP: Record<string, number> = { world: 2, certificate: 2, setup: 2, game: 3, review: 3, replay: 3, show: 2 };
+const depth = (r: string[]) => (TAB.includes(r[0] ?? '') ? 0 : (DEEP[r[0]] ?? 1) + ((r[0] === 'world' || r[0] === 'friend') && r[2] !== undefined ? 1 : 0));
 /** Where a new page comes from: further in from the right, back from the left, and along the row of tabs. */
 const way = (a: string[], b: string[]) => { const d = depth(b) - depth(a) || (depth(a) ? 1 : TAB.indexOf(b[0] ?? '') - TAB.indexOf(a[0] ?? '')); return d < 0 ? 'back' : 'on'; };
 let arrived = 0;

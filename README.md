@@ -1,6 +1,6 @@
 # Little Rookery
 
-A chess learning game for kids: 116 lessons, a journey of puzzles through twelve worlds, riddles, fourteen characters to play against, training games, and every finished game told back as a story.
+A chess learning game for kids: 142 lessons, a journey of puzzles through twelve worlds, riddles, fourteen characters to play against, training games, a small theatre with sixteen shows to watch, and every finished game told back as a story.
 It installs like an app, works offline, has no ads, no accounts and no tracking. Progress stays on the device.
 
 ## Run it
@@ -19,7 +19,7 @@ URL=http://localhost:4173/ npm run e2e    # plays the game in a real Chrome
 ## What is where
 
 - `src/core` rules, engine and its worker, the coach, explanations, sounds, and `pace.ts`: what comes next, how hard and how long
-- `src/content` lessons (one file for each rank), worlds, story, characters, openings, word book, training positions
+- `src/content` lessons (one file for each rank), worlds, story, characters, openings, word book, training positions, and the shows of the theatre (`shows*.ts`, little screenplays that `src/core/stageplay.ts` turns into pictures in time)
 - `src/screens` and `src/ui` the interface and all artwork (SVG in code). `Board.tsx` is the one board that every screen uses, `boardfx.ts` moves what is on it
 - `src/state/store.ts` the save, in the browser's localStorage. New fields need a default in `newProfile`
 - `scripts` builds the puzzle files, the riddles and the worlds. Run `scripts/places.ts` after steps of a lesson were added, moved or removed, so that half-finished lessons go on at the right step

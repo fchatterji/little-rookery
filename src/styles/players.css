@@ -1,0 +1,10 @@
+/* Who is playing: the button at the top of the home screen, the page and the sheet to choose, and the children side by side for the grown-ups. */
+.hello { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; } .hello > * { grid-column: 1; } .hello > .facts { grid-column: 1 / -1; }
+.player-chip { display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 62px; padding: 5px 7px 3px; border-radius: 20px; background: #fff; color: var(--ink); font: 800 .82rem/1.15 var(--head); box-shadow: 0 3px 0 #22304a24; transition: transform .3s var(--spring); } .player-chip:active { transform: scale(.93); } .player-chip svg { border-radius: 50%; display: block; }
+.hello > .player-chip { grid-column: 2; grid-row: 1 / span 2; align-self: start; } .nest > .player-chip { align-self: start; background: #e4f1ee; box-shadow: none; }
+.who button { position: relative; } .who button > :is(svg, .addbird) { margin-bottom: 7px; } .who .addbird { width: 112px; height: 112px; } .who small { color: var(--ink2); font-size: .92rem; } .who .now > svg { box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--teal); } .who .now small { color: var(--teal); font-weight: 700; } .who .chosen b { color: var(--teal); }
+.children { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.child { display: flex; align-items: center; gap: 13px; text-align: left; background: #fff; border-radius: 22px; padding: 11px 14px; min-height: 92px; box-shadow: inset 0 0 0 2px var(--line); } .child.on { box-shadow: inset 0 0 0 4px var(--teal); } .child > svg { flex: none; border-radius: 50%; } .child > span:last-child { display: grid; gap: 1px; min-width: 0; } .child b { font: 800 1.15rem var(--head); overflow-wrap: anywhere; } .child small { color: var(--ink2); } .child .addbird { width: 64px; height: 64px; flex: none; }
+.install.more { background: #fffdf4; }
+@media print { .children, .player-chip { display: none; } }
+@media (min-width: 720px) { .hello { width: max-content; max-width: 44vw; } }

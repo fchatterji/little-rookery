@@ -17,6 +17,8 @@ import { think } from '../core/brain';
 import { review, accuracy, GRADES, winPct, type Ply, type Grade } from '../core/review';
 import { tell, goodMoves, fair, inWords, type Moment, type Story } from '../core/story';
 import { begin } from '../core/games';
+import { beginDare } from '../ui/dare';
+import { dareById } from '../content/dares';
 import { rankOpen, LOOK } from '../core/pace';
 import { sfx, autoSay } from '../core/sound';
 import { giveFile } from '../pwa';
@@ -79,7 +81,7 @@ function StoryView({ s, ps, all }: { s: SavedGame; ps: Ply[]; all: () => void })
   if (at <= N) return <main class="page game story" key={at}>{top}{dots}<MomentView key={at} m={st.moments[at - 1]} no={at} s={s} next={() => step(1)} last={at === N} /></main>;
   return <main class="page game story ending" key="z">{top}{dots}{win && <Confetti />}<Pip text={win ? 'What a story! Here is what I noticed.' : 'That was the story. Here is what I noticed.'} read={`Here is what I noticed. ${st.well} And next time: ${st.next.text}`} mood="cheer" /><div class="takeaway good"><Icon n="star" size={30} /><p><b>You did this well</b>{st.well}</p></div><div class="takeaway try"><Icon n="hint" size={30} /><p><b>Try this next time</b>{st.next.text}{open && <a href={`#/lesson/${les!.id}`}>Lesson: {les!.name}</a>}</p></div>
     {saved > 0 && <div class="takeaway puzzle"><Icon n="puzzle" size={30} /><p><b>{saved === 1 ? 'A new puzzle, made by you' : `${saved} new puzzles, made by you`}</b>{saved === 1 ? 'Your missed chance is' : 'Your missed chances are'} in your own puzzle box now.<a href="#/again">Try {waiting === 1 ? 'it' : 'them'}</a></p></div>}
-    <p class="muted center-text">Careful moves: {castle}%</p><div class="row center"><Btn big kind="gold" onClick={() => begin({ bot: s.bot, mode: s.variant, me: s.me, coach: !!s.coach })} disabled={!!p.current?.moves.length}>Play {b.name} again</Btn><Btn kind="soft" onClick={all}>All moves</Btn><Btn kind="soft" href="#/games">Done</Btn></div></main>;
+    <p class="muted center-text">Careful moves: {castle}%</p><div class="row center"><Btn big kind="gold" onClick={() => { const d = dareById(s.dare); if (d) beginDare(d, !!s.coach); else begin({ bot: s.bot, mode: s.variant, me: s.me, coach: !!s.coach }); }} disabled={!!p.current?.moves.length}>Play {b.name} again</Btn><Btn kind="soft" onClick={all}>All moves</Btn><Btn kind="soft" href="#/games">Done</Btn></div></main>;
 }
 /** One moment. First it is played once more, then the child can try it. */
 function MomentView({ m, no, s, next, last }: { m: Moment; no: number; s: SavedGame; next: () => void; last: boolean }) {
