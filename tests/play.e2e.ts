@@ -196,6 +196,16 @@ jobs.won = async () => {
   const [p, c] = await open(); await start(p, seed({ stars: 0, gems: 0, current: { ...game('7k/p7/5KQ1/8/8/8/8/R7 w - - 0 1'), moves: ['a1b1', 'a7a6', 'b1a1', 'a6a5'] } }), 'game'); await drive(p, 'g6g7'); await p.locator('.perch.high .crowned').waitFor(); const [stars, gems] = (await p.locator('.loot > :not(.sr)').allInnerTexts()).map(Number), s = await saved(p);
   if (stars !== s.stars || gems + 5 * Object.keys(s.badges).length !== s.gems) throw Error(`shown ${stars} and ${gems}, saved ${s.stars} and ${s.gems}`); await c.close();
 };
+/** Things move while they are pressed: what the finger came down on is what counts, once, and a double tap does nothing to what has just appeared. */
+jobs.taps = async () => {
+  const [p, c] = await open(); await at(p, 'setup/dot'); const card = p.locator('.modepick'), sheets = () => p.locator('.sheet').count(), r = (await (await card.elementHandle())!.boundingBox())!, x = r.x + r.width / 2, y = r.y + r.height / 2;
+  await p.evaluate(() => { const e = document.querySelector<HTMLElement>('.modepick')!; e.addEventListener('pointerdown', () => { e.style.transform = 'translateY(260px)'; }); e.addEventListener('click', () => { e.dataset.n = String(+(e.dataset.n ?? 0) + 1); }); });
+  await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); await p.locator('.sheet').waitFor(); if ((await card.getAttribute('data-n')) !== '1') throw Error('a thing that moved away was not pressed once');
+  await btn(p, 'This one').click(); await p.waitForTimeout(500); await p.evaluate(() => { document.querySelector<HTMLElement>('.modepick')!.style.transform = ''; }); if (await sheets()) throw Error('the sheet stays');
+  await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.move(x, y + 200, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(300); if (await sheets()) throw Error('a finger that slid off pressed something');
+  await c.close();
+  const [q, d] = await open(); await at(q, 'setup/dot'); await q.locator('.modepick').waitFor(); await q.waitForTimeout(500); const b2 = (await q.locator('.modepick').boundingBox())!; for (let i = 0; i < 2; i++) { await q.mouse.click(b2.x + 9, b2.y + 9); await q.waitForTimeout(70); } await q.waitForTimeout(400); if ((await q.locator('.sheet').count()) !== 1) throw Error('the second half of a double tap closed the sheet'); await d.close();
+};
 /** A challenge, from the page of the friend to the token. A finished world leaves its treasure, once. The last tale ends with a present. */
 jobs.friend = async () => {
   const mate = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']; const [p, c] = await open(); await start(p, seed({ lessons: { setup: 3 }, worlds: [30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], current: { ...game(START), moves: mate, bot: 'dot', dare: 'dot3' }, tokens: { dot1: 1, dot2: 1, dot4: 1 }, friends: { dot: 15 } }), 'friend/dot');
