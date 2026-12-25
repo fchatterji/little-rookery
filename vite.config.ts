@@ -20,6 +20,8 @@ function offline(): Plugin {
     },
   };
 }
+/** The picture that is seen first brings its own styles. The big file of styles stands after it, so that it need not wait for that one. The game still does. */
+const splash = (): Plugin => ({ name: 'splash-first', apply: 'build', transformIndexHtml: { order: 'post', handler: (html) => { const css = html.match(/\s*<link rel="stylesheet"[^>]*>/g) ?? []; return css.reduce((h, l) => h.replace(l, ''), html).replace('<noscript>', css.map((l) => l.trim()).join('') + '\n    <noscript>'); } } });
 /** Keeps the steps of the lessons out of the first file. In their place comes an outline, see src/content/lessons.ts. */
 function apart(): Plugin {
   const file = resolve('src/content/lessons.ts'), all = resolve('src/content/lessons/all.ts');
@@ -37,4 +39,4 @@ let run; export const loadSteps = () => (run ??= import('./lessons/all').then((f
     },
   };
 }
-export default defineConfig({ base: './', plugins: [apart(), { name: 'older-browsers', apply: 'build', enforce: 'pre', transform: (code, id) => (id.endsWith('.css') ? { code: withOlder(code), map: null } : null) }, preact(), offline()], worker: { format: 'es' }, build: { target: 'es2021', cssTarget: ['safari15.4', 'chrome100', 'firefox103'], chunkSizeWarningLimit: 420 } });
+export default defineConfig({ base: './', plugins: [apart(), { name: 'older-browsers', apply: 'build', enforce: 'pre', transform: (code, id) => (id.endsWith('.css') ? { code: withOlder(code), map: null } : null) }, preact(), splash(), offline()], worker: { format: 'es' }, build: { target: 'es2021', cssTarget: ['safari15.4', 'chrome100', 'firefox103'], chunkSizeWarningLimit: 420 } });

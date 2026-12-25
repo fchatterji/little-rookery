@@ -1,7 +1,7 @@
 // The parts of the animation that need a script: whose turn it is to move, where a tap was, things that fly, numbers that count.
 // The movements themselves are in styles/motion.css. Everything here moves only transform and opacity, and nothing ever waits for it.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { calm } from '../anim/loop';
+import { calm, whenWeak } from '../anim/loop';
 import { burst as shower, mid, send } from '../anim/particles';
 import { perform, type Clip } from '../anim/actor';
 import { glance, Puppet, type Role } from '../anim/puppet';
@@ -41,14 +41,10 @@ export function startMotion() {
   // A hidden tab stands still.
   document.addEventListener('visibilitychange', () => { document.documentElement.toggleAttribute('data-hidden', document.hidden); });
 }
-/** A weak tablet cannot draw all the small movements in the pictures at once, and then everything stutters. So this looks how fast it draws. If that is slow, the movements in drawings that never end stand still. Whatever answers a tap still moves. */
+/** A weak tablet cannot draw all the small movements in the pictures at once, and then everything stutters. The clock sees how fast it draws (quality in anim/loop.ts). If that is very slow, the movements in drawings that never end stand still. Whatever answers a tap still moves. */
 export function easeOff() {
   const still = (a: Animation) => { const e = a.effect as KeyframeEffect | null; if (e?.target instanceof SVGElement && e.getComputedTiming().iterations === Infinity) a.pause(); };
-  let left = 8, poor = 0; const look = () => {
-    if (document.hidden || calm()) { setTimeout(look, 5000); return; } let n = -1, from = 0;
-    const f = (t: number) => { if (!++n) from = t; if (n < 40) { requestAnimationFrame(f); return; } poor = t - from > 40 * 36 ? poor + 1 : 0; if (poor > 1) { document.getAnimations().forEach(still); document.addEventListener('animationstart', (e) => (e.target as Element).getAnimations().forEach(still)); } else if (--left) setTimeout(look, 2500); };
-    requestAnimationFrame(f);
-  }; look();
+  whenWeak(() => { document.getAnimations().forEach(still); document.addEventListener('animationstart', (e) => (e.target as Element).getAnimations().forEach(still)); });
 }
 
 // ---- small things that fly: see anim/particles.ts ----

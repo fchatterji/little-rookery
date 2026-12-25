@@ -23,12 +23,9 @@ import { loadSteps } from './content/lessons';
 import { part, loadParts, type Part } from './ui/parts';
 import { useStore, me, updateSave, getSave, today, emptyDay, setBadgeCheck, dayOf, storageOk, keepStorage, toast, asking, secondsLeft, type Profile } from './state/store';
 import { waiting } from './content/gifts';
-import { earnedNow } from './content/badges';
 import { startPwa, useInstall, applyUpdate, standalone } from './pwa';
 import { startMotion, easeOff } from './ui/motion';
-import { Toasts } from './ui/notes';
-
-setBadgeCheck(earnedNow);
+import { Toasts, knowBadges } from './ui/notes';
 
 const L = part(() => import('./screens/Learn')), P = part(() => import('./screens/Puzzles')), G = part(() => import('./screens/Play')), T = part(() => import('./screens/Train')), O = part(() => import('./screens/Openings')), M = part(() => import('./screens/Me'));
 const S = part(() => Promise.all([import('./screens/Learn'), loadSteps()]).then((x) => x[0])); // these show what is in a lesson
@@ -107,7 +104,7 @@ function Pages({ at, focus, children }: { at: string[]; focus: boolean; children
 }
 function App() {
   const s = useStore(), r = useRoute(need), p = me(), { update: fresh } = useInstall(), last = useRef(''); useClock();
-  useEffect(() => { document.documentElement.classList.toggle('calm', !!p?.set.calm); }, [p?.set.calm]);
+  document.documentElement.classList.toggle('calm', !!p?.set.calm); // at once and not in an effect: the scenes of the page begin before that
   /** Pages without the row of tabs: nobody is playing yet. */
   const bare = r[0] === 'grownups' ? <Grownups /> : r[0] === 'new' && s.profiles.length ? <Newcomer /> : !p || asking() || r[0] === 'who' ? <Who asked={!!p && !asking()} /> : null;
   const at = !bare || r[0] === 'grownups' || r[0] === 'new' ? r : ['who'];
@@ -135,6 +132,8 @@ startMotion();
 startPress();
 // The part a page needs is fetched as soon as a finger comes down on the way to it.
 document.addEventListener('pointerdown', (e) => { const h = (e.target as Element).closest?.('a[href^="#/"]')?.getAttribute('href'); if (h) void need(h.slice(2).split('/'))?.catch(() => {}); }, { passive: true });
+// Badges look at everything there is to do, and that is a lot to load. Nobody can earn one in the first second. What was earned until then is noticed with the next thing that is done.
+const badges = (n = 0) => void import('./content/badges').then((m) => { knowBadges(m.BADGES); setBadgeCheck(m.earnedNow); }, () => { if (n < 5) setTimeout(badges, 20000, n + 1); }); setTimeout(badges, 1200);
 // The copy for offline use comes last, so that it does not hold up what the child is waiting for.
 void Promise.race([loadParts(), new Promise((f) => setTimeout(f, 8000))]).then(() => { startPwa(); easeOff(); });
 // Asks the browser not to clear the progress away. Firefox would show a question, so there only the installed app asks.

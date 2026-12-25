@@ -1,9 +1,10 @@
 // What drops in from the top when something is earned: the purse that fills up, a badge, a new nest level.
 // Notes lie over the page but never catch a tap. A tap anywhere sends them away early.
+import { copy } from '../anim/turn';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
-import { BADGES } from '../content/badges';
+import type { Badge } from '../content/badges';
 import { me, useToasts, type Toast } from '../state/store';
 import { sfx } from '../core/sound';
 import { mix } from './small';
@@ -11,6 +12,8 @@ import { calm, fly, middle, tapped } from './motion';
 import { burst, send } from '../anim/particles';
 import { glide, pose } from '../anim/keys';
 import { feel, HIT, mark, plop, slam } from '../anim/joy';
+/** They come a moment after the first picture, see main.tsx. */
+let badges: Badge[] = []; export const knowBadges = (all: Badge[]) => { badges = all; };
 
 /** A medal with a ribbon. */
 export function Medal({ icon, color, size = 74, plain }: { icon: string; color: string; size?: number; /** Without the ribbon. */ plain?: boolean }) {
@@ -24,7 +27,7 @@ function Note({ x, class: cls, wait = 0, children }: { x: Toast; class: string; 
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!, home = el.parentElement!, born = Date.now() + wait, away = () => { if (Date.now() - born > 700) el.classList.add('away'); }; document.addEventListener('pointerdown', away, { passive: true });
-    return () => { document.removeEventListener('pointerdown', away); if (calm() || el.classList.contains('away') || !home.isConnected) return; const g = el.cloneNode(true) as HTMLElement; g.classList.add('away'); g.setAttribute('aria-hidden', 'true'); g.style.top = el.offsetTop + 'px'; g.style.position = 'absolute'; home.append(g); setTimeout(() => g.remove(), 260); };
+    return () => { document.removeEventListener('pointerdown', away); if (calm() || el.classList.contains('away') || !home.isConnected) return; const g = copy(el as HTMLElement); g.classList.add('away'); g.setAttribute('aria-hidden', 'true'); g.style.top = el.offsetTop + 'px'; g.style.position = 'absolute'; home.append(g); setTimeout(() => g.remove(), 260); };
   }, [x.id]);
   return <div ref={ref} class={`toast ${cls}`} style={wait ? `--wait:${wait}ms` : undefined}>{children}</div>;
 }
@@ -44,7 +47,7 @@ function Earned({ x }: { x: Toast }) {
 }
 /** A medal falls onto its note, swings on its ribbon until it hangs still, and shines. */
 function BadgeNote({ x, wait }: { x: Toast; wait: number }) {
-  const ref = useRef<HTMLSpanElement>(null), all = x.badges!.slice(0, 3).map((id) => BADGES.find((b) => b.id === id));
+  const ref = useRef<HTMLSpanElement>(null), all = x.badges!.slice(0, 3).map((id) => badges.find((b) => b.id === id));
   useLayoutEffect(() => {
     const M = [...ref.current!.children], T = M.map((m, i) => { const t = wait + 430 + i * 170; slam(m, t - HIT, 2.7, i % 2 ? 40 : -40); glide(m, (k) => ({ rotate: `${(24 * (i % 2 ? -1 : 1) * (1 - k)).toFixed(1)}deg` }), { hz: 1.7, z: 0.16, delay: t + 90, early: false }); return setTimeout(() => { sfx('star'); feel('big'); mark(middle(m), 34, i === M.length - 1); plop(ref.current?.parentElement, 1); }, calm() ? 0 : t); });
     T.push(setTimeout(() => { if (!calm()) burst(middle(ref.current), { kind: 'feather', n: 7, speed: 340 }); }, wait + 900)); return () => T.forEach(clearTimeout);

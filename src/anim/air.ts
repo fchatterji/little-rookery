@@ -99,16 +99,16 @@ const PLACES: Record<string, string[]> = {
   meadow: ['seed', 'butterfly', 'leaf'], bay: ['gull', 'dust', 'gull'], marsh: ['firefly', 'rain', 'star'], clock: ['dust', 'bird', 'fall'], frost: ['snow'], library: ['bubble', 'dust'], ember: ['ember'], star: ['spark', 'star', 'comet'], sprout: ['petal', 'butterfly', 'bird'], thistle: ['firefly', 'shade', 'bat', 'star'], carnival: ['confetti', 'bird'], edge: ['lamp', 'star', 'swallow'],
 };
 
-export interface Look { kind: string; quiet: boolean; w: number; h: number; dpr: number; /** How far the page is scrolled. */ top: number; /** See quality in loop.ts. */ q: number; /** Nothing may move: draw it once. */ still?: boolean }
+export interface Look { kind: string; quiet: boolean; w: number; h: number; dpr: number; /** How far the page is scrolled. */ top: number; /** See quality in loop.ts. */ q: number; /** Nothing may move: draw it once. */ still?: boolean; /** The sky is only drawn as far down as something flies there: the canvas is this part of its height. */ part?: number }
 export class Air {
-  w = 0; h = 0; ratio = 1; motes: Mote[] = []; seen = true; seats: Pt[] = []; top: number; q: number; private cx: Ctx; private list: Weather[]; private wait: number[]; private y: number; private owed = 0; private streaks: { t: number; y: number; d: number; s: number }[] = []; private last = -1e9; private blank = true;
+  w = 0; h = 0; ratio = 1; private part: number; motes: Mote[] = []; seen = true; seats: Pt[] = []; top: number; q: number; private cx: Ctx; private list: Weather[]; private wait: number[]; private y: number; private owed = 0; private streaks: { t: number; y: number; d: number; s: number }[] = []; private last = -1e9; private blank = true;
   constructor(public cv: Sheet, private o: Look) {
-    this.cx = cv.getContext('2d') as Ctx; this.top = this.y = o.top; this.q = o.q; this.list = (PLACES[o.kind] ?? [o.kind]).map((k) => SKY[k]).filter(Boolean); this.wait = this.list.map((k) => (k.every ? rnd(o.quiet ? 14 : 4, o.quiet ? 6 : 1) : 0)); this.size(o.w, o.h);
+    this.cx = cv.getContext('2d') as Ctx; this.top = this.y = o.top; this.q = o.q; this.list = (PLACES[o.kind] ?? [o.kind]).map((k) => SKY[k]).filter(Boolean); this.part = o.part ?? 1; this.wait = this.list.map((k) => (k.every ? rnd(o.quiet ? 14 : 4, o.quiet ? 6 : 1) : 0)); this.size(o.w, o.h);
   }
   get quiet() { return this.o.quiet; }
   size(w: number, h: number) {
-    if (!w || !h) return; const first = !this.w, r = Math.min(this.quiet ? 1.25 : 2, this.o.dpr || 1, Math.sqrt(1.5e6 / (w * h))) * (this.q ? 1 : 0.7); if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h; this.ratio = r; this.cv.width = Math.round(w * r); this.cv.height = Math.round(h * r); if (first) for (const k of this.list) if (!k.every) for (let i = this.many(k); i > 0; i--) this.add(k, true); this.paint(!!this.o.still);
+    if (!w || !h) return; h /= this.part; const first = !this.w, r = Math.min(this.quiet ? 1.25 : 2, this.o.dpr || 1, Math.sqrt(1.5e6 / (w * h))) * (this.q ? 1 : 0.7); if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h; this.ratio = r; this.cv.width = Math.round(w * r); this.cv.height = Math.round(h * r * this.part); if (first) for (const k of this.list) if (!k.every) for (let i = this.many(k); i > 0; i--) this.add(k, true); this.paint(!!this.o.still);
   }
   many(k: Weather) { return Math.max(1, Math.round(k.n * clamp((this.w * this.h) / 340000, 0.16, 2) * [0.4, 0.65, 1][this.q] * (this.quiet ? 0.4 : 1))); }
   add(k: Weather, first: boolean) { const z = Math.random() ** 1.6, m: Mote = { k, x: 0, y: 0, z, vx: 0, vy: 0, r: 0, p: 0, q: 0, s: lerp(k.size[0], k.size[1], z) * clamp(Math.min(this.w, this.h) / 380, 0.45, 1.25), seed: Math.random(), age: first ? 2 : 0, c: any(k.c), o: lerp(0.62, 1, z) * (this.quiet ? 0.6 : 1), tx: 0, ty: 0 }; k.born(m, this, first); this.motes.push(m); }

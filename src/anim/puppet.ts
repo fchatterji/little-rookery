@@ -1,12 +1,13 @@
 // The puppet: gives every drawn character a body. For every picture it works out a pose (what the mood is, breath, where the weight is,
 // where it looks, what it says, the clip that plays) and lets all parts follow on springs. So everything goes over into everything else, and
 // what hangs on something (ears, tail, scarf, hat, hands) comes later than what carries it. The clips are in anim/clips.ts, the drawings in ui/critters.tsx.
-import { calm, quality, run } from './loop';
+import { alone, calm, quality, run } from './loop';
 import { clamp, drift, Spring } from './spring';
 import { enroll, type Actor, type Clip, type Play } from './actor';
 import type { Pt } from './particles';
 import { CLIPS, on, OWN, type Score } from './clips';
 import { NATURE, type Nature } from './nature';
+import { canInk, InkOf, inkOf, knows, looks, post, touched } from './ink';
 
 export type Mood = 'happy' | 'think' | 'cheer' | 'oops' | 'sad' | 'sleep';
 /** What a drawing tells its puppet. */
@@ -50,8 +51,9 @@ export function rhythm(text: string): { list: Syl[]; end: number } {
 }
 const babble = () => Array.from({ length: 24 }, (_, i) => SAY.slice((i * 5) % 7, ((i * 5) % 7) + 1 + ((Math.random() * 3) | 0)).join('') + (i % 7 === 6 ? '.' : i % 4 === 3 ? ',' : '')).join(' ');
 
-type Part = { el: SVGElement; was: string };
-type Rope = { el: SVGElement; lines: SVGPathElement[]; n: number[]; end: SVGElement | null; was: string };
+/** A part of the drawing, how it stands, and its number on the canvas (-1 when it is not there). */
+type Part = { el: SVGElement; was: string; no: number };
+type Rope = { lines: Part[]; n: number[]; end: Part | null; was: string };
 let seeds = 0;
 
 export class Puppet implements Actor {
@@ -59,7 +61,7 @@ export class Puppet implements Actor {
   /** Own time, in seconds. It stands still when the puppet is held. */
   t = Math.random() * 20; seed = ++seeds * 1.7; shown = false; held = false; w = 0; rank = 9; owed = 0; busyTill = 0; turnAt = 0;
   private s = {} as Record<Ch, Spring>; g = { ...REST } as Pose; private list: Spring[] = [];
-  private part = new Map<string, Part[]>(); private rope = new Map<string, Rope>(); private lips: { a: SVGPathElement; b: SVGPathElement; n: number[]; was: string } | null = null; private off: () => void;
+  private part = new Map<string, Part[]>(); private rope = new Map<string, Rope>(); private lips: { a: Part; b: Part; n: number[]; was: string } | null = null; private ink: InkOf | null = null; private inkAt = 0; private away = 0; private off: () => void;
   private at0: DOMRect | null = null; private atT = -9;
   /** Where it looks: eyes, head and body, each a little later. */
   eye = { x: 0, y: 0 }; private head = { x: 0, y: 0 }; private hips = { x: 0, y: 0 }; private eyeT = 0; private want: Pt | null = null; private wantEl: Element | null = null; private wantTill = 0; private dartAt = 0; private hip = 0; private hipAt = 0;
@@ -73,16 +75,17 @@ export class Puppet implements Actor {
   constructor(readonly el: SVGSVGElement, readonly kind: string) {
     this.nature = NATURE[kind] ?? NATURE.bird; const q = this.nature.q;
     for (const c of CH) { const [hz, z] = FEEL[c] ?? [5, 0.7]; this.list.push((this.s[c] = new Spring(REST[c], FACE.has(c) ? hz : hz * q, FACE.has(c) ? z : clamp(z * this.nature.z, 0.15, 1)))); }
-    this.whole = el.matches('.whole, .bird.bare');
+    this.whole = el.matches('.whole, .bird.bare'); inkOf(el)?.end(); if (!been.has(el)) { been.add(el); if (canInk()) this.look0 = looks(el); } const one = (e: Element): Part => ({ el: e as SVGElement, was: '?', no: -1 });
     for (const e of el.querySelectorAll<SVGElement>('[class]')) {
       const key = e.getAttribute('class')!; if (!/^[cx]-/.test(key)) continue;
-      if (e.dataset.rope) { this.rope.set(key, { el: e, lines: [...e.children].filter((x) => x.localName === 'path') as SVGPathElement[], n: e.dataset.rope.split(' ').map(Number), end: e.querySelector('.end, .c-hand'), was: '' }); continue; }
-      if (e.dataset.lips) { const [a, b] = [...e.children] as SVGPathElement[]; this.lips = { a, b, n: e.dataset.lips.split(' ').map(Number), was: '' }; continue; }
-      const l = this.part.get(key); if (l) l.push({ el: e, was: '?' }); else this.part.set(key, [{ el: e, was: '?' }]);
+      if (e.dataset.rope) { const end = e.querySelector('.end, .c-hand'); this.rope.set(key, { lines: [...e.children].filter((x) => x.localName === 'path').map(one), n: e.dataset.rope.split(' ').map(Number), end: end && one(end), was: '' }); continue; }
+      if (e.dataset.lips) { const [a, b] = [...e.children].map(one); this.lips = { a, b, n: e.dataset.lips.split(' ').map(Number), was: '' }; continue; }
+      const l = this.part.get(key); if (l) l.push(one(e)); else this.part.set(key, [one(e)]);
     }
-    this.off = enroll(this); watch.see(this);
+    this.off = enroll(this); watch.see(this); if (knows(this.look0)) { el.setAttribute('data-ink', ''); if (!births.length) queueMicrotask(birth); births.push(this); }
   }
-  free() { this.off(); watch.leave(this); this.clip?.done(); this.clip = null; }
+  /** How the drawing looked when it was new. */ private look0 = '';
+  free() { this.off(); watch.leave(this); this.clip?.done(); this.clip = null; clearTimeout(this.away); this.ink?.later(); this.ink = null; }
 
   // ---- what others can ask for ----
   /** The drawing says who it is now. The first time it simply is like that. */
@@ -90,9 +93,9 @@ export class Puppet implements Actor {
     const was = this.mood, first = this.fresh; this.move = move;
     if (talk) { const text = typeof talk === 'string' ? talk : (this.el.closest('.pip')?.querySelector('.bubble p')?.textContent ?? ''); if (!this.words || (text && text !== this.said)) { this.said = text; this.words = rhythm(text || babble()); this.wordT = 0; } } else this.words = null;
     if (mood !== was || first) { this.mood = mood; this.since = 0; if (!first && !calm()) { this.blink(); this.react(was); } }
-    if (first || calm()) { this.fresh = false; this.settle(); } this.busy(1.2); wake();
+    if (first) this.mood0 = mood; if (first || calm()) { this.fresh = false; this.settle(); } this.busy(1.2); if (this.ink && !this.ink.on) this.ink.stale = true; wake();
   }
-  private said = '';
+  private said = ''; private mood0: Mood = 'happy';
   /** The body answers when the mood changes. */
   private react(was?: Mood) { const m = this.mood; if (m === 'cheer') this.play('cheer'); else if (m === 'oops') this.play('flinch'); else if (m === 'sad') this.play('slump'); else if (m === 'think' && was) { this.blink(); this.dartAt = 0; } else if (m === 'happy' && (was === 'sad' || was === 'oops')) this.play('nod'); }
   play(name: Clip, o: Play = {}): Promise<void> {
@@ -124,7 +127,7 @@ export class Puppet implements Actor {
 
   // ---- one picture ----
   /** Everything at its end at once: the first picture, and calm mode. */
-  settle() { this.goal(0, true); for (const c of CH) this.s[c].set(this.g[c]); this.joy = this.g.joy > 0.5; this.airY = 0; this.roll = this.spin = 0; this.vel = { x: 0, y: 0, r: 0 }; this.draw(true); }
+  settle() { if (calm()) this.dry(); this.goal(0, true); for (const c of CH) this.s[c].set(this.g[c]); this.joy = this.g.joy > 0.5; this.airY = 0; this.roll = this.spin = 0; this.vel = { x: 0, y: 0, r: 0 }; this.draw(true); }
   step(dt: number) {
     if (this.held || !(dt > 0)) return; this.t += dt; this.since += dt; this.goal(dt, false); const g = this.g, s = this.s, w = this.nature;
     // In the air: thrown up by a clip, or falling because another clip took over.
@@ -202,14 +205,46 @@ export class Puppet implements Actor {
   /** What it follows with its eyes may have moved. */
   reread() { if (this.wantEl && this.t < this.wantTill) this.want = this.wantEl.isConnected ? this.toward(this.wantEl) : null; }
   show(on: boolean) {
-    if (on === this.shown) return; this.shown = on; this.el.toggleAttribute('data-on', on); if (!on) { cast.delete(this); return; } cast.add(this); if (!order.includes(this)) order.push(this); this.el.classList.toggle('big', this.w >= 104);
+    if (on === this.shown) return; this.shown = on; this.el.toggleAttribute('data-on', on); clearTimeout(this.away); if (!on) { cast.delete(this); if (this.ink) this.away = window.setTimeout(() => { this.dry(); post(); }, 4000); return; } cast.add(this); if (!order.includes(this)) order.push(this); this.el.toggleAttribute('data-big', this.w >= 104);
     if (this.greeted) return; this.greeted = true; if (!this.clip && this.mood !== 'happy' && this.mood !== 'think' && !calm()) setTimeout(() => { if (this.shown && !this.clip) this.react(); }, 120);
   }
   private greeted = false;
 
   // ---- drawing: writes only what can be seen to have changed ----
   /** With `o` it can fade. What cannot be seen is not painted at all: every part that is only transparent costs as much as one that shows. */
-  put(key: string, v: string, o = 1) { const l = this.part.get(key); if (!l) return; const n = o ? v + '|' + o : ''; for (const p of l) if (p.was !== n) { const [, had] = p.was?.split('|') ?? []; p.was = n; if (!n) { p.el.style.visibility = 'hidden'; continue; } p.el.style.transform = v; if (had !== String(o)) { p.el.style.opacity = o === 1 ? '' : String(o); p.el.style.visibility = ''; } } }
+  put(key: string, v: string, o = 1) { const l = this.part.get(key); if (!l) return; const n = o ? v + '|' + o : ''; for (const p of l) if (p.was !== n) { const had = p.was; p.was = n; this.now1(p, n, had); } }
+  /** Tells the painter, and as long as the canvas is not to be seen, the drawing too. */
+  private now1(p: Part, n: string, had?: string) { const i = this.ink; if (i && p.no >= 0) i.put(p.no, n); if (!i?.on || p.no < 0) this.show1(p, had); }
+  /** Writes it into the drawing. */
+  private show1(p: Part, had = '?') { const n = p.was, st = p.el.style; if (n === '?') return; if (!n) { st.visibility = 'hidden'; return; } const cut = n.lastIndexOf('|'), o = n.slice(cut + 1); st.transform = n.slice(0, cut); if (had.slice(had.lastIndexOf('|') + 1) !== o) { st.opacity = o === '1' ? '' : o; st.visibility = ''; } }
+  /** A line. With ! in front it is not filled. */
+  private lineTo(p: Part, d: string) { if (p.was === d) return; p.was = d; const i = this.ink; if (i && p.no >= 0) i.put(p.no, d); if (!i?.on || p.no < 0) this.line1(p); }
+  private line1(p: Part) { const d = p.was; if (!d || d === '?') return; const no = d[0] === '!'; p.el.setAttribute('d', no ? d.slice(1) : d); if (p === this.lips?.a) p.el.setAttribute('fill-opacity', no ? '0' : '1'); }
+  private endAt(p: Part, v: string) { p.was = v + '|1'; this.now1(p, p.was, '|1'); }
+
+  // ---- on a canvas: see anim/ink.ts ----
+  /** The whole body, and how it stands without the height of a jump: the canvas itself is moved for that, so that it need not be bigger than the body. */
+  private get body() { return this.part.get('c-all')?.[0]; } private bodyWas = '|1';
+  private get lines() { return [...this.rope.values()].flatMap((r) => r.lines).concat(this.lips ? [this.lips.a, this.lips.b] : []); }
+  private get knots() { return [...this.part.values()].flat().concat([...this.rope.values()].flatMap((r) => (r.end ? [r.end] : []))); }
+  /** One after the other gets a canvas. Returns true when this one has just got it. */
+  paint(now: number): boolean {
+    const i = this.ink; if (i && !i.stale) return false; if (now < this.inkAt || !this.shown || this.w < 22 || !canInk()) return false; this.inkAt = now + 0.6; if (touched(this.el)) { this.dry(); return false; }
+    const at = new Map<Element, string>(); for (const p of this.knots) if (p.was !== '?') at.set(p.el, p.was); for (const p of this.lines) this.line1(p); if (this.body) at.set(this.body.el, this.bodyWas);
+    if (i) { if (!i.again((e) => at.get(e))) { this.dry(); this.inkAt = Infinity; return false; } } else if (!(this.ink = InkOf.make(this.el, (e) => at.get(e), this.mood === this.mood0 ? this.look0 : ''))) { this.inkAt = Infinity; return false; }
+    this.wetted(this.ink!); this.draw(false); return true;
+  }
+  private wetted(ink: InkOf) { ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); }
+  /** Starts on the canvas. Who is not seen in the next seconds gives it back, one after the other. */
+  born(nr: number, size: [number, number]) {
+    if (!this.el.isConnected || nr > 14 || !(this.ink = InkOf.born(this.el, this.look0, size))) { this.ink = null; this.el.removeAttribute('data-ink'); return; } const ink = this.ink; this.wetted(ink); this.inkAt = 0;
+    for (const p of this.knots) if (p.no >= 0 && p !== this.body && p.was !== '?') ink.put(p.no, p.was); for (const p of this.lines) if (p.no >= 0 && p.was && p.was !== '?') ink.put(p.no, p.was); this.bodyWas = ''; this.draw(false);
+    this.away = window.setTimeout(() => { if (!this.shown) { this.dry(); post(); } }, 4000 + nr * 130);
+  }
+  private wet(i: InkOf | null) { for (const p of this.knots) p.no = i ? i.no(p.el) : -1; for (const p of this.lines) p.no = i ? i.line(p.el) : -1; if (!i) { for (const p of this.knots) this.show1(p); for (const p of this.lines) this.line1(p); } }
+  get light() { return this.w < 22 || (!!this.ink?.on && !this.ink.stale && !this.airY); }
+  /** Back into the drawing. */
+  dry() { const i = this.ink; if (!i) return; this.ink = null; this.wet(null); i.end(); }
   has(key: string) { return this.part.has(key); }
   /** For the clips and habits: where a spring is now. */
   now(c: Ch) { return this.s[c].x; }
@@ -218,8 +253,10 @@ export class Puppet implements Actor {
     const X = s.x.x + g.X, Y = this.airY - s.y.x, q0 = s.sq.x, sq = q0 < -0.2 ? -0.2 + (q0 + 0.2) * 0.35 : q0 > 0.16 ? 0.16 + (q0 - 0.16) * 0.4 : q0, sy = 1 + sq, sx = 1 / Math.sqrt(Math.max(0.3, sy)) ** 1.25, spin = Math.cos(this.spin * R), roll = this.roll;
     // Rolls turn around the middle of the body and not around the feet.
     const mid = 62 * (1 - Math.cos(roll * R)), mx = 62 * Math.sin(roll * R);
-    put('c-all', `translate(${f(X - mx)}px,${f(-Y - mid)}px) rotate(${a(s.r.x + roll)}deg)${spin < 0.999 ? ` scale(${k(Math.sign(spin || 1) * Math.max(0.3, Math.abs(spin)))},1)` : ''}`);
-    const high = clamp(this.airY / 60, 0, 0.7); put('c-shade', `translate(${f(X)}px,0) scale(${k((1 - high) * (1 + (sx - 1) * 0.8))})`, k(1 - high * 0.7));
+    const turned = ` rotate(${a(s.r.x + roll)}deg)${spin < 0.999 ? ` scale(${k(Math.sign(spin || 1) * Math.max(0.3, Math.abs(spin)))},1)` : ''}`, all1 = `translate(${f(X - mx)}px,${f(-Y - mid)}px)${turned}`, ink = this.ink, body = this.body;
+    if (ink && body && body.no >= 0) { const w = `translate(${f(s.x.x - mx)}px,${f(s.y.x - mid)}px)${turned}|1`; if (w !== this.bodyWas) ink.put(body.no, (this.bodyWas = w)); ink.lift(f(g.X), f(-this.airY)); const had = body.was; body.was = all1 + '|1'; if (!ink.on && had !== body.was) this.show1(body, had); } else put('c-all', all1);
+    // While somebody only sways, the shadow need not follow in every picture.
+    const high = clamp(this.airY / 60, 0, 0.7), idle = ink?.on && !this.airY && !g.X, sh = (1 - high) * (1 + (sx - 1) * 0.8); put('c-shade', `translate(${idle ? Math.round(X / 1.6) * 1.6 : f(X)}px,0) scale(${idle ? Math.round(sh * 16) / 16 : k(sh)})`, k(1 - high * 0.7));
     put('c-turn', `rotate(${a(s.lean.x)}deg) scale(${k(sx)},${k(sy)})`);
     const hang = clamp(this.airY * 0.5, 0, 7); put('c-foot l', `translate(0,${f(-s.fl.x + hang * 0.4)}px) rotate(${a(s.fl.x * 1.4 + hang * 2.4)}deg)`); put('c-foot r', `translate(0,${f(-s.fr.x + hang * 0.4)}px) rotate(${a(-s.fr.x * 1.4 - hang * 2.4)}deg)`);
     put('c-body', `scale(${k(1 + g.air * 0.55)},${k(1 + g.air)})`); const tx = clamp(s.tx.x, -1.25, 1.25), ty = clamp(s.ty.x, -1.2, 1.2); put('c-belly', `translate(${f(tx * 1.7 + s.lean.x * 0.12)}px,0)`);
@@ -243,14 +280,14 @@ export class Puppet implements Actor {
   /** Ears, feelers and tails: two pieces that bend into each other. */
   private bend(r: Rope, turn: number, kink: number, dx: number, dy: number, f: (v: number) => number) {
     const [x, y, len, a0] = r.n, a = (a0 + turn) * R, b = a + clamp(kink, -120, 120) * R, cx = x + dx + Math.sin(a) * len * 1.08, cy = y + dy - Math.cos(a) * len * 1.08, ex = cx + Math.sin(b) * len, ey = cy - Math.cos(b) * len, d = `M${f(x + dx * 0.6)} ${f(y + dy * 0.6)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}`;
-    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(ex)}px,${f(ey)}px) rotate(${Math.round((b / R) * 10) / 10}deg)`;
+    if (d === r.was) return; r.was = d; for (const l of r.lines) this.lineTo(l, d); if (r.end) this.endAt(r.end, `translate(${f(ex)}px,${f(ey)}px) rotate(${Math.round((b / R) * 10) / 10}deg)`);
   }
   private arm(r: Rope, raise: number, far: number, lag: number, z: number, f: (v: number) => number, k: (v: number) => number) {
     // High up the arm goes beside the head, and a little further than it could.
     const [x, y, len] = r.n, high = clamp((raise - 80) / 60, 0, 1), t = (13 + (raise > 100 ? 100 + (raise - 100) * 0.6 : raise)) * R, L = len * 2, out = clamp(far * (1 + high * 0.2), 0.25, 1.6), sn = Math.sin(t), cs = Math.cos(t), hx = x + z * sn * L * out, hy = y + cs * L * out;
     // The elbow hangs down and outwards, and goes through the straight arm when it changes the side.
     const e = Math.sqrt(Math.max(0, 1 - Math.min(1, out) ** 2)) * len * 1.7 * (raise < 0 ? 1 : clamp(Math.cos(t + 0.3) * 2.4, -1, 1)), cx = (x + hx) / 2 + z * cs * e, cy = (y + hy) / 2 - sn * e, d = `M${f(x)} ${f(y)}Q${f(cx)} ${f(cy)} ${f(hx)} ${f(hy)}`, turn = Math.atan2(hy - cy, hx - cx) / R - 90 + clamp(lag, -45, 45) * -z * 0.8;
-    if (d === r.was) return; r.was = d; for (const l of r.lines) l.setAttribute('d', d); if (r.end) r.end.style.transform = `translate(${f(hx)}px,${f(hy)}px) rotate(${Math.round(turn * 10) / 10}deg)`; this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`, this.s.fin.x > 0.02 ? 1 : 0);
+    if (d === r.was) return; r.was = d; for (const l of r.lines) this.lineTo(l, d); if (r.end) this.endAt(r.end, `translate(${f(hx)}px,${f(hy)}px) rotate(${Math.round(turn * 10) / 10}deg)`); this.put('c-finger', `scale(${k(clamp(this.s.fin.x, 0, 1))})`, this.s.fin.x > 0.02 ? 1 : 0);
   }
   private mouth(mo: number) {
     const q = this.lips; if (!q) return; const s = this.s, [x, y, w, d, H, omega] = q.n, W = w * clamp(s.mw.x, 0.25, 1.5), c = s.mc.x, n = (v: number) => Math.round(v * 10) / 10, open = mo > 0.06, skew = s.mk.x * 1.6; let p: string, tongue = '';
@@ -260,29 +297,34 @@ export class Puppet implements Actor {
       p = `M${n(x - W)} ${n(y + skew)}C${n(x - h)} ${n(top + skew)} ${n(x + h)} ${n(top - skew)} ${n(x + W)} ${n(y - skew)}C${n(x + h)} ${n(low - skew)} ${n(x - h)} ${n(low + skew)} ${n(x - W)} ${n(y + skew)}z`;
       if (mo > 0.3) { const by = y + (low - y) * 0.75 - 1.4, tw = W * 0.55, th = H * mo * 0.3; tongue = `M${n(x - tw)} ${n(by - th * 0.55)}Q${x} ${n(by - th * 1.9)} ${n(x + tw)} ${n(by - th * 0.55)}Q${x} ${n(by + th * 0.75)} ${n(x - tw)} ${n(by - th * 0.55)}z`; } this.put('c-teeth', `translate(0,${n((top - y - d * 0.62) * 0.7)}px)`);
     }
-    if (p === q.was) return; q.was = p; q.a.setAttribute('d', p); q.a.setAttribute('fill-opacity', open ? '1' : '0'); q.b.setAttribute('d', tongue || 'M0 0');
+    if (p === q.was) return; q.was = p; this.lineTo(q.a, open ? p : '!' + p); this.lineTo(q.b, tongue || 'M0 0');
   }
 }
 
+/** Everybody on a new page who has been painted before gets the canvas in one go, before the page is seen. */
+let births: Puppet[] = []; const been = new WeakSet<Element>(); function birth() { const all = births; births = []; const at = all.map((p): [number, number] => [p.el.clientWidth, p.el.clientHeight]); all.forEach((p, i) => p.born(i, at[i])); post(); }
 // ---- who is on, and whose turn it is ----
 const cast = new Set<Puppet>(); let going: (() => void) | null = null, beat = false, tick = 0, nextTurn = 0, turn = 0, order: Puppet[] = [];
 /** While a child thinks about a position nobody does tricks. */
 const quiet = () => !!document.querySelector('.focus main.game') && !document.querySelector('.sheet');
 function direct(dt: number, now: number): boolean {
-  if (!cast.size) { going = null; return false; } if (calm()) { cast.forEach((p) => p.settle()); going = null; return false; }
+  if (!cast.size) { going = null; return false; } if (calm()) { cast.forEach((p) => p.settle()); post(); going = null; return false; }
   if (now > tick) {
     tick = now + 0.4; order = [...cast].sort((a, b) => b.w - a.w); order.forEach((p, i) => { p.rank = i; }); for (const p of order) p.reread();
     // One at a time does its little habit. In a crowd the turn goes round faster.
-    if (now > nextTurn) { const free = order.filter((p) => !p.active && p.w >= 40 && (p.mood === 'happy' || p.mood === 'think') && !p.held).sort((a, b) => a.turnAt - b.turnAt + (Math.random() - 0.5) * 3)[0]; nextTurn = now + (cast.size > 5 ? 1.4 + Math.random() * 1.6 : 3.4 + Math.random() * 4); if (free && !quiet()) { free.turnAt = now; if (free.mood === 'happy') void free.play(Math.random() < 0.72 ? 'habit' : 'look'); } }
+    if (now > nextTurn) { const free = order.filter((p) => !p.active && p.w >= 40 && (p.mood === 'happy' || p.mood === 'think') && !p.held).sort((a, b) => a.turnAt - b.turnAt + (Math.random() - 0.5) * 3)[0]; nextTurn = now + (cast.size > 5 ? 1.4 + Math.random() * 1.6 : 3.4 + Math.random() * 4); if (free && !quiet() && !alone()) { free.turnAt = now; if (free.mood === 'happy') void free.play(Math.random() < 0.72 ? 'habit' : 'look'); } }
   }
   // The biggest ones get every picture, the others take turns. Small ones only move when there is something to do, and in a crowd three breathe at a time while the rest hold still and blink,
   // and all of them together in every second picture: that leaves the other one free. Only who was asked to do something gets them all.
   const n0 = order.length, crowd = n0 > 6, big = crowd ? 1 : quality.level + 1, lit = Math.floor(now / 1.3); let left = quality.level === 2 ? 4 : quality.level + 1; beat = crowd && !beat;
   for (const p of order) { if (!cast.has(p)) continue; p.owed += dt; if (beat) { if (p.asked) p.catchUp(); continue; } if (!p.active && (p.w < 64 || (crowd && p.rank >= big && (((p.rank - lit) % n0) + n0) % n0 > quality.level))) p.rest(); else if (p.rank < big) p.catchUp(); }
   if (!beat) for (let n = n0, i = turn; n > 0 && left > 0; n--, i++) { const p = order[i % n0]; if (cast.has(p) && p.owed > (p.active || crowd ? 0.028 : 0.055)) { p.catchUp(); left--; turn = (i + 1) % n0; } }
+  for (const p of order) if (cast.has(p) && p.paint(now)) break; post();
   return true;
 }
-function wake() { if (!going && cast.size && !calm()) { tick = 0; going = run(direct); } }
+function wake() { if (!going && cast.size && !calm()) { tick = 0; going = run(direct, light); } }
+/** Nobody writes into the page at the moment. */
+const light = () => { for (const p of cast) if (!p.light) return false; return true; };
 const by = new WeakMap<Element, Puppet>(); let eye: IntersectionObserver | null = null;
 const watch = {
   see(p: Puppet) { if (typeof IntersectionObserver === 'undefined') return; by.set(p.el, p); eye ??= new IntersectionObserver((es) => { for (const e of es) { const q = by.get(e.target); if (!q) continue; q.box(e.boundingClientRect as DOMRect); q.show(e.isIntersecting); } wake(); }, { threshold: 0.05 }); eye.observe(p.el); },
