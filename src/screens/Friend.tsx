@@ -48,7 +48,7 @@ function Home({ id }: { id: string }) {
   const [dare, setDare] = useState<Dare | null>(null), [ask, setAsk] = useState(false), [look, setLook] = useState(false), [line, setLine] = useState(() => lineFor(b, hello(p, b), { n: p.name })), talk = useTalk(line);
   const [won, lost, drawn] = p.bots[id] ?? [0, 0, 0], best = useMemo(() => bestWin(p, id), [p.games.length]), last = p.games.find((x) => x.bot === id);
   const go = () => begin({ bot: id, mode: pawns ? 'pawnrace' : 'chess', me: 0, coach: last ? !!last.coach : b.level < 9 });
-  const box = useRef<HTMLElement>(null), body = useRef<Body | null>(null), nr = useRef(0), home = () => box.current?.querySelector('.at-home');
+  const box = useRef<HTMLElement>(null), body = useRef<Body | null>(null), nr = useRef(0), home = () => box.current?.querySelector('.in-home');
   const acts = () => { const k = nr.current++ % 3; if (k === 1) { void perform(body.current?.el, 'habit'); return 2.6; } if (k === 2) { const sign = document.querySelector('.friend .sign.next'); lookAt(body.current?.el, sign, 1500); beats([[0.3, () => perform(body.current?.el, 'point', { at: sign })], [0.8, () => glide(sign, (q) => ({ rotate: `${(1.5 * (1 - q)).toFixed(2)}deg` }), { hz: 3, z: 0.2, early: false })]]); return 2.2; } return play(home(), body.current); };
   useTurn(() => box.current, acts, 1.4);
   useEffect(() => { if (!calm()) return beats([[0.55, () => { body.current?.hop(body.current.el.clientWidth * 0.1, 0.36); perform(body.current?.el, 'wave'); }]]); }, []);

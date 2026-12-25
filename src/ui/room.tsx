@@ -1,4 +1,5 @@
 // The room of the bird: a hollow in the tree with its nest in it. Everything the child has collected hangs or stands here and can be touched.
+import { copy } from '../anim/turn';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Alone } from './alone';
@@ -57,14 +58,14 @@ export function Room({ p, chip }: { p: Profile; chip: ComponentChildren }) {
   const hat = (id: string, hook: Element) => {
     const worn = p.outfit.hat === id, put = () => update((q) => { q.outfit = { ...q.outfit, hat: worn ? 'none' : id }; }), b = bird(), a = mid(hook.querySelector('.alone') ?? hook), h = mid(b, 0.5, 0.12); hush(3); sfx('lift'); feel('take'); if (calm() || !a || !h) { put(); return; }
     if (worn) { put(); lookAt(b, a, 1200); void perform(b, 'nod'); burst(h, { n: 5, speed: 170 }); return; }
-    const own = hook.querySelector<SVGElement>('.alone')!, was = ref.current?.querySelector('.hook.worn .hangs'), g = own.cloneNode(true) as SVGElement, s = 74; own.style.visibility = 'hidden'; Object.assign(g.style, { position: 'fixed', left: `${a.x - s / 2}px`, top: `${a.y - s / 2}px`, width: `${s}px`, height: `${s}px`, zIndex: '40', pointerEvents: 'none' }); document.body.append(g); lookAt(b, a, 420);
+    const own = hook.querySelector<SVGElement>('.alone')!, was = ref.current?.querySelector('.hook.worn .hangs'), g = copy(own), s = 74; own.style.visibility = 'hidden'; Object.assign(g.style, { position: 'fixed', left: `${a.x - s / 2}px`, top: `${a.y - s / 2}px`, width: `${s}px`, height: `${s}px`, zIndex: '40', pointerEvents: 'none' }); document.body.append(g); lookAt(b, a, 420);
     const dx = h.x - a.x, dy = h.y - a.y; pose(g, [{ transform: 'scale(.8)', easing: 'cubic-bezier(.3, 0, .6, 1)' }, { transform: `translate(${dx * 0.45}px, ${Math.min(0, dy) - 60}px) rotate(${dx < 0 ? -200 : 200}deg) scale(1.15)`, offset: 0.55, easing: 'cubic-bezier(.5, 0, .9, .6)' }, { transform: `translate(${dx}px, ${dy}px) rotate(${dx < 0 ? -360 : 360}deg)` }], 520, { fill: 'forwards' });
     beats([[0.5, () => { g.remove(); own.style.visibility = ''; put(); nudge(was, 20); sfx('put'); feel('drop'); burst(mid(b, 0.5, 0.2), { kind: ['spark', 'feather'], n: 9, speed: 260, dir: -90, fan: 200, size: 15 }); jump(b?.querySelector('.rig'), 14); nudge(rocker.current, 3); }], [0.72, () => { lookAt(b, null); void perform(b, 'proud'); }]]);
   };
   const touch = (e: Element, words: string, clip: 'giggle' | 'clap' | 'point' = 'clap') => { hush(3); sfx('put'); feel('pick'); say(words); jump(e.querySelector('svg'), 16, 0, 2, 460); burst(mid(e, 0.5, 0.3), { n: 5, speed: 190 }); lookAt(bird(), e, 1700); void perform(bird(), clip, clip === 'point' ? { at: e } : undefined); };
   /** A gust comes in and brings a few leaves along. */
   const blowIn = (e: Element) => { hush(3); const m = mid(e)!; sfx('lift'); feel('slide'); rustle(m, 13, 700); burst(m, { kind: t === 'night' ? 'spark' : ['leaf', 'petal'], n: 9, speed: 330, dir: 25, fan: 70, w: 60, size: 14, life: 1.5 }); lookAt(bird(), m, 1600); nudge(rocker.current, 5); };
-  const go = (c: string, to: string, art: ComponentChildren, name: string, small: string) => <a class={`stand ${c}`} href={to} onClick={() => sfx('tap')}><span class="stand-art gives">{art}</span><span class="tab"><b>{name}</b><small>{small}</small></span></a>;
+  const go = (c: string, to: string, art: ComponentChildren, name: string, small: string) => <a class={`furn ${c}`} href={to} onClick={() => sfx('tap')}><span class="stand-art gives">{art}</span><span class="tab"><b>{name}</b><small>{small}</small></span></a>;
   return <section class={`room ${t}`} ref={ref} aria-label="My nest"><Walls /><Bush c="l" /><Bush c="r" flip /><i class="lamp-glow" />
     <button type="button" class="window" tabIndex={-1} aria-hidden="true" onClick={(e) => blowIn(e.currentTarget)}><Pane t={t} /><Pot /></button>
     <div class="hooks"><i class="rail" />{hats.map((h) => <button type="button" key={h.id} class={`hook ${p.outfit.hat === h.id ? 'worn' : ''}`} aria-pressed={p.outfit.hat === h.id} aria-label={p.outfit.hat === h.id ? `Take off: ${h.name}` : `Put on: ${h.name}`} onClick={(e) => hat(h.id, e.currentTarget)}><i class="peg" /><span class="hangs gives"><Alone slot="hat" id={h.id} /></span></button>)}{Array.from({ length: Math.max(0, 3 - hats.length) }, (_, i) => <span key={i} class="hook free"><i class="peg" /></span>)}{!hats.length && <small>Your hats will hang here</small>}</div>

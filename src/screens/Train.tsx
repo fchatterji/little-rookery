@@ -30,8 +30,8 @@ export function Train({ part }: { part?: string }) {
     <div class="playfield">
       <Toy id={game.id} to={`#/vision/${game.id}`} name={game.name} c={game.c} wide><small>A game for today</small></Toy>
       <Toy id="gym" to="#/train/gym" name="Endgame gym" c="#7d4fb0" wide><small>{done ? `${done} of ${GYM.length} exercises done` : `${GYM.length} exercises. How to win the game that you are winning`}</small><Bar v={done} max={GYM.length} label="Gym exercises done" /></Toy>
-      {GAME_GROUPS.map((G) => <section key={G.name} class="corner"><h2 class="board-sign">{G.name}</h2><div class="things">{G.games.map((x) => <Tile key={x.id} x={x} n={p.vision[x.id] ?? 0} />)}</div></section>)}
-      <section class="corner"><h2 class="board-sign">Look it up</h2><div class="things"><Toy id="words" to="#/words" name="Chess word book" c="#3a86c8" wide><small>{read ? `${read} of ${WORDS.length} words read` : `${WORDS.length} words, each with a picture`}</small></Toy></div></section></div>
+      {GAME_GROUPS.map((G) => <section key={G.name} class="corner"><h2 class="board-sign">{G.name}</h2><div class="toys">{G.games.map((x) => <Tile key={x.id} x={x} n={p.vision[x.id] ?? 0} />)}</div></section>)}
+      <section class="corner"><h2 class="board-sign">Look it up</h2><div class="toys"><Toy id="words" to="#/words" name="Chess word book" c="#3a86c8" wide><small>{read ? `${read} of ${WORDS.length} words read` : `${WORDS.length} words, each with a picture`}</small></Toy></div></section></div>
   </main>;
 }
 /** Dots show the levels, a clock game shows the best result. */

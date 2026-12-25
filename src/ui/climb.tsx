@@ -58,7 +58,7 @@ export function Climb({ parts }: { /** The lessons of a rank, chapter by chapter
   };
   useLayoutEffect(settle, [open]);
   useEffect(() => { const el = ref.current!, down = (e: PointerEvent) => { if (calm() || (e.target as Element).closest('a, button')) return; rustle({ x: e.clientX, y: e.clientY }, 6, 230); }; el.addEventListener('pointerdown', down, { passive: true }); return () => el.removeEventListener('pointerdown', down); }, []);
-  return <div class="tree-page" ref={ref}><Ambience kind="day" class="in-tree" />
+  return <div class="tree-page" ref={ref}><Ambience kind="day" class="in-climb" />
     <Lift open={open} at={at.rank} go={(i) => toggle(i, i === Math.min(at.rank, 6) ? 'bird' : undefined)} />
     <div class="heights"><Roots />
       {RANKS.map((r, i) => <Height key={r.id} i={i} on={open === i} at={at} from={from} parts={parts} toggle={() => toggle(i)} />)}
@@ -172,7 +172,7 @@ function Leafs({ i, on }: { i: number; on: boolean }) {
 function Hole({ i }: { i: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useTurn(() => ref.current, () => { const e = ref.current!.querySelector('.eyes'), q = ref.current!.querySelectorAll('.eyes circle.pupil'); pose(e, [{ transform: 'translateY(26px)', opacity: 1, easing: 'cubic-bezier(.3, 1.4, .5, 1)' }, { transform: 'none', opacity: 1, offset: 0.16 }, { transform: 'none', opacity: 1, offset: 0.36 }, { transform: 'scaleY(.1)', opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1, offset: 0.45 }, { transform: 'none', opacity: 1, offset: 0.84, easing: 'ease-in' }, { transform: 'translateY(26px)', opacity: 1 }], 2700); q.forEach((c) => pose(c, [{ transform: 'none' }, { transform: 'none', offset: 0.2 }, { transform: 'translateX(-3px)', offset: 0.26 }, { transform: 'translateX(-3px)', offset: 0.5 }, { transform: 'translateX(3px)', offset: 0.58 }, { transform: 'translateX(3px)', offset: 0.8 }, { transform: 'none' }], 2700)); return 2.8; }, 0.55);
-  return <div class="hollow" ref={ref} style={{ top: `${[38, 30, 46, 34, 42, 36, 40][i]}%` }}><svg viewBox="0 0 60 60"><ellipse cx="30" cy="31" rx="24" ry="27" fill="#5d3f26" /><ellipse cx="30" cy="33" rx="19" ry="22" fill="#2c1d18" /></svg><span><svg class="eyes" viewBox="0 0 60 60"><g fill="#ffe9a0"><circle cx="21" cy="32" r="7.500" /><circle cx="39" cy="32" r="7.500" /></g><g fill="#22304a"><circle class="pupil" cx="21" cy="32" r="3.600" /><circle class="pupil" cx="39" cy="32" r="3.600" /></g></svg></span></div>;
+  return <div class="knothole" ref={ref} style={{ top: `${[38, 30, 46, 34, 42, 36, 40][i]}%` }}><svg viewBox="0 0 60 60"><ellipse cx="30" cy="31" rx="24" ry="27" fill="#5d3f26" /><ellipse cx="30" cy="33" rx="19" ry="22" fill="#2c1d18" /></svg><span><svg class="eyes" viewBox="0 0 60 60"><g fill="#ffe9a0"><circle cx="21" cy="32" r="7.500" /><circle cx="39" cy="32" r="7.500" /></g><g fill="#22304a"><circle class="pupil" cx="21" cy="32" r="3.600" /><circle class="pupil" cx="39" cy="32" r="3.600" /></g></svg></span></div>;
 }
 /** The ground the tree stands on. */
 const Roots = () => <div class="roots" aria-hidden="true"><svg viewBox="0 0 600 190" preserveAspectRatio="xMidYMin slice"><path d="M-200 60Q80 10 300 26T800 54V200H-200z" fill="#6fae58" /><path d="M206 0q-2 46-40 66-60 26-150 30 70 14 134 0-24 26-70 44 76-6 116-50 6 40-10 78 40-30 46-76 24 40 66 60-20-34-20-66 40 36 104 46-46-26-58-54 60 14 118-4-80-6-112-36-26-22-26-38z" fill="#8a5f3a" /><path d="M232 6q0 40-24 62M282 6q4 38 0 66M330 6q6 34 30 54" fill="none" stroke="#6d4828" stroke-width="5" stroke-linecap="round" />

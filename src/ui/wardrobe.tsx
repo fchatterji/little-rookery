@@ -1,4 +1,5 @@
 // Dressing up: the bird stands in front of its mirror. What is touched flies over to it, it puts the thing on, looks at itself, turns and likes it.
+import { copy as twin } from '../anim/turn';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Bird, SCENES, type Mood } from './critters';
@@ -16,7 +17,7 @@ import type { Outfit } from '../state/store';
 export const SPOT: Record<string, [number, number]> = { hat: [0.5, 0.14], eyes: [0.5, 0.42], neck: [0.5, 0.72], body: [0.5, 0.6], nest: [0.5, 0.9] };
 /** Lets a thing fly in a bow from its shelf to where it is worn. Says when it is there. */
 export function hand(from: Element | null | undefined, to: { x: number; y: number } | null, size: number, there: () => void): () => void {
-  const a = mid(from); if (calm() || !from || !a || !to) { there(); return () => {}; } const g = document.createElement('span'); g.className = 'on-its-way'; g.append(from.cloneNode(true)); const s = from.getBoundingClientRect().width || 80; Object.assign(g.style, { left: `${a.x - s / 2}px`, top: `${a.y - s / 2}px`, width: `${s}px`, height: `${s}px` }); document.body.append(g);
+  const a = mid(from); if (calm() || !from || !a || !to) { there(); return () => {}; } const g = document.createElement('span'); g.className = 'on-its-way'; g.append(twin(from)); const s = from.getBoundingClientRect().width || 80; Object.assign(g.style, { left: `${a.x - s / 2}px`, top: `${a.y - s / 2}px`, width: `${s}px`, height: `${s}px` }); document.body.append(g);
   const x = to.x - a.x, y = to.y - a.y, k = size / s, up = Math.min(0, y) - 34, d = x < 0 ? -1 : 1; pose(g, [{ transform: 'none', easing: 'cubic-bezier(.2, .6, .5, 1)' }, { transform: `translate(${x * 0.42}px, ${up}px) rotate(${d * 14}deg) scale(${(1 + k) / 1.8})`, offset: 0.6, easing: 'cubic-bezier(.6, 0, .9, .6)' }, { transform: `translate(${x}px, ${y}px) scale(${k})` }], 430, { fill: 'forwards' });
   const T = beats([[0.42, () => { g.remove(); there(); }]]); return () => { T(); g.remove(); };
 }
@@ -50,7 +51,7 @@ export function Salon({ outfit, take, joy, nest, children }: { outfit: Outfit; t
 
 /** The shelf. Another group pushes the old one off to the side. */
 export function Shelf({ at, children }: { /** The number of the group. */ at: number; children: ComponentChildren }) {
-  const ref = useRef<HTMLDivElement>(null), old = useRef(at), copy = useRef<HTMLElement | null>(null); if (at !== old.current && !copy.current && ref.current && !calm()) copy.current = ref.current.cloneNode(true) as HTMLElement;
+  const ref = useRef<HTMLDivElement>(null), old = useRef(at), copy = useRef<HTMLElement | null>(null); if (at !== old.current && !copy.current && ref.current && !calm()) copy.current = twin(ref.current) as HTMLElement;
   useLayoutEffect(() => {
     if (old.current === at) return; const el = ref.current!, d = at > old.current ? 1 : -1, g = copy.current; old.current = at; copy.current = null; if (calm()) return;
     if (g) { g.setAttribute('aria-hidden', 'true'); g.inert = true; g.classList.add('leaves'); el.parentElement!.append(g); pose(g, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-d * 46}%)`, opacity: 0 }], 210, { easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' }); setTimeout(() => g.remove(), 230); }

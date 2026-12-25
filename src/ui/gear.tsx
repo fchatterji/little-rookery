@@ -63,5 +63,5 @@ export function Thing({ id, class: cls = '' }: { id: string; class?: string }) {
 export function Toy({ id, to, name, label, wide, c, children }: { id: string; to: string; name: string; label?: string; wide?: boolean; c: string; children?: C }) {
   const ref = useRef<HTMLAnchorElement>(null), busy = useRef(0);
   const touch = (e: PointerEvent) => { if (calm() || (e.type === 'pointerenter' && e.pointerType !== 'mouse') || performance.now() < busy.current) return; const g = ref.current!.querySelector('.gear')!, s = GEAR[id].act((q) => g.querySelector(q), g); busy.current = performance.now() + s * 1000; hush(s); };
-  return <a ref={ref} class={`plaything ${wide ? 'wide' : ''}`} href={to} style={{ '--c': c, '--deep': mix(c, 72) }} aria-label={label} onPointerDown={touch} onPointerEnter={touch} onClick={() => sfx('tap')}><Thing id={id} /><span class="plate"><b>{name}</b>{children}</span></a>;
+  return <a ref={ref} class={`plaything ${wide ? 'wide' : ''}`} href={to} style={{ '--c': c, '--deep': mix(c, 72) }} aria-label={label} onPointerDown={touch} onPointerEnter={touch} onClick={() => sfx('tap')}><Thing id={id} /><span class="toy-sign"><b>{name}</b>{children}</span></a>;
 }
