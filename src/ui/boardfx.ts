@@ -8,7 +8,7 @@ import { Spring, clamp } from '../anim/spring';
 import { burst, mid, send, type Burst, type Pt } from '../anim/particles';
 import { feel } from '../anim/haptics';
 import { on as listen, tell, type Deeds } from '../anim/bus';
-import { HOW, THUD, about, act, arc, castle, fall, frames, hop, march, place, pose, poses, say, seg, shake, snap, trip, victim, type How, type Pose, type Trip, type XY } from './moves';
+import { HOW, THUD, about, act, arc, castle, fall, frames, hop, march, place, pose, poses, say, seg, shake, snap, spin, trip, victim, type How, type Pose, type Trip, type XY } from './moves';
 
 type Ref<T> = { current: T | null };
 /** Somewhere on the screen. */
@@ -69,7 +69,7 @@ export class BoardFx {
   private body = (el: Element) => el.children[1];
   private on(s: number) { for (const w of this.seen.values()) if (w.s === s) return w; return undefined; }
   /** Takes away what belongs to the position before. */
-  private clear() { this.scene.forEach((e) => e.remove()); this.kept.forEach(halt); this.scene = []; this.kept = []; this.finale = null; this.seen.forEach((w) => w.el.classList.contains('lit') && w.el.classList.remove('lit')); }
+  private clear() { this.scene.forEach((e) => e.remove()); this.kept.forEach(halt); this.scene = []; this.kept = []; this.finale = null; this.seen.forEach((w) => w.el.classList.contains('b-lit') && w.el.classList.remove('b-lit')); }
   /** Where a piece is at this moment, also in the middle of a move, and how its body stands. */
   private where(el: HTMLElement): XY | null { if (!busy(el)) return null; const m = new DOMMatrix(getComputedStyle(el).transform), w = el.offsetWidth || 1; return [m.m41 / w, m.m42 / w]; }
   private stand(el: HTMLElement): Pose | undefined { const b = this.body(el); if (!busy(b)) return undefined; const m = new DOMMatrix(getComputedStyle(b).transform), w = el.offsetWidth || 1, r = Math.atan2(m.b, m.a); return { x: (m.e / w) * 100, y: (m.f / w) * 100, r: (r * 180) / Math.PI, w: Math.hypot(m.a, m.b) || 1, h: Math.hypot(m.c, m.d) || 1 }; }
@@ -230,7 +230,7 @@ export class BoardFx {
       if (hit && !v.quiet) this.blow(HOW[k], m.n.at, dir, t.hit, prey!.p);
       if (prey) { if (!real || undone || !forward) this.vanish(prey, t.land * 0.6); else if (passing) { how = 'poke'; this.passed(prey, m.n, t.land); this.fling(prey, how, [0, prey.at[1] - m.n.at[1]], t.land + 10, 90, v); } else this.fling(prey, HOW[k], dir, t.hit, t.hold, v); }
     }
-    for (const g of grown) if (real && !quiet) this.promote(g.w, g.n, down);
+    for (const g of grown) if (real && !quiet) this.promote(g.w, g.n, down); main ??= grown[0]?.n; kind ||= grown.length ? 5 : 0;
     const hand = v.hand?.current;
     for (const g of left) { if (hand && !step) this.home(g, hand, quiet); else this.vanish(g, step ? 20 : moved.length ? 40 : 0); }
     for (const n of born) {
@@ -250,6 +250,8 @@ export class BoardFx {
       if (grown.length && forward) this.later(down + 330, () => { this.tell('promo', { at, own }); feel('good'); });
       if (check) { const K = this.screen(v.xy(king)); this.later(now, () => { this.tell(mate ? 'mate' : 'check', { king: K, own }); if (!mate) feel('check'); }); if (mate && !quiet) this.later(now + FALL, () => feel('big'), false); }
     }
+    // The square of the king turns red when the piece is there, not before.
+    if (check) this.root.querySelector<HTMLElement>(`[data-sq="${sqName(king)}"]`)?.style.setProperty('--say', `${Math.round(now)}ms`);
     if (stuck) this.caught(v, king, check, now, quiet, main ?? null); else if (check && !quiet) this.shiver(v, king, now);
     this.landed = performance.now() + land; return land;
   }
@@ -272,16 +274,16 @@ export class BoardFx {
   /** What a blow looks like at the moment of the hit. */
   private blow(how: How, at: XY, dir: XY, t: number, prey: number) {
     const L = Math.hypot(...dir) || 1, k = prey & 7, z = 0.75 + k * 0.09, a = Math.atan2(dir[1], dir[0]);
-    const flash = make('flash', this.low, FLASH); flash.style.transform = place(at); run(flash.firstElementChild!, [{ transform: `rotate(${k * 17}deg) scale(${0.35 * z})`, opacity: 1 }, { transform: `rotate(${k * 17 + 8}deg) scale(${1.12 * z})`, opacity: 1, offset: 0.35, easing: 'ease-in' }, { transform: `rotate(${k * 17 + 14}deg) scale(${1.3 * z})`, opacity: 0 }], { duration: 170, delay: t - 8, fill: 'both', easing: OUT }, () => flash.remove());
-    if (how === 'slash') { const e = make('slash', this.high); e.style.cssText = `left:${(at[0] + 0.5) * 12.5}%;top:${(at[1] + 0.5) * 12.5}%;transform:rotate(${a + 0.16}rad)`; const i = make('', e); run(i, [{ transform: 'translateX(-60%) scaleX(0)', opacity: 1 }, { transform: 'translateX(0) scaleX(1)', opacity: 1, offset: 0.4 }, { transform: 'translateX(62%) scaleX(.05)', opacity: 0.6 }], { duration: 210, delay: t - 45, fill: 'both', easing: OUT }, () => e.remove()); }
-    if (how === 'whirl') { const e = make('whirl', this.high); e.style.transform = place(at); const i = make('', e); run(i, [{ transform: 'scale(.3,.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(1,.62) rotate(200deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(1.25,.8) rotate(420deg)', opacity: 0 }], { duration: 330, delay: t, fill: 'both', easing: 'ease-out' }, () => e.remove()); }
+    const flash = make('b-flash', this.low, FLASH); flash.style.transform = place(at); run(flash.firstElementChild!, [{ transform: `rotate(${k * 17}deg) scale(${0.35 * z})`, opacity: 1 }, { transform: `rotate(${k * 17 + 8}deg) scale(${1.12 * z})`, opacity: 1, offset: 0.35, easing: 'ease-in' }, { transform: `rotate(${k * 17 + 14}deg) scale(${1.3 * z})`, opacity: 0 }], { duration: 170, delay: t - 8, fill: 'both', easing: OUT }, () => flash.remove());
+    if (how === 'slash') { const e = make('b-slash', this.high); e.style.cssText = `left:${(at[0] + 0.5) * 12.5}%;top:${(at[1] + 0.5) * 12.5}%;transform:rotate(${a + 0.16}rad)`; const i = make('', e); run(i, [{ transform: 'translateX(-60%) scaleX(0)', opacity: 1 }, { transform: 'translateX(0) scaleX(1)', opacity: 1, offset: 0.4 }, { transform: 'translateX(62%) scaleX(.05)', opacity: 0.6 }], { duration: 210, delay: t - 45, fill: 'both', easing: OUT }, () => e.remove()); }
+    if (how === 'whirl') { const e = make('b-whirl', this.high); e.style.transform = place(at); const i = make('', e); run(i, [{ transform: 'scale(.3,.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(1,.62) rotate(200deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(1.25,.8) rotate(420deg)', opacity: 0 }], { duration: 330, delay: t, fill: 'both', easing: 'ease-out' }, () => e.remove()); }
     if (how === 'ram') this.puff(at, 3, t, [-dir[0] / L * 0.6, -dir[1] / L * 0.6]);
     this.puff(at, 3 + k, t); const from = this.screen(at, 0.45), size = this.box!.width / 8; this.spray(t, from, { kind: 'shard', n: 1 + k, speed: size * 8, dir: how === 'stamp' ? -90 : (a * 180) / Math.PI - 25, fan: how === 'stamp' ? 200 : 110, size: size * 0.2, colors: prey > 8 ? ['#4a5a86', '#33406a'] : ['#fffaf0', '#e3d3b4'], g: 1100, life: 0.62 });
   }
   private spray(ms: number, at: Pt, o: Burst) { burst(at, { ...o, delay: Math.max(0, ms - 8) / 1000 }); }
   /** The queen leaves a ribbon of light behind her. */
   private trail(a: XY, b: XY, ms: number) {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), e = make('trail', this.low); e.style.cssText = `left:${(a[0] + 0.5) * 12.5}%;top:${(a[1] + 0.62) * 12.5}%;width:${L * 12.5}%;transform:rotate(${Math.atan2(b[1] - a[1], b[0] - a[0])}rad)`; const i = make('', e);
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), e = make('b-trail', this.low); e.style.cssText = `left:${(a[0] + 0.5) * 12.5}%;top:${(a[1] + 0.62) * 12.5}%;width:${L * 12.5}%;transform:rotate(${Math.atan2(b[1] - a[1], b[0] - a[0])}rad)`; const i = make('', e);
     run(i, [{ transform: 'translateX(0) scaleX(0)', opacity: 0.9 }, { transform: 'translateX(0) scaleX(.94)', opacity: 0.9, offset: 0.5 }, { transform: 'translateX(100%) scaleX(0)', opacity: 0 }], { duration: ms * 1.75, delay: ms * 0.08, fill: 'both', easing: 'cubic-bezier(.4,.1,.5,1)' }, () => e.remove());
   }
 
@@ -292,7 +294,7 @@ export class BoardFx {
     if (box && h?.width) { halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: x.all }); run(box, [{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.86,1.2)', offset: 0.35 }, { transform: 'scale(1.07,.94)', offset: 0.68 }, { transform: 'none' }], { duration: 300, delay: x.all, easing: 'ease-out' }); this.boxed = x.all; }
   }
   /** Taken in passing: a ring shows the square where the pawn stood, because nobody has gone there. */
-  private passed(prey: Seen, by: Seen, t: number) { const e = make('ping', this.low); e.style.transform = place(prey.at); const i = make('', e); run(i, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1, offset: 0.75 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 900, delay: Math.max(0, t - 120), fill: 'both' }, () => e.remove()); this.puff(prey.at, 4, t + 10); }
+  private passed(prey: Seen, by: Seen, t: number) { const e = make('b-ping amber', this.low); e.style.transform = place(prey.at); const i = make('', e); run(i, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1, offset: 0.75 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 900, delay: Math.max(0, t - 120), fill: 'both' }, () => e.remove()); this.puff(prey.at, 4, t + 10); }
 
   /** Dust that is pushed away along the ground. */
   private puff([x, y]: XY, n: number, delay: number, off?: XY) {
@@ -305,15 +307,15 @@ export class BoardFx {
 
   /** The pawn is lifted into a beam of light and grows, and somebody else comes down. */
   private promote(w: Seen, n: Seen, t: number) {
-    const old = document.createElement('div'); old.className = 'bd'; if (w.art) old.append(w.art.isConnected ? w.art.cloneNode(true) : w.art); n.el.append(old); n.el.classList.add('lit');
-    const beam = make('heaven', this.low); beam.style.transform = place(n.at); const ray = make('', beam); run(ray, [{ transform: 'scale(.1,1)', opacity: 0 }, { transform: 'scale(1,1)', opacity: 1, offset: 0.2 }, { transform: 'scale(1.1,1)', opacity: 1, offset: 0.55 }, { transform: 'scale(.5,1)', opacity: 0 }], { duration: 950, delay: t, fill: 'both', easing: 'ease-in-out' }, () => beam.remove());
+    const old = document.createElement('div'); old.className = 'bd'; if (w.art) old.append(w.art.isConnected ? w.art.cloneNode(true) : w.art); n.el.append(old); n.el.classList.add('b-lit');
+    const beam = make('b-heaven', this.low); beam.style.transform = place(n.at); const ray = make('', beam); run(ray, [{ transform: 'scale(.1,1)', opacity: 0 }, { transform: 'scale(1,1)', opacity: 1, offset: 0.2 }, { transform: 'scale(1.1,1)', opacity: 1, offset: 0.55 }, { transform: 'scale(.5,1)', opacity: 0 }], { duration: 950, delay: t, fill: 'both', easing: 'ease-in-out' }, () => beam.remove());
     const sun = make('rays', this.low); sun.style.transform = place(n.at); const inner = make('', sun); run(inner, [{ transform: 'scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(35deg)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.2) rotate(100deg)', opacity: 0 }], { duration: 1300, delay: t + 160, fill: 'both', easing: 'ease-out' }, () => sun.remove());
     // It rises, turns faster and faster, and at the brightest moment it is somebody else.
-    const S = 330, turn = (u: number) => Math.cos((u / S) ** 2 * Math.PI * 3.5), wide = (c: number) => Math.sign(c || 1) * Math.max(0.1, Math.abs(c));
-    run(old, poses(S, (u) => { const k = seg(u, 0, S); return pose(-46 * k, 0, wide(turn(u)) * (1 + 0.15 * k), 1 + 0.22 * k); }), { duration: S, delay: t, fill: 'both' }); run(old, [{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: S, delay: t, fill: 'both' }, () => old.remove());
+    const S = 330;
+    run(old, poses(S, (u) => { const k = seg(u, 0, S); return pose(-46 * k, 0, spin((u / S) ** 2 * 1.75) * (1 + 0.15 * k), 1 + 0.22 * k); }), { duration: S, delay: t, fill: 'both' }); run(old, [{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: S, delay: t, fill: 'both' }, () => old.remove());
     const b = this.body(n.el), all = 1020, down = S + 250; halt(b); run(b, [{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { duration: t + S - 10, fill: 'backwards' });
-    run(b, act([0, 0], { all: all - S, z: (u) => (u < 130 ? 46 + 12 * seg(u, 0, 130) : 58 * (1 - clamp((u - 130) / 120, 0, 1) ** 2)), spin: (u) => (u < 150 ? wide(Math.cos((1 - u / 150) ** 2 * Math.PI * 2)) : 1), stretch: (u) => 0.12 * (1 - seg(u, 0, 160)), thuds: [[250, 13]], flat: true }).map((q, i, l) => { const k = 1 + 0.3 * (1 - seg((i / (l.length - 1)) * (all - S), 120, 250)); return { transform: say({ ...q, w: q.w * k, h: q.h * k }) }; }), { duration: all - S, delay: t + S - 10, fill: 'backwards' });
-    this.jolt(n.at, 12, t + down, n.key); this.puff(n.at, 6, t + down); this.quake(t + down, 0.5, [0, 1]); const p = this.screen(n.at, 0.2); this.spray(t + S, p, { kind: ['star', 'spark', 'spark'], n: 16, speed: 330, colors: gold }); this.later(t + down + 200, () => n.el.classList.remove('lit')); this.scene.push(old, beam, sun);
+    run(b, act([0, 0], { all: all - S, z: (u) => (u < 130 ? 46 + 12 * seg(u, 0, 130) : 58 * (1 - clamp((u - 130) / 120, 0, 1) ** 2)), spin: (u) => (u < 150 ? spin((1 - u / 150) ** 2) : 1), stretch: (u) => 0.12 * (1 - seg(u, 0, 160)), thuds: [[250, 13]], flat: true }).map((q, i, l) => { const k = 1 + 0.3 * (1 - seg((i / (l.length - 1)) * (all - S), 120, 250)); return { transform: say({ ...q, w: q.w * k, h: q.h * k }) }; }), { duration: all - S, delay: t + S - 10, fill: 'backwards' });
+    this.jolt(n.at, 12, t + down, n.key); this.puff(n.at, 6, t + down); this.quake(t + down, 0.5, [0, 1]); const p = this.screen(n.at, 0.2); this.spray(t + S, p, { kind: ['star', 'spark', 'spark'], n: 16, speed: 330, colors: gold }); this.later(t + down + 200, () => n.el.classList.remove('b-lit')); this.scene.push(old, beam, sun);
   }
 
   /** A line of light from one square to another. */
@@ -321,7 +323,7 @@ export class BoardFx {
     const [x, y] = v.xy(a), [x2, y2] = v.xy(b), L = Math.hypot(x2 - x, y2 - y), e = make('beam ' + cls, this.low); e.style.cssText = `left:${(x + 0.5) * 12.5}%;top:${(y + 0.5) * 12.5}%;width:${L * 12.5}%;transform:rotate(${Math.atan2(y2 - y, x2 - x)}rad)`;
     const i = make('', e); this.scene.push(e); if (still()) { i.style.opacity = String(stay); return; } run(i, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 80 + L * 9, delay, fill: 'both', easing: 'ease-out' }); run(i, [{ opacity: 1 }, { opacity: stay }], { duration: 420, delay: delay + 260, fill: 'forwards' });
   }
-  private ring(at: XY, cls: string, delay: number, z = 1) { const e = make('ping ' + cls, this.low); e.style.transform = place(at); const i = make('', e); run(i, [{ transform: `scale(${0.4 * z})`, opacity: 0 }, { transform: `scale(${1.1 * z})`, opacity: 1, offset: 0.3 }, { transform: `scale(${2.2 * z})`, opacity: 0 }], { duration: 620, delay, fill: 'both', easing: 'ease-out' }, () => e.remove()); }
+  private ring(at: XY, cls: string, delay: number, z = 1) { const e = make('b-ping ' + cls, this.low); e.style.transform = place(at); const i = make('', e); run(i, [{ transform: `scale(${0.4 * z})`, opacity: 0 }, { transform: `scale(${1.1 * z})`, opacity: 1, offset: 0.3 }, { transform: `scale(${2.2 * z})`, opacity: 0 }], { duration: 620, delay, fill: 'both', easing: 'ease-out' }, () => e.remove()); }
   /** The king notices a check: he jumps up, and trembles towards the one he is afraid of. */
   private shiver(v: View, king: number, t: number) {
     const foe = (1 - v.pos.turn) as Color, k = this.on(king); if (!k) return; let hit = 0, side = 1; for (const a of v.pos.attackers(king, foe)) { const [x, y] = v.xy(a); side = Math.sign(k.at[0] - x) || 1; hit = Math.max(hit, 60 + Math.hypot(x - k.at[0], y - k.at[1]) * 8); this.beam(v, a, king, 'alarm', t, 0); }
@@ -331,11 +333,11 @@ export class BoardFx {
   private caught(v: View, king: number, mate: boolean, t: number, quiet: boolean, by: Seen | null) {
     const g = v.pos, c = g.turn, foe = (1 - c) as Color, k = this.on(king); if (!k) return; const me = g.b[king], all: Animation[] = [], fine = (a: Animation) => { all.push(a); return a; };
     g.b[king] = 0; const shut = KG[king].filter((q) => !g.b[q] || g.b[q] >> 3 !== c).map((q) => [q, g.attackers(q, foe)[0]] as const).filter((x) => x[1] !== undefined); g.b[king] = me; const hunters = mate ? g.attackers(king, foe) : [];
-    for (const a of hunters) this.beam(v, a, king, 'alarm', quiet ? 0 : t, 0.75);
     if (mate && !quiet) {
-      const night = make('dusk', this.root); this.scene.push(night); fine(run(night, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: t, fill: 'both', easing: 'ease-out' })); fine(run(night, [{ opacity: 1 }, { opacity: 0.35 }], { duration: 700, delay: t + FALL + 500, fill: 'forwards' }));
-      for (const w of [k, ...hunters.map((a) => this.on(a))]) w?.el.classList.add('lit'); this.ring(k.at, '', t + 60, 1.2);
+      const night = make('b-hush', this.low); this.scene.push(night); fine(run(night, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: t, fill: 'both', easing: 'ease-out' })); fine(run(night, [{ opacity: 1 }, { opacity: 0.35 }], { duration: 700, delay: t + FALL + 500, fill: 'forwards' }));
+      for (const w of [k, ...hunters.map((a) => this.on(a))]) w?.el.classList.add('b-lit'); this.ring(k.at, '', t + 60, 1.2);
     }
+    for (const a of hunters) this.beam(v, a, king, 'alarm', quiet ? 0 : t, 0.75);
     const proud = new Set<number>(), slot = Math.min(75, 300 / Math.max(1, shut.length)); let i = 0;
     for (const [q, a] of shut) {
       const guard = this.on(a), hail = (d: number) => { if (quiet || !guard || proud.has(a) || busy(this.body(guard.el))) return; proud.add(a); const h = hop(11, 5); run(this.body(guard.el), h.body, { duration: h.all, delay: d - 60 }); };
@@ -345,15 +347,16 @@ export class BoardFx {
       hail(d);
     }
     const b = this.body(k.el); if (!mate) { if (!quiet) run(b, poses(1300, (u) => pose(0, 9 * (seg(u, 0, 160) - 2 * seg(u, 420, 640) + seg(u, 1000, 1200)))), { duration: 1300, delay: t + 200 }); return; }
-    const side = v.xy(king)[0] > 5.5 ? -1 : 1, lie = pose(-14, side * 88, 0.96, 0.96, side * -30); this.kept.push(b, k.el.children[0]);
+    // He falls away from the one who caught him, if there is room, and never off the board.
+    const kx = v.xy(king)[0], foeX = by?.at[0] ?? this.on(hunters[0] ?? -1)?.at[0] ?? 0, side = kx > 6.5 ? -1 : kx < 0.5 ? 1 : foeX > kx ? -1 : 1, lie = pose(-14, side * 88, 0.96, 0.96, side * -30); this.kept.push(b, k.el.children[0]);
     if (quiet) { run(b, [{ transform: say(lie) }, { transform: say(lie) }], { duration: 1, fill: 'forwards' }); return; }
     // He starts up, looks for a way out on both sides, sways, and falls like a tree: slowly first.
     const F = FALL, tip = 560, look = (u: number) => 11 * (seg(u, 210, 290) - 2 * seg(u, 350, 440) + seg(u, 500, 570));
     fine(run(b, act([0, 0], { all: F + 420, z: (u) => 26 * arc(u, 40, 190) + 14 * Math.max(0, seg(u, tip + 120, F)), flat: true, stretch: (u) => -0.12 * seg(u, 0, 40) * (1 - seg(u, 40, 70)) - 0.05 * seg(u, 210, 260) * (1 - seg(u, tip, F)), turn: (u) => { const d = clamp((u - tip) / (F - tip), 0, 1), after = u - F; return look(u) * side * -1 + (u < tip ? Math.sin(u / 10) * 1.6 * seg(u, 210, 300) : side * (-13 * arc(d, 0, 0.75) + 88 * d ** 2.6)) + (after > 0 ? -side * (15 * arc(after, 0, 170) + 4 * arc(after, 170, 280)) : 0); }, thuds: [[190, 7]] }).map((q, j, l) => { const u = (j / (l.length - 1)) * (F + 420), d = clamp((u - tip) / (F - tip), 0, 1) ** 2.6; return { transform: say({ ...q, x: q.x + side * -30 * d, w: q.w * (1 - 0.04 * d), h: q.h * (1 - 0.04 * d) }) }; }), { duration: F + 420, delay: t, fill: 'forwards' }));
     fine(run(k.el.children[0], [{ transform: 'none' }, { transform: `translateX(${side * 6}%) scaleX(1.5)` }], { duration: 170, delay: t + F - 130, fill: 'forwards' })); this.puff(k.at, 7, t + F, [side * 0.2, 0]); this.quake(t + F, 0.9, [side * 0.4, 1]); this.jolt(k.at, 11, t + F, k.key);
     // His crown comes off and rolls away until it tips over.
-    const crown = make('crown', this.high, CROWN); crown.style.transform = place(k.at); this.scene.push(crown); const room = side > 0 ? 7 - k.at[0] : k.at[0], way = side * Math.min(2.6, room + 0.9), R = 760;
-    fine(run(crown.firstElementChild!, poses(R, (u) => { const q = u / R, roll = 1 - (1 - q) ** 2.2, x = (0.62 * side + way * roll) * 100; return about(12, { x, y: -(46 * (1 - Math.min(1, u / 130) ** 2) + 26 * arc(u, 130, 300) + 8 * arc(u, 300, 400)) + 8, r: side * (60 + 900 * roll) * (1 - 0.0) - (q > 0.8 ? side * 20 * Math.sin((q - 0.8) * 30) * (1 - q) * 5 : 0), w: 1, h: 1 }); }), { duration: R, delay: t + F - 40, fill: 'forwards' })); fine(run(crown, [{ opacity: 0 }, { opacity: 0, offset: 0.98 }, { opacity: 1 }], { duration: t + F - 40, fill: 'backwards' }));
+    const crown = make('b-crown', this.high, CROWN); crown.style.transform = place(k.at); this.scene.push(crown); const way = side * 1.9, R = 820;
+    fine(run(crown.firstElementChild!, poses(R, (u) => { const q = u / R, roll = 1 - (1 - q) ** 2.2, x = (0.62 * side + way * roll) * 100; return about(12, { x, y: -(46 * (1 - Math.min(1, u / 130) ** 2) + 26 * arc(u, 130, 300) + 8 * arc(u, 300, 400)), r: side * (20 + 356 * roll + (q > 0.72 ? 16 * Math.sin((q - 0.72) * 42) * (1 - q) * 3.5 : 0)), w: 1, h: 1 }); }), { duration: R, delay: t + F - 40, fill: 'forwards' })); fine(run(crown, [{ opacity: 0 }, { opacity: 0, offset: 0.98 }, { opacity: 1 }], { duration: t + F - 40, fill: 'backwards' })); fine(run(crown, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: t + F + R + 500, fill: 'forwards' }));
     // The winners jump for joy, and the one who did it stands in the light.
     const hero = by && by.p >> 3 === foe ? by : this.on(hunters[0] ?? -1); if (hero) { const sun = make('rays slow', this.low); sun.style.transform = place(hero.at); this.scene.push(sun); fine(run(make('', sun), [{ transform: 'scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(40deg)', opacity: 1, offset: 0.2 }, { transform: 'scale(1.05) rotate(150deg)', opacity: 1, offset: 0.8 }, { transform: 'scale(1.1) rotate(180deg)', opacity: 0 }], { duration: 2100, delay: t + F - 60, fill: 'both' })); }
     const from = hero?.at ?? k.at; for (const w of this.seen.values()) if (w.p >> 3 === foe) { const d = Math.hypot(w.at[0] - from[0], w.at[1] - from[1]), h = hop(w === hero ? 46 : 27, 7); for (const n of w === hero ? [0, 1] : [0]) run(this.body(w.el), h.body, { duration: h.all, delay: t + F + 90 + d * 62 + n * 430 }); }
@@ -365,7 +368,7 @@ export class BoardFx {
     if (still() || !this.v) return; this.box = null; const r = this.root.getBoundingClientRect(), at: XY = from ? [((from.x - r.left) / r.width) * 8 - 0.5, ((from.y - r.top) / r.height) * 8 - 0.5] : [3.5, 3.5]; this.wave(at, 0, big);
   }
   private wave(at: XY, delay: number, big: boolean) {
-    const s = make('sheen', this.root), ms = big ? 1050 : 800; for (let i = 0; i < (big ? 2 : 1); i++) { const w = make(big ? 'big' : '', s); w.style.left = `${(at[0] + 0.5) * 12.5}%`; w.style.top = `${(at[1] + 0.5) * 12.5}%`; run(w, [{ transform: 'scale(.06)', opacity: 0 }, { transform: 'scale(.3)', opacity: 1, offset: 0.16 }, { transform: `scale(${big ? 1.5 : 0.95})`, opacity: 0 }], { duration: ms, delay: delay + i * 190, fill: 'both', easing: 'cubic-bezier(.25,.5,.5,1)' }, i || !big ? () => s.remove() : undefined); }
+    const s = make('b-wave', this.root), ms = big ? 1050 : 800; for (let i = 0; i < (big ? 2 : 1); i++) { const w = make(big ? 'great' : '', s); w.style.left = `${(at[0] + 0.5) * 12.5}%`; w.style.top = `${(at[1] + 0.5) * 12.5}%`; run(w, [{ transform: 'scale(.06)', opacity: 0 }, { transform: 'scale(.3)', opacity: 1, offset: 0.16 }, { transform: `scale(${big ? 1.5 : 0.95})`, opacity: 0 }], { duration: ms, delay: delay + i * 190, fill: 'both', easing: 'cubic-bezier(.25,.5,.5,1)' }, i || !big ? () => s.remove() : undefined); }
     for (const w of this.seen.values()) { const d = Math.hypot(w.at[0] - at[0], w.at[1] - at[1]); if (d < 0.4 || d > (big ? 9 : 3.2) || busy(this.body(w.el))) continue; const h = (big ? 13 : 9) * (1 - d / (big ? 14 : 5)); run(this.body(w.el), poses(300, (t) => { const s = arc(t, 200, 300) * 0.06; return pose(-h * arc(t, 0, 200), 0, 1 + s, 1 - s); }), { duration: 300, delay: delay + 60 + d * (big ? 78 : 95) }); }
   }
 
@@ -408,7 +411,7 @@ export class BoardFx {
     else if (k === 2) go(1150, (t) => { const m = seg(t, 60, 160) * (1 - seg(t, 520, 640)); return pose(-10 * arc(t, 700, 840) - 10 * arc(t, 850, 980), 9 * m * Math.sin((t - 60) / 34), 1 + 0.06 * arc(t, 980, 1090), 1 - 0.07 * arc(t, 980, 1090)); });
     else if (k === 3) go(1400, (t) => { const m = seg(t, 80, 420) * (1 - seg(t, 760, 1180)); return pose(0, s * 17 * m - s * 3 * arc(t, 0, 120), 1 + 0.03 * m, 1 - 0.04 * m); });
     else if (k === 4) go(1250, (t) => { const m = seg(t, 60, 420) * (1 - seg(t, 640, 700)); const u = t - 690; return pose(0, m * Math.sin(t / 15) * 0.8, 1 - 0.07 * m + (u > 0 ? 0.13 * Math.exp(-u / 110) * Math.cos(u / 26) : 0), 1 + 0.13 * m - (u > 0 ? 0.15 * Math.exp(-u / 110) * Math.cos(u / 26) * (1 - seg(u, 380, 540)) : 0)); });
-    else if (k === 5) go(950, (t) => { const c = Math.cos(seg(t, 160, 640) * Math.PI * 2), z = arc(t, 140, 640); return pose(-9 * z, 0, (Math.sign(c || 1) * Math.max(0.1, Math.abs(c))) * (1 + 0.05 * arc(t, 640, 820)), 1 - 0.08 * arc(t, 0, 180) - 0.08 * arc(t, 640, 820) + 0.04 * z); });
+    else if (k === 5) go(950, (t) => { const c = spin(seg(t, 160, 640)), z = arc(t, 140, 640); return pose(-9 * z, 0, c * (1 + 0.05 * arc(t, 640, 820)), 1 - 0.08 * arc(t, 0, 180) - 0.08 * arc(t, 640, 820) + 0.04 * z); });
     else go(1700, (t) => { const y = seg(t, 80, 620) * (1 - seg(t, 900, 1120)), z = arc(t, 1060, 1300); return pose(0, -s * 5 * y, 1 - 0.05 * y + 0.06 * z, 1 + 0.11 * y - 0.08 * z); });
   }
   private screen2(w: Seen) { this.box = null; return { ...this.screen([w.at[0] + 0.12, w.at[1]], 0.2), q: this.box!.width / 8 }; }

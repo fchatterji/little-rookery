@@ -19,6 +19,9 @@ export const arc = (t: number, a: number, b: number) => { const k = (t - a) / (b
 /** Speeds up during the first part `a`, brakes during the last part `b`, and keeps its speed in between. */
 export const slide = (k: number, a: number, b: number) => { if (k <= 0) return 0; if (k >= 1) return 1; const v = 1 / (1 - a / 2 - b / 2); return k < a ? (v * k * k) / (2 * a) : k > 1 - b ? 1 - (v * (1 - k) ** 2) / (2 * b) : v * (k - a / 2); };
 
+/** The width of something that turns around itself, `k` times. It is never quite gone. */
+export const spin = (k: number) => { const c = Math.cos(k * Math.PI * 2); return (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c)); };
+
 export const PIC = 1000 / 60;
 /** Every picture from 0 to `ms`. */
 export const film = <T,>(ms: number, f: (t: number) => T): T[] => { const n = Math.max(2, Math.ceil(ms / PIC)); return Array.from({ length: n + 1 }, (_, i) => f((i / n) * ms)); };
@@ -77,7 +80,7 @@ export function trip(k: number, from: XY, to: XY, o: Wish): Trip {
     const p = (t: number) => (t < H ? c * go(t, H, how === 'ram' ? 0.75 : 0.5, 0) : t < H + hold ? c + (0.05 / far) * seg(t, H, H + hold) : t < H + hold + push ? lerp(c + 0.05 / far, c + 0.3 / far, seg(t, H + hold, H + hold + push)) : lerp(c + (push ? 0.3 : 0.05) / far, 1, slide((t - H - hold - push) / E, 0.05, 0.85)));
     // In the hold it stands in the middle of its blow, so that the eye can read it.
     const blow = (t: number) => seg(t, H - 55, H) * (1 - seg(t, H + hold + push, land)), tip = { poke: 19, slash: 13, ram: 12, whirl: 6, shove: 11, stamp: 0 }[how], w0 = H + hold * 0.5, w1 = land + 60;
-    return done(land, { p, z: (t) => (how === 'poke' ? 15 * arc(t, W, H) + 13 * arc(t, H + hold, land) : how === 'shove' ? steps(t, W, H, 7) : how === 'whirl' ? 9 * arc(t, w0, w1) : 4 * arc(t, W, H)), turn: (t) => blow(t) * tip * sx, stretch: (t) => crouch(0.12)(t) + (sx ? 0.02 : 0.13) * blow(t), spin: how === 'whirl' ? (t) => Math.cos(clamp((t - w0) / (w1 - w0), 0, 1) * Math.PI * 2) || 0.01 : undefined, lean: how === 'ram' ? 7 : 10, soft: how === 'slash' ? [3, 0.3] : undefined, thuds: [[land, THUD[k] * 0.75]], nudges: [[H, -sx * 90]] }, { hit: H });
+    return done(land, { p, z: (t) => (how === 'poke' ? 15 * arc(t, W, H) + 13 * arc(t, H + hold, land) : how === 'shove' ? steps(t, W, H, 7) : how === 'whirl' ? 9 * arc(t, w0, w1) : 4 * arc(t, W, H)), turn: (t) => blow(t) * tip * sx, stretch: (t) => crouch(0.12)(t) + (sx ? 0.02 : 0.13) * blow(t), spin: how === 'whirl' ? (t) => spin(clamp((t - w0) / (w1 - w0), 0, 1)) : undefined, lean: how === 'ram' ? 7 : 10, soft: how === 'slash' ? [3, 0.3] : undefined, thuds: [[land, THUD[k] * 0.75]], nudges: [[H, -sx * 90]] }, { hit: H });
   }
   if (k === 1) { const n = far > 1.6 ? 2 : 1, T = o.own ? (n > 1 ? 262 : 190) : n > 1 ? 340 : 262, one = (T - W) / n, q = (t: number) => clamp((t - W) / one, 0, n), i = (t: number) => Math.min(n - 1, Math.floor(q(t))); return done(T, { p: (t) => (t < W ? -back * 0.6 * seg(t, 0, W) : lerp(-back * 0.6, 1, (i(t) + slide(q(t) - i(t), 0.4, 0.3)) / n)), z: (t) => (t < W ? 0 : 21 * arc(q(t) - i(t), 0, 1)), turn: (t) => (t < W ? 0 : arc(q(t) - i(t), 0, 1) * 6 * (i(t) ? -1 : 1)), stretch: crouch(0.13), give: 0.04, thuds: Array.from({ length: n }, (_, j) => [W + one * (j + 1), j < n - 1 ? 3.5 : 6.5]) }, { touch: Array.from({ length: n }, (_, j) => W + one * (j + 1)) }); }
   if (k === 2) { const T = base + 62; return done(T, { p: (t) => go(t, T, 0.16, 0.12), z: (t) => 66 * arc(t, W, T), turn: leap(sx, W, T), spin: twirl(sx, W, T), stretch: crouch(0.2), lean: 4, thuds: [[T, THUD[2]]] }); }
@@ -89,7 +92,7 @@ export function trip(k: number, from: XY, to: XY, o: Wish): Trip {
 const steps = (t: number, a: number, b: number, h: number) => { const m = (a + b) / 2; return h * (arc(t, a, m) + arc(t, m, b)); };
 /** The horse looks to the left. Jumping there it throws up its nose and comes down with it. Jumping to the right it turns once around itself. */
 const leap = (sx: number, a: number, b: number) => (t: number) => { const k = clamp((t - a) / (b - a), 0, 1), s = sx > 0 ? -1 : 1; return k <= 0 || k >= 1 ? 0 : s * lerp(17, -13, k) * Math.min(1, arc(k, 0, 1) * 2.2); };
-const twirl = (sx: number, a: number, b: number) => (sx > 0 ? (t: number) => { const v = Math.cos(slide((t - a) / (b - a), 0.3, 0.3) * Math.PI * 2); return Math.abs(v) < 0.08 ? 0.08 * (v < 0 ? -1 : 1) : v; } : undefined);
+const twirl = (sx: number, a: number, b: number) => (sx > 0 ? (t: number) => spin(slide((t - a) / (b - a), 0.3, 0.3)) : undefined);
 
 /** The king and the rook dance around each other: the rook behind him in a leap, he in front of it with two steps. Then they bow. */
 export function castle(k: number, from: XY, to: XY, own: boolean): Trip {

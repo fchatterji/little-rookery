@@ -205,5 +205,5 @@ export function Board(q: BoardProps) {
 /** An arrow that is painted from its start to its tip. Only its parts slide, so it costs nothing to show. */
 function Arrow({ from: [x, y], to: [x2, y2], kind, i }: { from: [number, number]; to: [number, number]; kind: string; i: number }) {
   const L = Math.hypot(x2 - x, y2 - y);
-  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': (L - 0.78) * 12.5, '--i': i }}><div><div class="ink"><svg viewBox="0 0 100 38" preserveAspectRatio="none"><path d="M1 21q3-7 14-8 30-3 85-4v20q-52-1-84-3Q3 26 1 21z" stroke="none" /></svg></div><svg class="tip" viewBox="0 0 34 48"><path d="M4 4q13 9 27 20Q17 34 4 44 9 24 4 4z" /></svg></div></div>;
+  return <div class={`arw ${kind}`} style={{ left: `${(x + 0.5) * 12.5}%`, top: `${(y + 0.5) * 12.5}%`, transform: `rotate(${Math.atan2(y2 - y, x2 - x)}rad)`, '--len': (L - 0.78) * 12.5, '--i': i }}><div><div class="ink"><svg viewBox="0 0 100 38" preserveAspectRatio="none"><path d="M1 21q3-7 14-8 30-3 85-4v20q-52-1-84-3Q3 26 1 21z" stroke="none" /></svg></div><svg class="nib" viewBox="0 0 34 48"><path d="M4 4q13 9 27 20Q17 34 4 44 9 24 4 4z" /></svg></div></div>;
 }
