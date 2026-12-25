@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import '../styles/glade.css';
 import { Critter, Bird } from './critters';
 import { Gondola } from './journey';
+import { Pip, Top } from './common';
 import { Piece } from './pieces';
 import { Still } from './still';
 import { ground } from '../content/atlas';
@@ -107,7 +108,18 @@ const conjure = (e: HTMLElement) => { const c = e.querySelector('.conjured'), w 
 // ---- the race: two runners at the start ----
 const Track = <svg class="track" viewBox="0 0 400 176"><ellipse cx="200" cy="150" rx="192" ry="26" fill="#1b2140" opacity=".16" /><path d="M8 150Q100 112 392 118v44Q200 178 30 172z" fill="#d98a5a" {...K} /><path d="M20 160q170-34 372-26M54 172q160-26 338-22" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="14 10" opacity=".8" /><path d="M86 128l26 45" stroke="#fff" stroke-width="7" />
   <path d="M318 138V30M386 140V30" {...K} stroke-width="7" /><path d="M318 138V30M386 140V30" stroke="#f2e3c8" stroke-width="3" /><path d="M308 14h88v30h-88z" fill="#fff" {...K} />{Array.from({ length: 16 }, (_, k) => <rect x={309.5 + (k % 8) * 10.6} y={15.5 + Math.floor(k / 8) * 13.5 + 0} width="10.600" height="13.500" fill={(k + Math.floor(k / 8)) % 2 ? '#22304a' : '#fff'} />)}</svg>;
-const Start = ({ p }: { p: Profile }) => <><Still id="track">{Track}</Still><span class="runs rb"><Critter kind={BOTS[raceRival(p) - 1].animal} whole size="100%" /></span><span class="runs ra"><Bird outfit={p.outfit} size="100%" round={false} /></span></>;
+/** Both runners. A new rival comes in from the side; at `go` they run off, out of the picture. */
+function Start({ p, rival = BOTS[raceRival(p) - 1].animal, cd = 0 }: { p: Profile; rival?: string; /** The count: 3, 2, 1. At 1 they are off. */ cd?: number }) {
+  const ra = useRef<HTMLSpanElement>(null), rb = useRef<HTMLSpanElement>(null), was = useRef(rival);
+  useEffect(() => { if (was.current === rival) return; was.current = rival; if (calm()) return; const e = rb.current!, b = new Body(e), w = e.offsetWidth; b.set({ x: w * 1.6, r: -6 }); b.to({ r: 0 }); b.hop(w * 0.3, 0.34, w * 0.5, () => b.hop(w * 0.18, 0.3, 0, () => { burst(mid(e, 0.5, 0.94), { kind: 'dust', n: 4, speed: 80, dir: -90, fan: 190, size: 13 }); perform(e, 'wave'); lookAt(e, mid(ra.current), 1500); })); return () => b.free(); }, [rival]);
+  useEffect(() => {
+    if (!cd || calm()) return; const [a, b] = [ra, rb].map((r) => new Body(r.current!)), w = ra.current!.offsetWidth; if (cd === 3) { lookAt(a.el, mid(b.el), 900); lookAt(b.el, mid(a.el), 900); a.hop(w * 0.12, 0.3); b.hop(w * 0.16, 0.34); } else a.set({ s: -0.02 }), b.set({ s: -0.02 });
+    if (cd === 2) { a.to({ r: 9, s: -0.13, x: -w * 0.05 }); b.to({ r: 9, s: -0.13, x: -w * 0.05 }); }
+    let off = () => {}; if (cd === 1) { a.set({ r: 9, s: -0.13, x: -w * 0.05 }); b.set({ r: 9, s: -0.13, x: -w * 0.05 }); off = beats([[0, () => { a.to({ r: 4, s: 0 }); a.hop(w * 0.26, 0.3, w * 1.2, () => a.hop(w * 0.22, 0.28, w * 2.6)); burst(mid(a.el, 0.4, 0.95), { kind: 'dust', n: 6, speed: 150, dir: 200, fan: 70, size: 15 }); }], [0.07, () => { b.to({ r: 4, s: 0 }); b.hop(w * 0.3, 0.32, w * 1.1, () => b.hop(w * 0.2, 0.28, w * 2.4)); }]]); }
+    return () => { off(); if (cd !== 1) { a.free(); b.free(); } };
+  }, [cd]);
+  return <><Still id="track">{Track}</Still><span class="runs rb" ref={rb}><Critter key={rival} kind={rival} whole size="100%" mood={cd === 1 ? 'cheer' : 'happy'} /></span><span class="runs ra" ref={ra}><Bird outfit={p.outfit} size="100%" round={false} mood={cd === 1 ? 'cheer' : 'happy'} /></span></>;
+}
 const ready = (e: HTMLElement) => {
   const [b, a] = all(e, '.runs').map((x) => new Body(x)); lookAt(a.el, mid(b.el), 900); lookAt(b.el, mid(a.el), 900); const h = a.el.getBoundingClientRect().height * 0.2;
   const off = beats([[0.7, () => { a.to({ r: 9, s: -0.12, x: -3 }); }], [0.86, () => { b.to({ r: 9, s: -0.12, x: -3 }); }], [1.5, () => { a.to({ r: 0, s: 0, x: 0 }).hop(h, 0.42); }], [1.66, () => { b.to({ r: 0, s: 0, x: 0 }).hop(h * 1.2, 0.46); }], [2.2, () => { perform(a.el, 'cheer'); perform(b.el, 'giggle'); }]]); setTimeout(() => { off(); a.free(); b.free(); }, 4200); return 3.2;
@@ -115,12 +127,14 @@ const ready = (e: HTMLElement) => {
 
 // ---- three hearts: balloons at a fence ----
 const Heart = ({ k }: { k: number }) => <svg class={`heart-balloon h${k}`} viewBox="0 0 80 176"><path d="M40 72q-7 46 2 104" fill="none" stroke="#22304a" stroke-width="2" /><path d="M40 74C6 52 0 34 8 20 16 8 34 8 40 24 46 8 64 8 72 20c8 14 2 32-32 54z" fill={['#f0587e', '#ff7f6a', '#d6478a'][k]} {...K} /><path d="M17 26q3-8 11-8" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8" /><circle cx="31" cy="38" r="3" fill="#22304a" /><circle cx="50" cy="38" r="3" fill="#22304a" /><path d="M34 47q7 6 13 0" fill="none" {...K} stroke-width="2.500" /></svg>;
-function Hearts({ best }: { best: number }) {
+const Fence = <svg viewBox="0 0 200 172"><path d="M24 142h152M24 158h152" {...K} stroke-width="11" /><path d="M24 142h152M24 158h152" stroke="#e2b07a" stroke-width="6" stroke-linecap="round" />{[46, 100, 154].map((x) => <path d={`M${x - 7} 168v-36l7-8 7 8v36z`} fill="#c98f58" {...K} />)}</svg>;
+const beat = (e: HTMLElement) => { all(e, '.heart-balloon').forEach((b, i) => { const beat = [{ scale: '1' }, { scale: '1.12', offset: 0.18 }, { scale: '.98', offset: 0.36 }, { scale: '1.08', offset: 0.52 }, { scale: '1' }]; setTimeout(() => pose(b, beat, 760), i * 480); }); return 2.3; };
+function Balloons() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (calm()) return; const off = all(ref.current, '.heart-balloon').map((e, i) => blow(e, (w, now) => `rotate(${(w * 13 + Math.sin(now * 0.9 + i * 1.9) * 3.4).toFixed(2)}deg)`, { hz: 0.6 + i * 0.08, z: 0.26 })); return () => off.forEach((f) => f()); }, []);
-  const act = (e: HTMLElement) => { all(e, '.heart-balloon').forEach((b, i) => { const beat = [{ scale: '1' }, { scale: '1.12', offset: 0.18 }, { scale: '.98', offset: 0.36 }, { scale: '1.08', offset: 0.52 }, { scale: '1' }]; setTimeout(() => pose(b, beat, 760), i * 480); }); return 2.3; };
-  return <Thing to="#/survival" c="d-hearts" paint="#a83069" t="Three hearts" d={best ? `How far can you go? Best: ${best}` : 'How far can you go?'} act={act} art={<span ref={ref}><svg viewBox="0 0 200 172"><ellipse cx="100" cy="162" rx="80" ry="9" fill="#1b2140" opacity=".22" /></svg>{[0, 1, 2].map((k) => <Heart k={k} key={k} />)}<svg viewBox="0 0 200 172"><path d="M24 142h152M24 158h152" {...K} stroke-width="11" /><path d="M24 142h152M24 158h152" stroke="#e2b07a" stroke-width="6" stroke-linecap="round" />{[46, 100, 154].map((x) => <path d={`M${x - 7} 168v-36l7-8 7 8v36z`} fill="#c98f58" {...K} />)}</svg></span>} />;
+  return <span ref={ref}><svg viewBox="0 0 200 172"><ellipse cx="100" cy="162" rx="80" ry="9" fill="#1b2140" opacity=".22" /></svg>{[0, 1, 2].map((k) => <Heart k={k} key={k} />)}{Fence}</span>;
 }
+const Hearts = ({ best }: { best: number }) => <Thing to="#/survival" c="d-hearts" paint="#a83069" t="Three hearts" d={best ? `How far can you go? Best: ${best}` : 'How far can you go?'} act={beat} art={<Balloons />} />;
 
 // ---- the box, and who is in it ----
 const Chest = ({ full }: { full: boolean }) => <><svg viewBox="0 0 200 172"><ellipse cx="100" cy="160" rx="80" ry="10" fill="#1b2140" opacity=".25" /><path d="M36 82h128v30H36z" fill="#2a1a16" {...K} /></svg>
@@ -159,5 +173,14 @@ export function Sitters() {
 }
 export function Conjurer() { const p = me(), ref = useRef<HTMLSpanElement>(null); useTurn(() => ref.current, () => conjure(ref.current!)); return <span class="d-trick hat-show" ref={ref} aria-hidden="true"><span class="art"><Hat set={p.pieces} /></span></span>; }
 
-// ---- the sky of the day ----
-export const DayBack = () => <span class="day-back" aria-hidden="true"><Still id="twinkles">{Twinkles}</Still><Still id="far">{Far}</Still></span>;
+// ---- one thing of the clearing, big, on a page of its own ----
+export const DayBack = () => <span class="day-back" aria-hidden="true"><Still id="twinkles">{Twinkles}</Still><Still id="far">{Far}</Still><span class="d-lawn"><Still id="grass">{Grass}</Still><Still id="grass">{Grass}</Still></span></span>;
+/** Where something begins: the thing itself stands in the grass, and under it Pip says what to do. */
+function Beside({ title, onBack, c, text, art, act, deps = [], children }: { title: string; onBack?: () => void; c: string; text: string; art: C; act: (el: HTMLElement) => number; deps?: unknown[]; children: C }) {
+  const ref = useRef<HTMLSpanElement>(null); useTurn(() => ref.current, () => act(ref.current!), 1, deps);
+  return <main class={`page beside ${c}`}><DayBack /><Top title={title} back="#/puzzles" onBack={onBack} /><div class="stand b-art"><span class="art" ref={ref} aria-hidden="true">{art}</span></div><div class="b-say"><Pip text={text} />{children}</div></main>;
+}
+const still = () => 1;
+export const RaceStart = ({ rival, cd, stop, children }: { rival: number; cd: number; stop?: () => void; children: C }) => <Beside c={`b-race ${cd ? 'counting' : ''}`} title="Puzzle race" onBack={stop} text="Solve more puzzles than your rival in two minutes! Wrong moves cost you time, so look carefully." art={<Start p={me()} rival={BOTS[rival - 1].animal} cd={cd} />} act={cd ? still : ready} deps={[cd > 0, rival]}>{children}</Beside>;
+export const HeartsStart = ({ text, children }: { text: string; children: C }) => <Beside c="b-hearts" title="Three hearts" text={text} art={<Balloons />} act={beat}>{children}</Beside>;
+export const BoxStart = ({ text, children }: { text: string; children: C }) => <Beside c="b-box" title="Try again box" text={text} art={<Chest full />} act={(e) => peep(e, true)}>{children}</Beside>;

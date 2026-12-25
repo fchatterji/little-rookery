@@ -58,7 +58,7 @@ export function build(r: Riddle): Question {
   const g = new Chess(r.fen), me = g.turn, flip = me === 1, w = KINDS[r.kind].who, d = r.data.split(';'), base = { fen: r.fen, flip, who: w }, them = who((1 - me) as Color);
   switch (r.kind) {
     case 'run': return { ...base, t: 'tap', text: `The ${who(me)} king is in check! Tap every square he can run to.`, ask: { moves: sqName(g.king[me]) }, hint: 'He goes one step at a time, and never to a square that is attacked.', praise: 'Yes! Those are all his ways out.' };
-    case 'loose': return { ...base, t: 'tap', text: `Can I have that one? Tap every ${them} piece that ${who(me)} can take for free.`, ask: { squares: d }, hint: 'Can you take it? And would somebody take back?', praise: 'Yum! Nobody was guarding those.' };
+    case 'loose': return { ...base, t: 'tap', text: `Can I have that one? Tap every ${them} piece that ${who(me)} can take for free.`, ask: { squares: d }, hint: 'Can you take it? And would somebody take back?', praise: d.length > 1 ? 'Yum! Nobody was guarding those.' : 'Yum! Nobody was guarding that one.' };
     case 'guard': return { ...base, t: 'tap', text: `Look at the ${NAMES[g.b[sqOf(d[0])] & 7]} on ${d[0]}. Tap every ${who((g.b[sqOf(d[0])] >> 3) as Color)} piece that guards it.`, marks: { [d[0]]: 'look' }, ask: { squares: d.slice(1) }, hint: 'If somebody takes it, who could take back?', praise: d.length > 2 ? 'Good work! That is a solid wall.' : 'Right! It has just one guard.' };
     case 'army': {
       const { sum, more } = armies(r.fen), a = sum[0] === sum[1] ? 2 : sum[0] > sum[1] ? 0 : 1, names = ['White', 'Black', 'Both the same'], rest = [0, 1, 2].filter((x) => x !== a);

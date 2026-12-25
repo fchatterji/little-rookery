@@ -2,7 +2,7 @@
 .spot-here { position: relative; width: 100%; aspect-ratio: 1; } .troupe, .figure { position: absolute; inset: 0; } .figure { transform-origin: 50% 97%; will-change: transform; } .figure > .rig { width: 100%; height: 100%; } .figure .rig:not(.whole, .bird) { clip-path: inset(-40% -30% 2%); }
 .troupe.moving { clip-path: inset(-70% -50% 0); } .figure.out { z-index: -1; }
 .turf { position: absolute; z-index: 1; left: -8%; bottom: -7%; width: 116%; height: auto; overflow: visible; pointer-events: none; fill: var(--turf, #8cc873); } .turf.back { z-index: -1; left: -14%; width: 128%; bottom: -9%; fill: var(--turf-back, #a5d68a); }
-.here { isolation: isolate; } .here .pip-face { position: relative; width: var(--face); z-index: 0; } .here .bubble { z-index: 1; padding: 11px 15px; min-height: 58px; transform-origin: 0 80%; } .here .bubble > p { width: 100%; } .here .bubble > p:first-child::before { content: ''; float: right; width: 34px; height: 30px; }
+.here { isolation: isolate; } .here .pip-face { position: relative; width: var(--face); z-index: 0; } .here[data-leap] .pip-face { z-index: 2; } .here .bubble { z-index: 1; padding: 11px 15px; min-height: 58px; transform-origin: 0 80%; } .here .bubble > p { width: 100%; } .here .bubble > p:first-child::before { content: ''; float: right; width: 34px; height: 30px; }
 /* New words are there at once, and the bubble swells out of its tip. */
 .here .bubble { animation: say .4s cubic-bezier(.3, 1.6, .5, 1); } @keyframes say { from { transform: scale(.82, .58); } } .here .line { animation: words .18s ease-out; } @keyframes words { from { opacity: .45; transform: translateY(3px); } }
 .here .q { font-weight: 700; font-size: .92em; line-height: 1.3; color: var(--ink2); border-top: 2px dashed var(--line); padding-top: 8px; } .here .acts > .row:empty { display: none; } .here .acts > * { position: relative; z-index: 2; }
@@ -53,15 +53,15 @@
 /* A square is called out: its name is the biggest thing in the bubble. */
 .calls .bigsq { padding: 8px 0 0; background: none; justify-self: center; font-size: clamp(3rem, 15vw, 5rem); border-radius: 18px; animation: called .34s cubic-bezier(.3, 1.7, .5, 1); } @keyframes called { from { transform: scale(.55); } } .calls .bigsq.good { background: #d5f3de; } .calls .bigsq.bad { background: #fbdedc; }
 .solo > .calls > .pip { text-align: center; } .calls .lightdark { flex: 1; max-width: 220px; }
-/* The pieces that were taken: the more there are, the closer they stand. */
-.who-line .lost svg { width: var(--lost, 21px); height: var(--lost, 21px); margin-left: calc(var(--lost, 21px) * -.34 - max(0px, var(--n, 0) * 1px - 8px)); }
+/* The pieces that were taken: the more there are, the closer they stand, and they never leave the line. */
+.who-line .lost { flex: 1 1 0; min-width: 0; max-width: none; justify-content: flex-end; padding-left: calc(var(--lost, 21px) * .34); } .who-line .lost:empty { display: none; } .lost > i { flex: 0 1 calc(var(--lost, 21px) * .66); min-width: 0; display: flex; justify-content: flex-end; } .who-line .lost svg { flex: none; width: var(--lost, 21px); height: var(--lost, 21px); } .lost small { flex: none; padding-left: 4px; } .playing .who-line > b { flex: 0 1 auto; min-width: 2.6em; overflow: hidden; text-overflow: ellipsis; } .playing .who-line > em { flex: none; white-space: nowrap; } .title-of { white-space: pre; } @media (max-width: 480px) { .title-of { display: none; } .playing .who-line { gap: 6px; } .me .who-line:has(.lost > :nth-child(7)) > b { display: none; } }
 /* ---- a game: less room below the board, because the friend sits above it ---- */
 @media (max-width: 719px) and (max-aspect-ratio: 53/100) {
   /* A tall phone: both friends grow with the room that is left, and the words stand close above the one below. */
   .playing { --sit: clamp(152px, 100dvh - 100vw - 290px, 196px); } .playing .them { height: calc(var(--sit) * .775 - 46px); }
   .match > .side.here { --face: clamp(116px, 100dvh - 100vw - var(--sit) * .775 - 176px, 47vw); gap: 4px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .here .acts { align-self: end; }
   /* Many words take the place of the moves, so that the buttons stay where they are. */
-  .page.game .duo.match:not(.solo) { flex: 1 1 0px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px) { .match.said .me { opacity: 0; } }
+  .page.game .duo.match:not(.solo) { flex: 1 1 0px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px), (max-height: 790px) { .match.said .me { opacity: 0; } }
   .playing .me .who-line { min-height: 29px; } .playing .me .lost { --lost: 27px; } .them .lost { --lost: 24px; }
 }
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {

@@ -13,6 +13,7 @@ import { Icon } from '../ui/icons';
 import { Bird, Critter, PIP } from '../ui/critters';
 import { calm } from '../ui/motion';
 import { Piece } from '../ui/pieces';
+import { DayBack } from '../ui/glade';
 import { headAt, Stage, Thing, type StageApi } from '../ui/theatre';
 import { PROPS } from '../ui/props';
 
@@ -118,9 +119,11 @@ function Poster({ s }: { s: ShowText }) {
   const n = s.poster.cast.length, t = s.poster.thing ? PROPS[s.poster.thing] : null;
   return <div class="poster-art" style={{ background: `radial-gradient(circle at 50% 30%, ${s.poster.bg[0]}, ${s.poster.bg[1]})` }}>{s.poster.cast.map((c, i) => <div class="poster-who" style={{ left: `${n === 1 ? 50 : 26 + (i * 48) / (n - 1)}%`, width: PROPS[c] ? `${Math.min(66, (74 * PROPS[c].w) / PROPS[c].h)}%` : undefined }}>{c.startsWith('man') ? <Piece p={+c.slice(3)} set="friends" /> : c === 'pip' ? <Bird outfit={PIP} size="100%" round={false} /> : PROPS[c] ? <Thing id={c} size="100%" /> : <Critter kind={botById(c).animal} size="100%" round={false} bare />}</div>)}{t && <svg class="poster-thing" viewBox={`0 0 ${t.w} ${t.h}`} preserveAspectRatio="xMidYMax meet">{t.art()}</svg>}</div>;
 }
+/** The upper edge of the big curtain hangs over the page. */
+const Valance = () => <svg class="valance" viewBox="0 0 1200 74" preserveAspectRatio="xMidYMin slice" aria-hidden="true">{Array.from({ length: 13 }, (_, k) => <g key={k}><path d={`M${k * 100 - 50} 0h100v44q-14 26-50 26t-50-26z`} fill={k % 2 ? '#d23f45' : '#c0353f'} stroke="#22304a" stroke-width="3" /><path d={`M${k * 100 - 24} 0q-6 34 4 62M${k * 100 + 22} 0q8 34-2 60`} fill="none" stroke="#8f2438" stroke-width="3" opacity=".6" /><path d={`M${k * 100 - 50} 44q14 26 50 26t50-26`} fill="none" stroke="#ffcf4a" stroke-width="6" /></g>)}</svg>;
 export function Shows() {
   const p = useMe(), next = SHOWS.find((s) => !p.shows[s.id]), some = Object.keys(p.shows).length > 0;
-  return <main class="page shows"><Top title="The treetop theatre" back="#/" read />
+  return <main class="page shows day-place"><DayBack /><Valance /><Top title="The treetop theatre" back="#/" read />
     {next && <a class="bill" href={'#/show/' + next.id}><div class="bill-stage"><Poster s={next} /><i /><i /></div><div class="bill-text"><small>{some ? 'Your next show' : 'Your first show'}</small><b>{next.title}</b><span class="btn gold"><span>Curtain up!</span></span></div></a>}
     {AGES.map((a, i) => { const list = SHOWS.filter((s) => s.age === i); return list.length > 0 && <section key={a}><h2>{a}</h2><div class="posters">{list.map((s) => <a class="poster" key={s.id} href={'#/show/' + s.id}><Poster s={s} />{!!p.shows[s.id] && <span class="stamp">Seen</span>}<b>{s.title}</b><small>{Math.max(1, Math.round(playFor(playOf(s)) / 60000))} min</small></a>)}</div></section>; })}
   </main>;
