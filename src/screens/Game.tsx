@@ -38,8 +38,8 @@ function Lost({ g, start, side, set, at }: { g: Chess; start: string; side: Colo
   const box = useRef<HTMLSpanElement>(null), had = useRef<number[]>([]);
   const s0 = useMemo(() => counts(new Chess(start).b), [start]), now = counts(g.b); const out: number[] = []; let diff = 0, grown = 0;
   for (const k of [5, 4, 3, 2, 1]) { const c = k + side * 8, o = k + (1 - side) * 8, a = s0[c], b = now[c], d = now[o]; grown += Math.max(0, b - a); for (let i = k === 1 ? grown : 0; i < a - b; i++) out.push(c); diff += WORTH[k] * (d - b); }
-  const i = out.length > had.current.length ? out.findIndex((x, k) => x !== had.current[k]) : -1; at.current = () => box.current?.children[i] ?? null; useLayoutEffect(() => { had.current = out; });
-  return <span class="lost" ref={box} style={{ '--n': out.length }}>{out.map((c, i) => <Piece key={i} p={c} set={set} />)}{diff > 0 && <small>+{diff}</small>}</span>;
+  const i = out.length > had.current.length ? out.findIndex((x, k) => x !== had.current[k]) : -1; at.current = () => box.current?.children[i]?.firstElementChild ?? null; useLayoutEffect(() => { had.current = out; });
+  return <span class="lost" ref={box}>{out.map((c, i) => <i key={i}><Piece p={c} set={set} /></i>)}{diff > 0 && <small>+{diff}</small>}</span>;
 }
 
 export function Game() {
@@ -195,7 +195,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     <main class="page game playing"><Top title={<>{dare ? <DareTag d={dare} w={way!} onOpen={() => setInfo(true)} /> : named ? <OpeningTag o={named} fresh={!end && !(named.id in p.opens)} /> : M.id === 'chess' ? `You and ${b.name}` : M.name}{M.id === 'threecheck' && <span class="count">{dare ? <span class="sr">Checks</span> : 'Checks'} {checks.current[mine]} : {checks.current[theirs]}</span>}</>} back={dare ? `#/friend/${b.id}` : '#/play'} />
       <div class={`duo match ${said}`}>
         <div class="table">
-          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{brooding && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
+          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{/* Captain and Professor go when it gets narrow. */}{b.name.includes(' ') && <span class="title-of">{b.name.replace(/\S+$/, '')}</span>}{b.name.split(' ').pop()}</b>{brooding && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
             <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && brooding && !end ? 'think' : looks[0]} talk={chat && talk} onPoke={() => speak('poke')} /></div>
           <Board fen={c.fen()} flip={mine === 1} can={!busy && !end ? mine : null} onMove={play} last={last} arrows={tip?.arrows ?? (inCheck ? who.map((x) => sqName(x) + sqName(c.king[mine]) + ':bad') : [])} marks={tip?.marks ?? hill} tray={(x) => taken[x >> 3].current()} label={`Game against ${b.name}`} />
           <div class="player me">{s.coach && <Bird outfit={p.outfit} size={44} mood={looks[1]} />}<div class="talk"><span class="who-line"><b>{p.name}</b><em>{end || !yours || busy ? '' : 'Your turn'}</em><Lost g={c} start={s.start} side={theirs} set={p.pieces} at={taken[theirs]} /></span>

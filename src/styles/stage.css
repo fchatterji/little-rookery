@@ -51,8 +51,8 @@
 /* A square is called out: its name is the biggest thing in the bubble. */
 .calls .bigsq { padding: 8px 0 0; background: none; justify-self: center; font-size: clamp(3rem, 15vw, 5rem); border-radius: 18px; animation: called .34s cubic-bezier(.3, 1.7, .5, 1); } @keyframes called { from { transform: scale(.55); } } .calls .bigsq.good { background: #d5f3de; } .calls .bigsq.bad { background: #fbdedc; }
 .solo > .calls > .pip { text-align: center; } .calls .lightdark { flex: 1; max-width: 220px; }
-/* The pieces that were taken: the more there are, the closer they stand. */
-.who-line .lost svg { width: var(--lost, 21px); height: var(--lost, 21px); margin-left: calc(var(--lost, 21px) * -.34 - max(0px, var(--n, 0) * 1px - 8px)); }
+/* The pieces that were taken: the more there are, the closer they stand, and they never leave the line. */
+.who-line .lost { flex: 1 1 0; min-width: 0; max-width: none; justify-content: flex-end; padding-left: calc(var(--lost, 21px) * .34); } .who-line .lost:empty { display: none; } .lost > i { flex: 0 1 calc(var(--lost, 21px) * .66); min-width: 0; display: flex; justify-content: flex-end; } .who-line .lost svg { flex: none; width: var(--lost, 21px); height: var(--lost, 21px); } .lost small { flex: none; padding-left: 4px; } .playing .who-line > b { flex: 0 1 auto; min-width: 2.6em; overflow: hidden; text-overflow: ellipsis; } .playing .who-line > em { flex: none; white-space: nowrap; } .title-of { white-space: pre; } @media (max-width: 480px) { .title-of { display: none; } .playing .who-line { gap: 6px; } .me .who-line:has(.lost > :nth-child(7)) > b { display: none; } }
 /* ---- a game: less room below the board, because the friend sits above it ---- */
 @media (max-width: 719px) and (max-aspect-ratio: 53/100) {
   /* A tall phone: both friends grow with the room that is left, and the words stand close above the one below. */
