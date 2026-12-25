@@ -58,7 +58,7 @@ const mainPart = () => [...document.querySelectorAll<HTMLElement>('main, [role=m
 /** Names the big things on a page one by one. Each lights up as it is read, so a child can tap the one they hear. */
 export function readPage() {
   const main = mainPart(); if (!main) return;
-  const all = [...main.querySelectorAll<HTMLElement>('.hero, .place, .plank, .card, .tile, .bot, .world-card, .today li, .items button, .chips button, .sides button, .rank-head, .chap-head, .toggle')].filter((e) => e.offsetWidth > 0);
+  const all = [...main.querySelectorAll<HTMLElement>('.hero, .sign.next, .place, .plank, .knot:not(.closed), .chap, .toy, .pal, .card, .tile, .bot, .world-card, .today li, .items button, .chips button, .sides button, .rank-head, .chap-head, .toggle')].filter((e) => e.offsetWidth > 0);
   const name = (e: HTMLElement) => (e.querySelector('h2, span b, .talk b, b') ?? e).textContent!.replace(/\d+ \/ \d+$/, '').trim() || e.innerText; const off = () => document.querySelectorAll('.hear').forEach((e) => e.classList.remove('hear'));
   off(); sayList(main.querySelector('h1')?.textContent ?? '', all.map(name), (i) => { off(); if (i >= 0) { all[i].classList.add('hear'); all[i].scrollIntoView({ block: 'nearest' }); } });
 }

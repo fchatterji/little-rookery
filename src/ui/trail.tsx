@@ -1,7 +1,7 @@
 // A way that is drawn through things on a page: up the tree from lesson to lesson, or through the clearing from friend to friend.
 // It asks the page where its stops (`data-stop`) are, so the things can stand wherever the layout puts them.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { calm, run } from '../anim/loop';
 import { clamp, ease, lerp } from '../anim/spring';
 import { burst, mid, type Pt } from '../anim/particles';
@@ -55,7 +55,5 @@ export function Trail({ look, lit, sig, rider, spark, children }: { look: 'board
     return ms / 1000 + 0.2;
   }, 0.9, [way, lit]);
   const all = way?.d.join(''), done = way && gold > 0 ? way.d.slice(0, gold + 1).join('') : '';
-  return <div ref={ref} class={`trail ${look}`} aria-hidden="true">{way && <svg viewBox={`0 0 ${way.w} ${way.h}`} width={way.w} height={way.h}><path class="t-edge" d={all} /><path class="t-top" d={all} /><path class="t-planks" d={all} /><path class="t-dots" d={all} />{done && <><path class="t-glow" d={done} /><path class="t-lamps" d={done} /></>}</svg>}{spark && <i ref={fly} class="t-fly" />}{children}</div>;
+  return <><div ref={ref} class={`trail ${look}`} aria-hidden="true">{way && <svg viewBox={`0 0 ${way.w} ${way.h}`} width={way.w} height={way.h}><path class="t-edge" d={all} /><path class="t-top" d={all} /><path class="t-planks" d={all} /><path class="t-dots" d={all} />{done && <><path class="t-shine" d={done} /><path class="t-lamps" d={done} /></>}</svg>}{children}</div>{spark && <i ref={fly} class="t-fly" aria-hidden="true" />}</>;
 }
-/** Is there already a picture? */
-export const useOnce = (f: () => (() => void) | void) => useEffect(f, []);

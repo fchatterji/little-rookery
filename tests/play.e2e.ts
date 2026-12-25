@@ -122,7 +122,7 @@ jobs.twotabs = async () => {
 };
 jobs.keyboard = async () => {
   const [p, c] = await open(); const want = async (re: RegExp, w: string) => { await p.waitForTimeout(560); const a = await active(p); if (!re.test(a)) throw Error(`${w}: focus is on ${a.slice(0, 80)}`); }; const press = async (...k: string[]) => { for (const x of k) await p.keyboard.press(x); };
-  await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.chap-head', { hasText: 'Secret moves' }).click(); await p.locator('.tile', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');
+  await start(p, seed({ startRank: 1 }), 'learn'); await p.locator('.knot', { hasText: 'Pawns become' }).focus(); await press('Enter'); await want(/Got it/, 'lesson'); await press('Enter'); await want(/board live/, 'next step');
   // From e1 to c7, choose the pawn, push it, and close and open the piece chooser.
   await press('ArrowLeft', 'ArrowLeft', ...Array(6).fill('ArrowUp'), 'Enter', 'ArrowUp', 'Enter'); await want(/queen/, 'piece chooser'); await press('Escape'); await want(/board live/, 'chooser closed'); await press('ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await want(/Next/, 'solved');
   await start(p, seed({ current: game('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1') }), 'game'); await p.locator('.btn', { hasText: 'Stop' }).focus(); await press('Enter'); await want(/Keep playing/, 'dialog'); for (let i = 0; i < 7; i++) { await press('Tab'); if (!(await p.evaluate(() => !!document.activeElement!.closest('.sheet')))) throw Error('focus left the dialog'); } await press('Escape'); await want(/Stop/, 'dialog closed'); await c.close();

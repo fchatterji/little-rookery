@@ -43,10 +43,10 @@ export function Climb({ parts }: { /** The lessons of a rank, chapter by chapter
   const from = moved && !at.lesson && !at.gate ? undefined : was?.key;
   // The page opens where the bird is.
   useLayoutEffect(() => {
-    const main = ref.current!.closest('main')!, go = () => { const y = aim(ref.current!); main.dataset.y = String(y); if (moved) main.dataset.mine = ''; return y; }; const y = go();
+    const main = ref.current!.closest('main')!, go = () => { const y = aim(ref.current!); main.dataset.y = String(y); if (moved) main.dataset.mine = ''; return y; }; let y = go();
     if (!main.closest('.pg-lock') && !document.documentElement.classList.contains('turning')) scrollTo(0, y); const again = () => { if (!main.closest('.pg-lock') && Math.abs(scrollY - y) > 4 && main.dataset.y) scrollTo(0, go()); delete main.dataset.y; };
     // The page around it may still have to come: see anim/turn.ts.
-    if (was && !moved) return; addEventListener('page-here', again, { once: true }); return () => removeEventListener('page-here', again);
+    if (was && !moved) return; addEventListener('page-here', again, { once: true }); const f = requestAnimationFrame(() => { if (Math.abs(scrollY - y) < 2) { const n = go(); if (n !== y) scrollTo(0, (y = n)); } }); return () => { cancelAnimationFrame(f); removeEventListener('page-here', again); };
   }, []);
   /** Opens a height. What was tapped stays under the finger or goes down to make room, and the tree grows up from it. */
   const toggle = (i: number, to?: 'bird') => { const L = [...ref.current!.querySelectorAll('.height')]; old.current = { i: to ? -1 - i : i, tops: new Map(L.map((e) => [e, e.firstElementChild!.getBoundingClientRect().top])) }; setOpen((o) => (o === i && !to ? -1 : i)); sfx('tap'); hush(1.4); if (open === i && to) settle(); };
@@ -65,7 +65,7 @@ export function Climb({ parts }: { /** The lessons of a rank, chapter by chapter
       <Crown at={at} /></div></div>;
 }
 /** How far to scroll so that the bird stands a little below the middle. */
-function aim(box: HTMLElement): number { const e = box.querySelector<HTMLElement>('.here') ?? box.querySelector<HTMLElement>('.height.open') ?? box, r = e.getBoundingClientRect(), pg = e.closest<HTMLElement>('.pgi'), top = r.top + scrollY + (pg?.scrollTop ?? 0); return Math.max(0, Math.round(top + r.height / 2 - innerHeight * 0.5)); }
+function aim(box: HTMLElement): number { const e = box.querySelector<HTMLElement>('.here') ?? box.querySelector<HTMLElement>('.height.open') ?? box, r = e.getBoundingClientRect(); return Math.max(0, Math.round(r.top - box.closest('main')!.getBoundingClientRect().top + r.height / 2 - innerHeight * 0.5)); }
 
 /** All seven heights at a glance, always at hand. */
 function Lift({ open, at, go }: { open: number; at: number; go: (i: number) => void }) {
@@ -79,12 +79,12 @@ function Height({ i, on, at, from, parts, toggle }: { i: number; on: boolean; at
     <div class="deck"><button type="button" class="rank-head" aria-expanded={on} onClick={toggle}><NestEgg i={i} size={54} /><span><b>{r.name}</b><small>{r.about}</small>{ok && done > 0 && left > 0 && <Bar v={done} max={r.lessons.length} color={r.color} />}</span>
       <em>{passed ? <><Icon n="crown" size={26} class="gold" />{done > 0 && left > 0 && <small>{left} new</small>}</> : ok ? `${done} / ${r.lessons.length}` : <Icon n="lock" size={24} />}</em></button>{here && !on && <span class="perched" aria-hidden="true"><Bird outfit={p.outfit} round={false} size="100%" /></span>}</div>
     {on && <Path i={i} ok={ok} at={at} from={from} parts={parts} />}
-    <i class="stem" /><Leafs i={i} on={on} />
+    <i class="stem" />{on && <Hole i={i} />}<Leafs i={i} on={on} />
   </section>;
 }
 type Row = { t: 'chap'; c: Chapter } | { t: 'row'; L: Lesson[] } | { t: 'here' } | { t: 'gate' };
 function Path({ i, ok, at, from, parts }: { i: number; ok: boolean; at: Place; from?: string; parts: (L: Lesson[]) => Chapter[] }) {
-  const p = useMe(), r = RANKS[i], ref = useRef<HTMLDivElement>(null), [cols, setCols] = useState(() => colsFor(innerWidth - 66)), mine = at.rank === i, bird = useRef<HTMLSpanElement>(null);
+  const p = useMe(), r = RANKS[i], ref = useRef<HTMLDivElement>(null), [cols, setCols] = useState(() => colsFor(document.documentElement.clientWidth - 66)), mine = at.rank === i, bird = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => { const f = () => setCols(colsFor(ref.current!.clientWidth)); f(); const o = new ResizeObserver(f); o.observe(ref.current!); return () => o.disconnect(); }, []);
   const rows: Row[] = []; for (const c of parts(r.lessons)) { rows.push({ t: 'chap', c }); const k = mine && at.lesson ? c.lessons.findIndex((l) => l.id === at.lesson!.id) : -1; if (k < 0) rows.push(...rowsOf(c.lessons, cols).map((L) => ({ t: 'row', L }) as Row)); else rows.push(...rowsOf(c.lessons.slice(0, k), cols).map((L) => ({ t: 'row', L }) as Row), { t: 'here' }, ...rowsOf(c.lessons.slice(k + 1), cols).map((L) => ({ t: 'row', L }) as Row)); }
   if (mine && at.gate) rows.push({ t: 'here' }); rows.push({ t: 'gate' });
@@ -161,8 +161,12 @@ const TINT: [string, string][] = [['#5f9a4c', '#86bd66'], ['#5fa552', '#93cf74']
 /** Leaves on both sides that hang into the picture and bend in the wind. */
 function Leafs({ i, on }: { i: number; on: boolean }) {
   const ref = useRef<HTMLDivElement>(null), n = on ? 7 : 1, [k, l] = TINT[i];
-  useEffect(() => { if (calm()) return; const T = [...ref.current!.querySelectorAll('.puff')].map((e, j) => blow(e, (w, now) => `rotate(${(w * (e.classList.contains('r') ? 5 : -5) + Math.sin(now * 0.8 + j * 2) * 1.4).toFixed(2)}deg)`, { hz: 0.8 + (j % 3) * 0.08, z: 0.22 })); return () => T.forEach((f) => f()); }, [on]);
-  return <div class="leafs" ref={ref} aria-hidden="true">{Array.from({ length: n }, (_, j) => <svg key={j} class={`puff ${(i + j) % 2 ? 'r' : 'l'}`} viewBox="0 0 160 130" style={{ top: on ? `${((j + 0.35) / n) * 100}%` : '-8px', '--z': 0.8 + ((j * 37 + i * 13) % 5) * 0.1 }}><Puff d={[[50, 60, 44], [98, 52, 46], [70, 88, 34], [120, 84, 30]]} k={k} l={l} />{i < 5 && (i + j) % 3 === 0 && <g><circle cx="112" cy="70" r="9" fill="#e2503f" /><circle cx="109" cy="67" r="2.500" fill="#fff" opacity=".7" /></g>}</svg>)}{on && <Hole i={i} />}</div>;
+  // Only what can be seen moves.
+  useEffect(() => {
+    if (calm()) return; const T = new Map<Element, () => void>(), L = [...ref.current!.querySelectorAll('.puff')], o = new IntersectionObserver((E) => { for (const { target: e, isIntersecting: near } of E) { const j = L.indexOf(e as SVGElement); e.classList.toggle('near', near); if (near && !T.has(e)) T.set(e, blow(e, (w, now) => `rotate(${(w * (e.classList.contains('r') ? 5 : -5) + Math.sin(now * 0.8 + j * 2) * 1.4).toFixed(2)}deg)`, { hz: 0.8 + (j % 3) * 0.08, z: 0.22 })); else if (!near) { T.get(e)?.(); T.delete(e); } } }, { rootMargin: '30px' });
+    L.forEach((e) => o.observe(e)); return () => { o.disconnect(); T.forEach((f) => f()); };
+  }, [on]);
+  return <div class="leafs" ref={ref} aria-hidden="true">{Array.from({ length: n }, (_, j) => <svg key={j} class={`puff ${(i + j) % 2 ? 'r' : 'l'}`} viewBox="0 0 160 130" style={{ top: on ? `${((j + 0.35) / n) * 100}%` : '-8px', '--z': 0.8 + ((j * 37 + i * 13) % 5) * 0.1 }}><Puff d={[[50, 60, 44], [98, 52, 46], [70, 88, 34], [120, 84, 30]]} k={k} l={l} />{i < 5 && (i + j) % 3 === 0 && <g><circle cx="112" cy="70" r="9" fill="#e2503f" /><circle cx="109" cy="67" r="2.500" fill="#fff" opacity=".7" /></g>}</svg>)}</div>;
 }
 /** A hole in the bark. Two eyes come up in it, look to both sides and are gone. */
 function Hole({ i }: { i: number }) {
