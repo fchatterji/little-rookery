@@ -72,7 +72,7 @@ export function Stage(t: Telling) {
   if (w === 11 && scene.at === 6) return <Finale {...t} />;
   // The picture comes a little closer with every line, and leans to the side of the one who speaks.
   const lean = cast.length > 1 ? cast.indexOf(l.who) / (cast.length - 1) - 0.5 : 0;
-  return <main class={`page stage ${W.dark ? 'dark' : ''}`} key={w + '-' + scene.at} style={{ '--near': (1.05 + Math.min(i, 6) * 0.022).toFixed(3), '--side': `${(-lean * 2.6).toFixed(2)}%` }}><Backdrop w={w} class="scene-bg" lit={lit} /><Ambience kind={airIn(w, scene.at)} /><h1 class="sr">{W.name}</h1>
+  return <main class={`page stage ${W.dark ? 'dark' : ''}`} key={w + '-' + scene.at} style={{ '--near': (1.05 + Math.min(i, 6) * 0.022).toFixed(3), '--side': `${(-lean * 2.6).toFixed(2)}%` }}><Backdrop w={w} class="scene-bg" lit={lit} air={airIn(w, scene.at)} /><h1 class="sr">{W.name}</h1>
     <div class="stage-spot"><Spot w={w} i={Math.max(0, scene.at - 1)} lit={scene.at > 0} size="100%" /></div>
     <div class="cast">{cast.map((c, j) => <span key={c} class={`actor ${c === l.who ? 'on' : ''} a-${c}`}><Player who={c} l={l} i={i} at={j} of={cast.length} /><small>{nameOf(c)}</small></span>)}</div>
     <div class="tale" ref={ref}><Say1 l={l} i={i} /><Turn {...{ i, end, done, after }} last={scene.lines.length - 1} go={setI} /></div></main>;
@@ -101,7 +101,7 @@ function Finale({ scene, end = 'The end', done, after }: Telling) {
   }, [k]);
   useEffect(() => { if (k < 3) return; if (calm()) { setWink(true); return; } let off = 0; const T = setInterval(() => { setWink(true); off = window.setTimeout(() => setWink(false), 420); }, 1900); return () => { clearInterval(T); clearTimeout(off); }; }, [k >= 3]);
   const who = (c: string, j: number) => <span key={c} style={{ '--j': j }} class={`fan ${c === l.who && !over ? 'on' : ''} a-${c || 'mine'}`}>{c ? <Actor who={c} mood={k >= 0 ? 'cheer' : undefined} talk={c === l.who && !over} /> : <Bird outfit={p.outfit} round={false} size="100%" mood={k >= 0 ? 'cheer' : 'happy'} />}<Lamp k={j} /></span>;
-  return <main class={`page stage dark finale f${Math.max(-1, k)}`}><Backdrop w={11} class="scene-bg" lit={k >= 0 ? 1 : 0.6} /><Ambience kind="edge" />{k >= 1 && <Ambience kind="lamp" />}<h1 class="sr">{WORLDS[11].name}</h1>
+  return <main class={`page stage dark finale f${Math.max(-1, k)}`}><Backdrop w={11} class="scene-bg" lit={k >= 0 ? 1 : 0.6} />{k >= 1 && <Ambience kind="lamp" />}<h1 class="sr">{WORLDS[11].name}</h1>
     <div class="last-sky" aria-hidden="true">{SISTERS.map(([x, y], j) => <span key={j} class="sister" style={{ left: x + '%', top: y + '%', animationDelay: `${-j * 0.7}s` }}><Glim mood={k > 1 ? 'cheer' : undefined} /></span>)}{STEPS.map(([x, y, s], j) => <i key={j} class="step" style={{ left: x + '%', top: y + '%', '--s': s.toFixed(2), transitionDelay: up ? `${j * 0.09}s` : '0s' }} />)}
       <span ref={star} class="climber" style={up ? { left: GAP[0] + '%', top: GAP[1] + '%' } : { left: '50%', top: '71%' }}><Glim mood={up ? 'cheer' : l.who === 'glim' ? l.mood : undefined} wink={wink} /></span><span class={`goodbye ${k >= 2 ? 'high' : ''}`}><Wisp mood={k >= 2 ? 'cheer' : undefined} /></span>
       <div class="fans back">{BACK.map(who)}</div><div class="fans">{FRONT.map((c, j) => who(c, j + 3))}</div></div>

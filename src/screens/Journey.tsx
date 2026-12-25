@@ -68,7 +68,7 @@ export function World({ w }: { w: number }) {
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><Btn kind="plain" icon="learn" label="Hear the story of this world" href={`#/story/${w}`} /><span class="count">{Math.min(6, cur)} / 6</span></Top>
-      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} /><Ambience kind={airIn(w, cur)} class="in-front" seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
+      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} air={airIn(w, cur)} seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
         <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const on = i < cur, now = i === cur, k = now ? n % 5 : on ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${on ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!on && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${on ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>

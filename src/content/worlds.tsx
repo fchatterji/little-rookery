@@ -2,6 +2,8 @@ import { Fragment, toChildArray, type ComponentChildren, type VNode } from 'prea
 import { useMemo } from 'preact/hooks';
 import { SCENES } from './scenery';
 import { useSeen } from '../ui/motion';
+import { Ambience, airOf } from '../anim/ambience';
+import type { Pt } from '../anim/particles';
 export interface World { id: string; name: string; theme: string; guide: string; dark: boolean; sky: [string, string]; hills: [string, string, string]; spots: { name: string; art: () => ComponentChildren }[] }
 const K = '#22304a', G = '#ffe27a';
 const st = { stroke: K, 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
@@ -110,10 +112,10 @@ export function Spot({ w, i, lit, size = 96 }: { w: number; i: number; lit: bool
   return <span ref={ref} style={{ width: px(size), height: px(size) }} class={`spot-art ${lit ? 'lit' : ''}`} aria-hidden="true">{art}</span>;
 }
 /** The tall painted background of a world. As a background of a page (`scene-bg`) it is alive: things move in it, and it gets lighter when lanterns are lit. */
-export function Backdrop({ w, class: cls = '', lit = 0, live = cls.includes('scene-bg') }: { w: number; class?: string; lit?: number; live?: boolean }) {
+export function Backdrop({ w, class: cls = '', lit = 0, live = cls.includes('scene-bg'), air = airOf(WORLDS[w].id), seats }: { w: number; class?: string; lit?: number; live?: boolean; /** What is in the air, see anim/air.ts. Empty for nothing. */ air?: string; /** Where a butterfly may sit. */ seats?: () => Pt[] }) {
   const W = WORLDS[w], id = 'sky' + w, Sc = SCENES[W.id], ref = useSeen<HTMLDivElement>(), dim = (W.dark ? 0.28 : 0.4) * (1 - lit);
   const sky = <><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={W.sky[0]} /><stop offset=".62" stop-color={W.sky[1]} /></linearGradient></defs><rect x="-440" width="1280" height="960" fill={`url(#${id})`} />{Sc.sky?.()}</>, land = Sc.land();
   if (!live) return <svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice" class={cls} aria-hidden="true">{sky}{land}{dim > 0.01 && <rect x="-440" width="1280" height="960" fill="#1d2b55" opacity={dim} />}</svg>;
   return <div ref={ref} class={`${cls} living ${W.dark ? 'night' : ''}`} aria-hidden="true"><div class="deep-sky"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{sky}</svg><div class="fit">{Sc.far?.()}</div></div>
-    <div class="deep-land"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{land}</svg><div class="fit">{Sc.near?.()}</div></div><i class="dusk" style={{ opacity: dim, visibility: dim > 0.01 ? 'visible' : 'hidden' }} /></div>;
+    <div class="deep-land"><svg viewBox="-400 0 1200 900" preserveAspectRatio="xMidYMid slice">{land}</svg><div class="fit">{Sc.near?.()}</div></div><i class="dusk" style={{ opacity: dim, visibility: dim > 0.01 ? 'visible' : 'hidden' }} />{air && <Ambience kind={air} seats={seats} />}</div>;
 }
