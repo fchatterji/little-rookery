@@ -2,7 +2,7 @@
 // until the canvas is ready, whenever something in it is moved by somebody else, in calm mode, and in browsers that show a canvas in a drawing at the wrong place (Safari).
 // Why: when one part of a drawing turns, a browser works out the styles, the layout and all layers of the whole page again. That was three quarters of the work for every picture.
 import { Painters, type Ink, type List, type Shape } from './brush';
-import { calm } from './loop';
+import { beatBy, calm, tick } from './loop';
 
 const NS = 'http://www.w3.org/2000/svg', AT = [['fill', '#000'], ['stroke', 'none'], ['stroke-width', '1'], ['stroke-linecap', 'butt'], ['stroke-linejoin', 'miter'], ['stroke-dasharray', 'none'], ['fill-opacity', '1'], ['stroke-opacity', '1'], ['fill-rule', 'nonzero']] as const;
 const able = typeof navigator !== 'undefined' && /Chrom(e|ium)\//.test(navigator.userAgent) && typeof ResizeObserver !== 'undefined';
@@ -17,7 +17,9 @@ export function post() {
 function painter() {
   if (worker !== undefined) return; worker = null;
   try { if ('transferControlToOffscreen' in HTMLCanvasElement.prototype && new OffscreenCanvas(1, 1).getContext('2d')) worker = new Worker(new URL('./ink.worker.ts', import.meta.url), { type: 'module' }); } catch { /* the page paints */ }
-  if (worker) { worker.onmessage = (e: MessageEvent<number[]>) => e.data.forEach((id) => waiting.get(id)?.()); worker.onerror = () => { worker = null; for (const i of [...inks]) i.lost(); }; }
+  if (!worker) return; const w = worker;
+  w.onmessage = ({ data }: MessageEvent<number[] | { n: number; t: number }>) => { if (Array.isArray(data)) data.forEach((id) => waiting.get(id)?.()); else tick(data.n, data.t - performance.timeOrigin); };
+  w.onerror = () => { worker = null; beatBy(null); for (const i of [...inks]) i.lost(); }; beatBy((n) => w.postMessage(n));
 }
 const size = able ? new ResizeObserver((all) => { for (const e of all) of.get(e.target)?.fit(); }) : null;
 const of = new WeakMap<Element, InkOf>(), inks = new Set<InkOf>();

@@ -234,6 +234,7 @@ export class Puppet implements Actor {
     const ink = this.ink!; ink.gone = () => { this.ink = null; this.wet(null); this.inkAt = Infinity; }; this.wet(ink); this.draw(false); return true;
   }
   private wet(i: InkOf | null) { for (const p of this.knots) p.no = i ? i.no(p.el) : -1; for (const p of this.lines) p.no = i ? i.line(p.el) : -1; if (!i) { for (const p of this.knots) this.show1(p); for (const p of this.lines) this.line1(p); } }
+  get light() { return this.w < 38 || (!!this.ink?.on && !this.ink.stale && !this.airY); }
   /** Back into the drawing. */
   dry() { const i = this.ink; if (!i) return; this.ink = null; this.wet(null); i.end(); }
   has(key: string) { return this.part.has(key); }
@@ -311,7 +312,9 @@ function direct(dt: number, now: number): boolean {
   for (const p of order) if (cast.has(p) && p.paint(now)) break; post();
   return true;
 }
-function wake() { if (!going && cast.size && !calm()) { tick = 0; going = run(direct); } }
+function wake() { if (!going && cast.size && !calm()) { tick = 0; going = run(direct, light); } }
+/** Nobody writes into the page at the moment. */
+const light = () => { for (const p of cast) if (!p.light) return false; return true; };
 const by = new WeakMap<Element, Puppet>(); let eye: IntersectionObserver | null = null;
 const watch = {
   see(p: Puppet) { if (typeof IntersectionObserver === 'undefined') return; by.set(p.el, p); eye ??= new IntersectionObserver((es) => { for (const e of es) { const q = by.get(e.target); if (!q) continue; q.box(e.boundingClientRect as DOMRect); q.show(e.isIntersecting); } wake(); }, { threshold: 0.05 }); eye.observe(p.el); },
