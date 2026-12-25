@@ -76,6 +76,7 @@ const pulse = (t: number, hz: number) => sin(t * hz * 6.283);
 export const OWN: Record<string, Self> = {
   // Pip and all birds: shakes the feathers into place, and flaps when touched.
   bird: {
+    pose: (g, p) => { if (p.mood === 'think') { g.ar = -152; g.al = -24; } else if (p.mood === 'oops' && g.al < 0) g.al = g.ar = Math.max(-158, g.al * 1.25); else if (p.mood === 'sleep') g.al = g.ar = -16; },
     habit: score(1.9, (t, g) => { const a = on(t, 0, 0.3), k = on(t, 0.3, 0.95), e = on(t, 0.95, 1.4), s = pulse(t, 9); g.sq += -0.07 * a + 0.05 * k + 0.05 * e; g.hy += 3.5 * a - 2 * e; both(g, a ? 10 : k ? 34 + s * 20 : 5, 0.9); g.fan = k; g.lean += s * 2.6 * k; g.hr -= s * 5 * k; g.tail += s * 20 * k; g.ll = g.lr = a || k ? 1 : 0; g.ty += -0.5 * e; g.ck = e; g.el += k * 26 * s; g.er -= k * 26 * s; g.air += 0.03 * k; }),
     poke: score(1.35, (t, g, p, z) => { const T = 0.52, k = on(t, 0.14, 0.14 + T); if (t < 0.14) { g.sq -= 0.2; both(g, 110, 0.9); g.hy += 3; } if (k) { const s = wingbeat(g, t, 6.2, 92, 46); g.Y = 19 * z * arc(t, 0.14, 0.14 + T) + s; g.fl = g.fr = 6; g.sq += 0.05; } else if (t > 0.6 && t < 0.8) { g.sq -= 0.13; both(g, 60, 0.9); } g.wide = 1 + 0.13 * on(t, 0.02, 0.7); smile(g, on(t, 0.1, 1.1), 0.8); g.joy = on(t, 0.75, 1.2); }),
   },

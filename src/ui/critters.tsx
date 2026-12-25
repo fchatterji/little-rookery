@@ -13,7 +13,7 @@ export type Mood = 'happy' | 'think' | 'cheer' | 'oops' | 'sad' | 'sleep';
 export const P = ({ c, o = [60, 92], children }: { c: string; o?: [number, number]; children?: ComponentChildren }) => <g class={c} style={{ transformOrigin: `${o[0]}px ${o[1]}px` }}>{children}</g>;
 export interface Face {
   x: [number, number]; y: number; r?: number; /** White around the pupil: radius. */ white?: number; /** Lines around closed eyes and brows, where the fur is dark. */ line?: string;
-  /** The colour of the lids, left and right. */ skin?: string | [string, string]; /** How far a lid reaches: to the side, up and down. */ lid?: [number, number, number];
+  /** The colour of the lids, left and right. */ skin?: string | [string, string]; /** How far a lid reaches: to the side, up and down, and how low its edge is drawn when that is not the end of it. */ lid?: [number, number, number, number?];
   /** How far above the eye the brow sits. */ brow?: number; /** Brows that are always there. */ brows?: boolean; slit?: boolean; shape?: (x: number, k: number) => ComponentChildren;
   /** Middle, height, half the width and the bend of the mouth. */ mouth?: [number, number, number, number]; /** How far it opens. */ gape?: number; lips?: string; /** A mouth like a cat has. */ omega?: boolean; /** Teeth, or what is between nose and mouth. */ teeth?: () => ComponentChildren; lip?: string; blush?: [number, number, number];
 }
@@ -23,11 +23,11 @@ const blend = (a: string, n: number, b = INK) => '#' + [1, 3, 5].map((i) => Math
 const LR = ['l', 'r'] as const;
 /** Each eye has a lid that comes down over it, and a bow that stands for laughing eyes. */
 export function Eyes({ f }: { f: Face }) {
-  const r = f.r ?? 5, c = f.line ?? INK, w = f.white ?? r * 1.25, [W, U, D] = f.lid ?? [w + 1.6, w + 1.6, w + 1.2];
+  const r = f.r ?? 5, c = f.line ?? INK, w = f.white ?? r * 1.25, [W, U, D, E = D] = f.lid ?? [w + 1.6, w + 1.6, w + 1.2];
   return <>{f.x.map((x, k) => <><P c={`c-eye ${LR[k]}`} o={[x, f.y]}>
     {f.shape ? f.shape(x, k) : f.white && <circle cx={x} cy={f.y} r={f.white} fill="#fff" stroke={INK} stroke-width="2.500" />}
     <P c={`c-pup ${LR[k]}`} o={[x, f.y]}>{f.slit ? <ellipse cx={x} cy={f.y} rx="2.400" ry={r} fill={INK} /> : <circle cx={x} cy={f.y} r={r} fill={INK} />}<circle cx={x + r * 0.3} cy={f.y - r * 0.36} r={f.slit ? 1.2 : r * 0.34} fill="#fff" />{!f.slit && <circle cx={x - r * 0.35} cy={f.y + r * 0.42} r={r * 0.17} fill="#fff" opacity=".85" />}</P></P>
-    <P c={`c-lid ${LR[k]}`} o={[x, f.y - U]}><path d={`M${x - W} ${f.y}C${x - W} ${f.y - U * 1.33} ${x + W} ${f.y - U * 1.33} ${x + W} ${f.y}C${x + W * 0.8} ${f.y + D * 1.33} ${x - W * 0.8} ${f.y + D * 1.33} ${x - W} ${f.y}z`} fill={(typeof f.skin === 'string' ? f.skin : f.skin?.[k]) ?? '#c9b79a'} /><path d={`M${x - W + 0.6} ${f.y}C${x - W * 0.8} ${f.y + D * 1.33} ${x + W * 0.8} ${f.y + D * 1.33} ${x + W - 0.6} ${f.y}`} {...pen(c, 2.8)} /></P>
+    <P c={`c-lid ${LR[k]}`} o={[x, f.y - U]}><path d={`M${x - W} ${f.y}C${x - W} ${f.y - U * 1.33} ${x + W} ${f.y - U * 1.33} ${x + W} ${f.y}C${x + W * 0.8} ${f.y + D * 1.33} ${x - W * 0.8} ${f.y + D * 1.33} ${x - W} ${f.y}z`} fill={(typeof f.skin === 'string' ? f.skin : f.skin?.[k]) ?? '#c9b79a'} /><path d={`M${x - W + 0.6} ${f.y}C${x - W * 0.8} ${f.y + E * 1.33} ${x + W * 0.8} ${f.y + E * 1.33} ${x + W - 0.6} ${f.y}`} {...pen(c, 2.8)} /></P>
     <path class={`c-joy ${LR[k]}`} d={`M${x - w - 0.6} ${f.y + w * 0.45}q${w + 0.6}-${w * 1.9} ${w * 2 + 1.2} 0`} {...pen(c, 3.4)} /></>)}</>;
 }
 export function Brows({ f }: { f: Face }) { const y = f.y - (f.brow ?? (f.white ?? f.r ?? 5) + 5), w = 6; return <>{f.x.map((x, k) => <P c={`c-brow ${LR[k]}`} o={[x, y]}><path d={`M${x - w} ${y + 1}q${w}-4 ${w * 2} 0`} {...pen(f.line ?? INK)} /></P>)}</>; }
@@ -125,7 +125,7 @@ const A: Record<string, Animal> = {
     muz: () => <path d="M53 74h14l-1 24H54z" fill="#eef1f6" />,
     over: () => <P c="c-nose" o={[60, 84]}><path d="M53 81h14l-7 8z" fill={INK} stroke={INK} stroke-linejoin="round" /></P>,
     front: () => <P c="x-howl" o={[46, 24]}><path d="M42 20q-8-8-4-16M34 26q-14-10-8-24M52 14q-4-6 0-11" {...pen('#cdd9f5', 3)} /></P> },
-  owl: { bg: '#f0d6a2', foot: '#f2a530', neck: [60, 78], face: { x: [44, 76], y: 55, r: 6.5, white: 9, brow: 18, skin: '#b58a5f', lid: [14, 15, 13.5], shape: (x) => <circle cx={x - (x < 60 ? 1 : -1)} cy="54" r="14" fill="#fff" /> }, arms: { c: '#5f3f2a', w: 17, x: 25, y: 94, len: 17, tip: '#7a5238' },
+  owl: { bg: '#f0d6a2', foot: '#f2a530', neck: [60, 78], face: { x: [44, 76], y: 55, r: 6.5, white: 9, brow: 18, skin: '#b58a5f', lid: [12.5, 14.5, 13, 6.5], shape: (x) => <circle cx={x - (x < 60 ? 1 : -1)} cy="54" r="14" fill="#fff" /> }, arms: { c: '#5f3f2a', w: 17, x: 25, y: 94, len: 17, tip: '#7a5238' },
     body: () => <path d={tub(22, 'q-4-50 38-50t38 50', 14)} fill="#7a5238" />, belly: () => <><path d={tub(42, 'q0-34 18-34t18 34', 10)} fill="#e8cfa4" /><path d="M48 98l6 5 6-5 6 5 6-5M48 110l6 5 6-5 6 5 6-5" {...pen('#a87a4e', 3)} /></>,
     head: () => <><P c="c-ear l" o={[34, 34]}><path d="M22 52q0-26 2-36 14 4 22 14z" fill="#7a5238" /></P><P c="c-ear r" o={[86, 34]}><path d="M98 52q0-26-2-36-14 4-22 14z" fill="#7a5238" /></P><path d="M22 60q-2-30 38-32 40 2 38 32-6 28-38 28T22 60z" fill="#8f6545" /></>,
     muz: () => <><circle cx="43" cy="54" r="19" fill="#f6e4c0" /><circle cx="77" cy="54" r="19" fill="#f6e4c0" /></>,

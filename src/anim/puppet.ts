@@ -68,7 +68,7 @@ export class Puppet implements Actor {
   /** Which hand does it, 1 is right on the screen, and the direction of what it is about: -1 to 1. */
   side: 1 | -1 = 1; aim = { x: 0, y: 0 }; aimed = false;
   private airY = 0; private fallV = 0; private falling = 0; private roll = 0; private spin = 0; private last = { x: 0, y: 0, r: 0 }; private vel = { x: 0, y: 0, r: 0 }; private phase = 0;
-  private words: { list: Syl[]; end: number } | null = null; private wordT = 0; private hitT = -9; private hitSide: 1 | -1 = 1; private fresh = true; since = 0; whole: boolean;
+  private words: { list: Syl[]; end: number } | null = null; private wordT = 0; private hitT = -9; private hits = 0; private hitSide: 1 | -1 = 1; private fresh = true; since = 0; whole: boolean;
 
   constructor(readonly el: SVGSVGElement, readonly kind: string) {
     this.nature = NATURE[kind] ?? NATURE.bird; const q = this.nature.q;
@@ -158,12 +158,13 @@ export class Puppet implements Actor {
     if (this.clip) { const c = this.clip; c.t += dt * c.speed * (0.55 + 0.45 * w.q); if (c.t >= c.score.d) { this.clip = null; c.done(); this.busy(1.2); } else c.score.f(c.t, g, this, c.size); }
   }
   private pose(g: Pose, m: Mood, t: number, still: boolean) {
-    const e = still ? 0 : 1; g.al = g.ar = this.nature.arms; OWN[this.kind]?.pose?.(g, this);
+    const e = still ? 0 : 1; g.al = g.ar = this.nature.arms;
     if (m === 'think') { g.hr = 6; g.ty = -0.25; g.tx = 0.2; g.lean = 1.5; g.ar = -127 + e * Math.sin(t * 1.3) * 2 + (e && Math.sin(t * 0.7) > 0.55 ? Math.sin(t * 13) * 5 : 0); g.xr = 0.98; g.al = -58; g.xl = 0.86; g.gr = 30; g.bs = 1; g.bl = -0.5; g.br = -4.5; g.tl = 6; g.tr = -8; g.ll = 0.14; g.mw = 0.62; g.mc = 0.15; g.mk = 1; if (still) { g.px = 0.75; g.py = -0.9; } }
     else if (m === 'cheer') { const k = still ? 0.8 : 0.45 + 0.55 * Math.exp(-this.since / 5), b = t * 8.2; g.joy = still || Math.sin(t * 0.8 + this.seed) > -0.35 ? 1 : 0; g.mo = 0.72 + e * Math.sin(b * 0.5) * 0.08; g.mc = 1.15; g.ck = 1; const up = 148 * k + 14 * e * Math.sin(b * 0.5) * k; g.al = up; g.ar = 148 * k - 14 * e * Math.sin(b * 0.5) * k; g.xl = g.xr = 1.02; g.fan = 1; if (e) { g.sq = Math.sin(b) * 0.035 * k; g.lean = Math.sin(b * 0.5) * 3.4 * k; g.hr = -Math.sin(b * 0.5) * 5 * k; g.hy = Math.sin(b + 0.8) * 1.6 * k; g.tail = Math.sin(b * 1.5) * 20 * k; } }
     else if (m === 'oops') { const late = still ? 0.4 : clamp((this.since - 1.1) / 0.8, 0, 1); g.hy = -1.5 + late * 2; g.wide = 1.1 - late * 0.06; g.pup = 0.72 + late * 0.12; g.bs = 1; g.bl = g.br = -4; g.tl = -15; g.tr = 15; g.mw = 0.42 + late * 0.2; g.mc = -0.7; g.mo = 0.42 * (1 - late * 0.75); g.al = g.ar = 20 - late * 150; g.xl = g.xr = 0.7 + late * 0.02; g.el = g.er = 12 * Math.sign(this.nature.ear); g.lean = -1; if (e) g.x = Math.sin(t * 40) * 0.7 * (1 - late); }
     else if (m === 'sad') { g.hy = 4.5; g.ty = 0.55; g.hr = -5; g.sq = -0.025; g.lean = -1; g.al = g.ar = -4; g.xl = g.xr = 0.98; g.el = g.er = 24; g.kl = g.kr = 40; g.tail = -20; g.curl = -30; g.bs = 1; g.bl = g.br = -1; g.tl = -17; g.tr = 17; g.ll = g.lr = 0.2; g.pup = 1.08; g.mw = 0.72; g.mc = -0.75; g.py = 0.55; g.cape = -0.04; }
     else if (m === 'sleep') { const b = Math.sin(t * 1.25); g.ll = g.lr = 1; g.hy = 5 + e * b * 1.2; g.ty = 0.35; g.hr = 9 + e * b * 0.8; g.lean = 1.5; g.el = g.er = 12; g.kl = g.kr = 18; g.mw = 0.4; g.mc = -0.2; g.mo = 0.12 + (e ? Math.max(0, b) * 0.2 : 0.1); g.al = g.ar = -34; g.xl = g.xr = 0.8; }
+    OWN[this.kind]?.pose?.(g, this);
   }
   /** Breath, weight, eyes. This never stops. */
   private live(g: Pose, dt: number, m: Mood) {
@@ -180,9 +181,9 @@ export class Puppet implements Actor {
   private dart(to: Pt) { const d = Math.hypot(to.x - this.eye.x, to.y - this.eye.y); this.eye = to; this.eyeT = this.t; if (d > 0.75 && Math.random() < 0.65) this.blink(); }
   private speak(g: Pose, dt: number) {
     const v = this.words!, was = this.wordT, t = (this.wordT += dt); if (t > v.end) { this.wordT = 0; return; }
-    for (const y of v.list) { if (y.at > t) break; if (t < y.at + y.d) { g.mo = Math.max(0, Math.sin(((t - y.at) / y.d) * Math.PI)) ** 0.6 * y.open * 0.78; g.mw *= y.wide; } if (y.hit && was <= y.at && t > y.at) { this.hitT = this.t; this.hitSide = Math.random() < 0.7 ? (-this.hitSide as 1 | -1) : this.hitSide; } }
-    const h = this.t - this.hitT, k = on(h, 0, 0.16), a = on(h, 0, 0.62); g.joy = this.mood === 'cheer' && Math.sin(this.t) > 0 ? 1 : 0; g.ty += k * 0.55 - on(h, -0.01, 0.05) * 0.4; g.hy += k * 2.6; g.bl -= a * 2.4; g.br -= a * 2.4; g.hr += a * this.hitSide * 3.4 + Math.sin(this.t * 2.2) * 1.2; g.tx += Math.sin(this.t * 1.1 + 1) * 0.12; g.wide += a * 0.05;
-    if (this.mood !== 'think' && this.mood !== 'cheer' && !this.clip) { const s = this.hitSide > 0 ? 'ar' : 'al', x = this.hitSide > 0 ? 'xr' : 'xl'; g[s] += a * (48 + Math.sin(h * 11) * 9); g[x] += a * -0.14; g.fan += a * 0.8; }
+    for (const y of v.list) { if (y.at > t) break; if (t < y.at + y.d) { g.mo = Math.max(0, Math.sin(((t - y.at) / y.d) * Math.PI)) ** 0.6 * y.open * 0.78; g.mw *= y.wide; } if (y.hit && was <= y.at && t > y.at) { this.hitT = this.t; this.hits++; this.hitSide = Math.random() < 0.7 ? (-this.hitSide as 1 | -1) : this.hitSide; } }
+    const h = this.t - this.hitT, k = on(h, 0, 0.16), a = on(h, 0, 0.7); g.joy = this.mood === 'cheer' && Math.sin(this.t) > 0 ? 1 : 0; g.ty += k * 0.55 - on(h, -0.01, 0.05) * 0.4; g.hy += k * 2.6; g.bl -= a * 2.4; g.br -= a * 2.4; g.hr += a * this.hitSide * 3.4 + Math.sin(this.t * 2.2) * 1.2; g.tx += Math.sin(this.t * 1.1 + 1) * 0.12; g.wide += a * 0.05;
+    if (this.hits % 2 && this.mood !== 'think' && this.mood !== 'cheer' && !this.clip) { const s = this.hitSide > 0 ? 'ar' : 'al', x = this.hitSide > 0 ? 'xr' : 'xl'; g[s] += a * (48 + Math.sin(h * 11) * 9); g[x] += a * -0.14; g.fan += a * 0.8; }
   }
   /** On the way: steps or wing beats that belong to the body and are not only drawn on it. */
   private go(g: Pose, dt: number) {
@@ -231,7 +232,7 @@ export class Puppet implements Actor {
       put('c-brow ' + c, `translate(0,${f((c === 'l' ? s.bl.x : s.br.x) + lid * 1.4)}px) rotate(${a(c === 'l' ? s.tl.x : s.tr.x)}deg)`, w.brows ? 1 : k(clamp(s.bs.x, 0, 1))); put('c-whisk ' + c, `rotate(${a(z * (s.el.x * 0.25 + s.mo.x * 9))}deg)`);
     }
     if (this.part.has('c-eye')) { const lid = this.shut(); put('c-eye', `scale(${k(s.wide.x)},${k(s.wide.x * (1 - 0.93 * Math.max(lid, s.ll.x)))})`); put('c-pup', `translate(${f(s.px.x * w.eye[0])}px,${f(s.py.x * w.eye[1])}px)`); }
-    const mo = clamp(s.mo.x, 0, 1.3), ck = s.ck.x + mo * 0.3; put('c-cheek', `translate(0,${f(-ck * 1.6)}px) scale(${k(1 + ck * 0.07)})`); put('c-low', `translate(0,${f(mo * 13.5)}px) scale(${k(1 - mo * 0.14)},${k(1 - mo * 0.3)})`); put('c-gape', `scale(${k(1 - mo * 0.08)},${k(0.35 + mo * 0.95)})`, mo > 0.05 ? 1 : 0); put('c-beard', `translate(0,${f(mo * 5)}px)`); put('c-open', `scale(1,${k(mo)})`, mo > 0.08 ? 1 : 0); this.mouth(mo); put('x-tongue', `scale(1,${k(clamp(0.92 + s.sp.x, 0, 1.5))})`, mo < 0.12 && s.mc.x > 0.6 && !this.joy ? 1 : 0); put('c-lash', '', this.joy || this.mood === 'sleep' ? 0 : 1);
+    const mo = clamp(s.mo.x, 0, 1.3), ck = s.ck.x + mo * 0.3; put('c-cheek', `translate(0,${f(-ck * 1.6)}px) scale(${k(1 + ck * 0.07)})`); put('c-low', `translate(0,${f(mo * 13.5)}px) scale(${k(1 - mo * 0.14)},${k(1 - mo * 0.3)})`); put('c-gape', `scale(${k(1 - mo * 0.08)},${k(0.35 + mo * 0.95)})`, mo > 0.05 ? 1 : 0); put('c-beard', `translate(0,${f(mo * 5)}px)`); put('c-open', `scale(1,${k(mo)})`, mo > 0.08 ? 1 : 0); this.mouth(mo); put('x-tongue', `scale(1,${k(clamp(0.92 + s.sp.x, 0, 1.5))})`, mo < 0.12 && s.mc.x > 0.6 && !this.joy && !this.words ? 1 : 0); put('c-lash', '', this.joy || this.mood === 'sleep' ? 0 : 1);
     const tail = this.rope.get('c-tail'); if (tail) this.bend(tail, s.tail.x, s.curl.x - w.tail, 0, 0, f); else put('c-tail', `rotate(${a(s.tail.x * 0.7)}deg)`);
     put('c-crest', `rotate(${a((s.er.x - s.el.x) * 0.55)}deg) scale(1,${k(1 - clamp((s.el.x + s.er.x) * 0.006, -0.25, 0.3))})`); put('c-hat', `translate(${f(tx * 1.2)}px,${f(s.hup.x)}px) rotate(${a(s.hat.x)}deg)`); put('c-plume', `rotate(${a(s.hat.x * 2.6 + s.el.x * 0.5)}deg)`); put('c-dang', `rotate(${a(s.dang.x)}deg)`); const cape = s.cape.x; put('c-cape', `scale(${k(1 + cape * 0.5)},${k(1 - cape * 0.6)}) skewX(${a(clamp(s.dang.x * 0.35, -12, 12))}deg)`);
     OWN[this.kind]?.draw?.(this, f, a, k);
