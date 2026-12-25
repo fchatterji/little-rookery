@@ -62,7 +62,7 @@ const shades = (z: number[], base = 0.16): Keyframe[] => z.map((v) => ({ transfo
 
 /** One piece goes from one place to another, in its own way. */
 export function trip(k: number, from: XY, to: XY, o: Wish): Trip {
-  const d: XY = [to[0] - from[0], to[1] - from[1]], far = Math.hypot(...d), sx = Math.abs(d[0]) < 0.2 ? 0 : Math.sign(d[0]), hold = o.prey ? 38 + 8 * (o.prey & 7) + (o.grand ? 90 : 0) : 0;
+  const d: XY = [to[0] - from[0], to[1] - from[1]], far = Math.max(0.05, Math.hypot(...d)), sx = Math.abs(d[0]) < 0.2 ? 0 : Math.sign(d[0]), hold = o.prey ? 38 + 8 * (o.prey & 7) + (o.grand ? 90 : 0) : 0;
   const done = (land: number, a: Omit<Act, 'all'>, x: Partial<Trip> = {}): Trip => { const all = land + 340, A: Act = { all, start: o.start, ...a }, zs = film(all, (t) => A.z?.(t) ?? 0); return { land, hit: land, hold, all, path: film(all, (t) => ({ transform: place([from[0] + d[0] * (A.p?.(t) ?? 1), from[1] + d[1] * (A.p?.(t) ?? 1)]) })), body: act(d, A), shade: shades(zs), touch: [land], ...x }; };
   if (o.drop) { // It falls out of the hand, and turns upright while it falls.
     const s = o.drop.pose, h0 = -s.y, T = 118, swing = new Spring(s.r, 3.4, 0.36), hit = o.prey ? 96 : T, top = 26, down = hit + hold + 62; swing.v = o.drop.swing; swing.to = 0; const rs = film(T * 5, () => swing.step(PIC / 1000)), r = (t: number) => rs[Math.min(rs.length - 1, Math.round(t / PIC))] * (1 - seg(t, 300, 430));
@@ -75,7 +75,7 @@ export function trip(k: number, from: XY, to: XY, o: Wish): Trip {
   // Whoever is watched takes a breath first: it crouches, or leans back. A piece in the child's hand is up already.
   const W = o.own ? 0 : 62 + (o.grand ? 90 : 0), base = (o.own ? 165 + 22 * far : 225 + 30 * far) + (o.grand ? 110 : 0), back = o.own ? 0 : 0.075 / Math.max(1, far), go = (t: number, T: number, a: number, b: number) => (t < W ? -back * seg(t, 0, W) : lerp(-back, 1, slide((t - W) / (T - W), a, b))), crouch = (n: number) => (t: number) => W && -n * seg(t, 0, W) * (1 - seg(t, W, W + 30));
   if (o.prey) {
-    const how = HOW[k], R = { poke: 0.52, stamp: 0, slash: 0.4, ram: 0.62, whirl: 0.5, shove: 0.6 }[how], c = (far - R) / far, H = how === 'stamp' ? base + 45 : how === 'shove' ? base + 50 : base * (0.72 + 0.28 * c) + 12, push = how === 'shove' ? 70 : 0, E = how === 'slash' ? 130 : how === 'stamp' ? 62 : 95, land = H + hold + push + E;
+    const how = HOW[k], R = { poke: 0.52, stamp: 0, slash: 0.4, ram: 0.62, whirl: 0.5, shove: 0.6 }[how], c = Math.max(0, far - R) / far, H = how === 'stamp' ? base + 45 : how === 'shove' ? base + 50 : base * (0.72 + 0.28 * c) + 12, push = how === 'shove' ? 70 : 0, E = how === 'slash' ? 130 : how === 'stamp' ? 62 : 95, land = H + hold + push + E;
     if (how === 'stamp') { const top = 34; return done(land, { p: (t) => go(t, H, 0.14, 0.1), z: (t) => (t < H ? top * clamp((t - W) / (H - W), 0, 1) + 74 * arc(t, W, H) : t < H + hold ? top : top * (1 - Math.min(1, (t - H - hold) / E) ** 2)), turn: leap(sx, W, H), spin: twirl(sx, W, H), stretch: crouch(0.16), thuds: [[H, 6], [land, THUD[2]]], lean: 4 }, { hit: H }); }
     const p = (t: number) => (t < H ? c * go(t, H, how === 'ram' ? 0.75 : 0.5, 0) : t < H + hold ? c + (0.05 / far) * seg(t, H, H + hold) : t < H + hold + push ? lerp(c + 0.05 / far, c + 0.3 / far, seg(t, H + hold, H + hold + push)) : lerp(c + (push ? 0.3 : 0.05) / far, 1, slide((t - H - hold - push) / E, 0.05, 0.85)));
     // In the hold it stands in the middle of its blow, so that the eye can read it.

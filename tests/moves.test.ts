@@ -14,6 +14,8 @@ for (const k of [1, 2, 3, 4, 5, 6]) for (const [dx, dy] of WAYS[k]) for (const o
   // Character comes from the curve, not from more milliseconds (docs/PACING.md).
   if (!grand) ok(t.hit <= (own ? 165 + 22 * far + 130 : 225 + 30 * far + 130) * 1.1, 'takes too long', k, far.toFixed(1), own, t.hit);
 }
+// A quick child moves a piece that is still on its way: it may stand anywhere, also right on the square it goes to.
+for (const k of [1, 2, 3, 4, 5, 6]) for (const at of [[4, 3], [4.02, 3], [3.9, 3.1], [4.3, 3.4]] as XY[]) for (const own of [true, false]) for (const prey of [undefined, 1, 5]) for (const plain of [true, false]) { const t = trip(k, at, [4, 3], { own, prey, plain }); ok(t.all > 0 && t.hit > 0 && t.land >= t.hit && t.all < 1600, 'has no time', k, at, own, prey, t.all, t.hit); whole(t, at, [4, 3], true, 'on its way', k, at, own, prey ?? ''); }
 const held = { x: 0, y: -26, r: 24, w: 1.42, h: 1.45 };
 for (const k of [1, 2, 3, 4, 5, 6]) for (const at of [[4.3, 2.6], [3.6, 3.4], [4, 3]] as XY[]) for (const prey of [undefined, 3]) whole(trip(k, at, [4, 3], { own: true, prey, drop: { pose: held, swing: -160 } }), at, [4, 3], true, 'let go', k, at);
 for (const at of [[4.3, 2.6], [-1.5, 9], [3.01, 3], [3, 3]] as XY[]) for (const no of [true, false]) whole(snap(at, [3, 3], held, 90, 2, no), at, [3, 3], true, 'pulled back', at, no);
