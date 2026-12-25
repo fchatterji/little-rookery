@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { WORLDS, Spot, Backdrop } from '../content/worlds';
 import '../content/worlds2';
@@ -6,7 +7,9 @@ import { TRICK, GROUPS } from '../content/tricks';
 import { BOTS, botById } from '../content/bots';
 import { Btn, Pip, Bar, Top, Stars, Confetti, Loading, Trouble, Say, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
-import { Bird, Critter, PIP } from '../ui/critters';
+import { Bird, Critter, PIP, type Mood } from '../ui/critters';
+import { Perches } from '../ui/nest';
+import { calm } from '../ui/motion';
 import { Solver } from '../ui/Solver';
 import { RiddleView, Friend } from '../ui/Riddle';
 import { KINDS, RIDDLES, type RiddleKind } from '../core/riddles';
@@ -131,8 +134,14 @@ export function Race() {
   if (!on) return <main class="page"><Top title="Puzzle race" back="#/puzzles" /><Pip text="Solve more puzzles than your rival in two minutes! Wrong moves cost you time, so look carefully." /><h2 class="sub">Choose a rival</h2><div class="bot-row">{BOTS.map((x) => <button type="button" key={x.id} class={x.level === rival ? 'on' : ''} aria-pressed={x.level === rival} onClick={() => { setRival(x.level); sfx('tap'); }}><Critter kind={x.animal} size={72} /><b>{x.name}</b></button>)}</div><div class="row center"><Btn big kind="gold" icon="bolt" onClick={() => { setRound(round + 1); setOn(true); }}>Race {b.name}!</Btn></div></main>;
   return <RaceRun key={round} b={rival} quit={() => setOn(false)} again={() => setRound(round + 1)} />;
 }
+/** One lane of the race. Every puzzle that is solved is a hop towards the chequered line. */
+function Lane({ v, max, label, who }: { v: number; max: number; label: string; who: (mood: Mood) => ComponentChildren }) {
+  const run = useRef<HTMLSpanElement>(null), was = useRef(v), [glad, setGlad] = useState(false);
+  useEffect(() => { if (v <= was.current) return; was.current = v; setGlad(true); if (!calm()) run.current?.firstElementChild?.animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotate(9deg)', offset: 0.32 }, { transform: 'translateY(2px) scale(1.08, .9)', offset: 0.62 }, { transform: 'none' }], { duration: 560, easing: 'ease-out' }); const t = setTimeout(() => setGlad(false), 1300); return () => clearTimeout(t); }, [v]);
+  return <div class="lane" role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={max}><i class="line" /><span class="runner" ref={run} style={{ '--at': v / max }}><span>{who(glad ? 'cheer' : 'happy')}</span></span><b key={v}>{v}</b></div>;
+}
 function RaceRun({ b, quit, again }: { b: number; quit: () => void; again: () => void }) {
-  const bot = BOTS[b - 1], p = useMe(); const [left, setLeft] = useState(RACE), [mine, setMine] = useState(0), [theirs, setTheirs] = useState(0), [z, setZ] = useState<Puzzle | null>(null), [cd, setCd] = useState(3), [bad, setBad] = useState(false); const t0 = useRef(0), used = useRef<string[]>([]), past = useRef<string[]>([]); const over = left <= 0; const saved = useRef(false), lost = useRef<Puzzle[]>([]), [slow, setSlow] = useState(false);
+  const bot = BOTS[b - 1], p = useMe(); const [left, setLeft] = useState(RACE), [mine, setMine] = useState(0), [theirs, setTheirs] = useState(0), [z, setZ] = useState<Puzzle | null>(null), [cd, setCd] = useState(3), [bad, setBad] = useState(false); const t0 = useRef(0), used = useRef<string[]>([]), past = useRef<string[]>([]); const over = left <= 0, goal = Math.max(16, mine, theirs); const saved = useRef(false), lost = useRef<Puzzle[]>([]), [slow, setSlow] = useState(false);
   const pace = useRef(Array.from({ length: 60 }, () => raceSecs(b) * (0.65 + Math.random() * 0.7)));
   const load = async (n: number) => { try { const x = await pickPuzzle(raceAim(me().rating, n), [...used.current, ...me().seen.slice(-60)], { spread: 70, past: past.current }); used.current.push(x.id); past.current.push(kindOf(x)); setZ(x); } catch { setBad(true); } };
   useEffect(() => { if (cd === 0) return; const t = setTimeout(() => { setCd(cd - 1); sfx('tap'); if (cd === 1) { t0.current = Date.now(); void load(0); } }, 800); return () => clearTimeout(t); }, [cd]);
@@ -140,10 +149,10 @@ function RaceRun({ b, quit, again }: { b: number; quit: () => void; again: () =>
   useEffect(() => { if (!over || saved.current) return; saved.current = true; const won = mine > theirs; sfx(won ? 'win' : 'lose'); update((q) => { q.bestRace = Math.max(q.bestRace, mine); if (won) q.raceWins++; log(q, 'training'); reward(q, Math.min(5, Math.ceil(mine / 3)) + (won ? 2 : 0), won ? 4 : 1, won ? 'You won the race!' : ''); }); }, [over]);
   if (bad) return <Trouble again={quit} />;
   if (slow) return <Slowly zs={lost.current.slice(0, 5)} done={() => setSlow(false)} />;
-  if (over) return <main class="page finish"><Say text={mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time. Try again!`} />{mine > theirs && <Confetti />}<div class="versus"><Bird outfit={p.outfit} size={120} mood={mine >= theirs ? 'cheer' : 'happy'} /><b>{mine} : {theirs}</b><Critter kind={bot.animal} size={120} /></div><h1>{mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time`}</h1><p>{mine > theirs ? `"${bot.say.lose}"` : `"${bot.say.win}"`}</p>{mine > 0 && mine >= p.bestRace && <p class="found">That is your best race so far!</p>}<div class="row center"><Btn big kind="gold" onClick={again}>Race again</Btn>{!!lost.current.length && <Btn big kind="soft" icon="eye" onClick={() => setSlow(true)}>{lost.current.length === 1 ? 'Look at the one that got away' : `Look at ${Math.min(5, lost.current.length)} that got away`}</Btn>}<Btn big kind="soft" onClick={quit}>Change rival</Btn></div></main>;
+  if (over) return <main class="page finish"><Say text={mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time. Try again!`} />{mine > theirs && <Confetti />}<Perches won={Math.sign(mine - theirs)} outfit={p.outfit} kind={bot.animal} me={mine >= theirs ? 'cheer' : 'happy'} them={mine > theirs ? 'happy' : 'cheer'} /><b class="tally-big">{mine} : {theirs}</b><h1>{mine > theirs ? 'You won the race!' : mine === theirs ? 'A tie!' : `${bot.name} was faster this time`}</h1><p>{mine > theirs ? `"${bot.say.lose}"` : `"${bot.say.win}"`}</p>{mine > 0 && mine >= p.bestRace && <p class="found">That is your best race so far!</p>}<div class="row center"><Btn big kind="gold" onClick={again}>Race again</Btn>{!!lost.current.length && <Btn big kind="soft" icon="eye" onClick={() => setSlow(true)}>{lost.current.length === 1 ? 'Look at the one that got away' : `Look at ${Math.min(5, lost.current.length)} that got away`}</Btn>}<Btn big kind="soft" onClick={quit}>Change rival</Btn></div></main>;
   return <main class="page game"><Top title="Puzzle race" onBack={quit}><span class={`count ${left < 15 ? 'hurry' : ''}`} role="timer"><Icon n="clock" size={18} /> {Math.floor(left / 60)}:{String(Math.floor(left % 60)).padStart(2, '0')}</span></Top>
-    <div class="race"><span><Bird outfit={p.outfit} size={40} /><Bar v={mine} max={Math.max(16, mine, theirs)} color="#2f9488" label="Your score" /><b>{mine}</b></span><span><Critter kind={bot.animal} size={40} /><Bar v={theirs} max={Math.max(16, mine, theirs)} color="#ef6351" label="Rival score" /><b>{theirs}</b></span></div>
-    {cd > 0 ? <div class="countdown" aria-live="assertive">{cd}</div> : z ? <Solver key={z.id} p={z} fast onDone={(r) => { const good = r.mistakes === 0; if (good) setMine((m) => m + 1); else lost.current.push(z); void load(mine + (good ? 1 : 0)); }} /> : <Loading />}</main>;
+    <div class="race"><Lane v={mine} max={goal} label="Your score" who={(m) => <Bird outfit={p.outfit} round={false} size={46} mood={m} />} /><Lane v={theirs} max={goal} label="Rival score" who={(m) => <Critter kind={bot.animal} size={44} bare mood={m} />} /></div>
+    {cd > 0 ? <div class="countdown"><Bird outfit={p.outfit} size="100%" mood={cd > 1 ? 'happy' : 'cheer'} /><div key={cd} aria-live="assertive"><b>{cd}</b><small>{['', 'Go!', 'Steady', 'Ready'][cd]}</small></div><Critter kind={bot.animal} size="100%" mood={cd > 1 ? 'happy' : 'cheer'} /></div> : z ? <Solver key={z.id} p={z} fast onDone={(r) => { const good = r.mistakes === 0; if (good) setMine((m) => m + 1); else lost.current.push(z); void load(mine + (good ? 1 : 0)); }} /> : <Loading />}</main>;
 }
 /** The way to the next resting place, and where the best run ended. */
 function Way({ n, best }: { n: number; best: number }) {

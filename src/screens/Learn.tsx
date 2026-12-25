@@ -42,7 +42,7 @@ export function Learn() {
     <main class="page"><Top title="Lessons" read />
       {next && <a class="hero learn" href={`#/lesson/${next.id}`}><Chalk /><div><small>{p.place?.id === next.id ? 'Carry on' : 'Next lesson'}</small><h2>{next.name}</h2><p>{next.about}</p><span class="btn gold"><span>{p.place?.id === next.id ? 'Carry on' : 'Start'}</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
       {test >= 0 && <a class="hero learn" href={`#/test/${RANKS[test].id}`}><Chalk /><div><small>All lessons done</small><h2>{RANKS[test].name} test</h2><p>Show what you can do!</p><span class="btn gold"><span>Start</span></span></div><Bird outfit={p.outfit} round={false} size={130} mood="cheer" /></a>}
-      {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={`${LESSONS.filter((l) => l.page && p.lessons[l.id]).length} pages`} /></div>}
+      {Object.keys(p.lessons).length > 0 && <div class="cards"><Card to="#/warmup" icon="fire" c="#ef6351" t="Warm-up" d={p.warmDay === today() ? 'Done for today' : 'Five quick questions from your lessons'} done={p.warmDay === today()} /><Card to="#/notebook" icon="pencil" c="#7d4fb0" t="My notebook" d={((n) => `${n} page${n === 1 ? '' : 's'}`)(LESSONS.filter((l) => l.page && p.lessons[l.id]).length)} /></div>}
       <div class="ranks">
         {RANKS.map((r, i) => {
           const ok = rankOpen(p, i), done = count(p, r.lessons), left = r.lessons.length - done, on = open === i;

@@ -177,7 +177,10 @@ export function mergeNotes(list: Note[]): Note[] {
   const big = B.length ? [{ kind: 'badge' as const, text: B.length > 3 ? `${B[0].text}, ${B[1].text} and ${B.length - 2} more` : B.map((t) => t.text).join(', '), gems: sum(B, 'gems'), badges: B.flatMap((t) => t.badges ?? []) }] : [];
   return [...small, ...big, ...of('level').slice(-1)];
 }
-export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, 0); }
+let calmTill = 0;
+/** The end of a game is a big moment of its own. What was earned with it is told a little later. */
+export const holdNotes = (ms: number) => { calmTill = Date.now() + ms; };
+export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, Math.max(0, calmTill - Date.now())); }
 const shown = new Set<number>();
 function show() {
   for (const x of upNow()) if (!shown.has(x.id)) {
