@@ -77,7 +77,7 @@ export function Solver({ p, onDone, fast, once, title, side, noHint }: { noHint?
   const text = tour !== null ? s?.say ?? `Here it was your turn. ${title ?? goalOf(p)}` : msg || turn;
   return (
     <div class="duo solver">
-      <Board fen={shown.fen} flip={me === 1} can={st.phase === 'think' ? me : null} onMove={move} last={tour === null ? ghost ?? st.last : shown.last} arrows={tour !== null ? s?.arrows ?? [] : arrow} marks={spot} label="Puzzle board" />
+      <Board fen={shown.fen} flip={me === 1} can={st.phase === 'think' ? me : null} onMove={move} last={tour === null ? ghost ?? st.last : shown.last} arrows={tour !== null ? s?.arrows ?? [] : arrow} marks={spot} solved={st.phase === 'done' ? (tally.current.mistakes || tally.current.hints ? 'helped' : 'clean') : null} label="Puzzle board" />
       <div class="side">
         {!fast && <Pip text={text} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' ? 'oops' : 'think'} />}
         {!fast && st.phase === 'think' && msg && <p class="q">{turn}</p>}
