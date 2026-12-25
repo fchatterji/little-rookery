@@ -23,14 +23,16 @@ export { Friend } from './Friend';
 
 const helps = (level: number) => level < 9;
 export function Play() {
-  const p = useMe(), s = suggested(p), c = p.current, pawns = pawnsFirst(p), waiting = p.mine.filter((x) => !x.done).length, met = OPENINGS.filter((x) => x.id in p.opens).length; const [line] = useState(() => s.voice[hello(p, s)][0].replace('{n}', p.name));
+  const p = useMe(), s = suggested(p), c = p.current, pawns = pawnsFirst(p), waiting = p.mine.filter((x) => !x.done).length, met = OPENINGS.filter((x) => x.id in p.opens).length;
+  /** One friend the child has played with but never visited. More flags than this would only be noise. */
+  const last = p.games.find((g) => !p.friends[g.bot])?.bot, shy = last ? botById(last) : [...BOTS].reverse().find((b) => p.bots[b.id] && !p.friends[b.id]); const [line] = useState(() => s.voice[hello(p, s)][0].replace('{n}', p.name));
   return (
     <main class="page"><Top title="Play" read />
       {c ? <a class="hero resume" href="#/game"><div><small>Game in progress</small><h2>You against {botById(c.bot).name}</h2><p>{dareById(c.dare)?.name ?? modeById(c.variant).name}, move {Math.floor(c.moves.length / 2) + 1}</p><span class="btn gold"><span>Carry on</span></span></div><Critter kind={botById(c.bot).animal} size={130} /></a>
         : <section class="hero challenge"><div><small>{pawns ? 'A pawn race against' : 'Your next friend'}</small><h2>{s.name}</h2><p class="quote">{line}</p><div class="row"><Btn kind="gold" big onClick={() => begin({ bot: s.id, mode: pawns ? 'pawnrace' : 'chess', me: 0, coach: helps(s.level) })}>Play!</Btn><a class="other" href={`#/setup/${s.id}`} onClick={() => sfx('tap')}>Choose how</a></div></div><Critter kind={s.animal} size={130} /></section>}
       <h2 class="sub">Choose who to play</h2>
       <div class="bots">{BOTS.map((b) => { const [w, l, d] = p.bots[b.id] ?? [0, 0, 0]; return (
-        <a key={b.id} class={`bot ${b.id === s.id ? 'next' : ''}`} href={`#/friend/${b.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size="100%" /><b>{b.name}</b><small>Level {b.level}</small>{w + l + d > 0 && <Tokens bot={b.id} size={19} />}{w > 0 && <span class="beat" title="Beaten"><Icon n="crown" size={18} /></span>}{b.id === s.id ? <span class="flagn">Try me</span> : w + l + d > 0 && news(p, b.id) >= 0 && <span class="flagn tells">New tale</span>}</a>); })}</div>
+        <a key={b.id} class={`bot ${b.id === s.id ? 'next' : ''}`} href={`#/friend/${b.id}`} onClick={() => sfx('tap')}><Critter kind={b.animal} size="100%" /><b>{b.name}</b><small>Level {b.level}</small>{w + l + d > 0 && <Tokens bot={b.id} size={19} />}{w > 0 && <span class="beat" title="Beaten"><Icon n="crown" size={18} /></span>}{b.id === s.id ? <span class="flagn">Try me</span> : w + l + d > 0 && news(p, b.id) >= 0 && (p.friends[b.id] || b === shy) && <span class="flagn tells">New tale</span>}</a>); })}</div>
       <h2 class="sub">Other games <small>with other rules</small></h2>
       <div class="mtiles">{MODES.slice(1).filter((m) => !m.fun).map((m) => <a key={m.id} href={`#/setup/${s.id}/${m.id}`} onClick={() => sfx('tap')}><Mini fen={m.win.fen} /><b>{m.name}</b></a>)}</div>
       <h2 class="sub">A head start <small>dare a stronger friend</small></h2>
