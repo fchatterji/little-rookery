@@ -1,11 +1,11 @@
 /** Restless fingers on the free board: taps, drags, drops outside, a second finger, steps back and forward and a turned board, all of it while pieces are still on their way.
-    Afterwards every piece stands on the square where the position has it, and nothing is left over from any movement. URL=... CHROME=... npx tsx tests/board.e2e.ts [rounds] */
+    Afterwards every piece stands on the square where the position has it, and nothing is left over from any movement. URL=... CHROME=... [CALM=1] [SEED=n] npx tsx tests/board.e2e.ts [rounds] */
 import { chromium, type Page } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../src/core/chess';
 const URL_ = process.env.URL ?? 'http://localhost:4173/little-rookery/', ROUNDS = Number(process.argv[2] ?? 6); let seed = Number(process.env.SEED ?? 7);
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)], sq = () => 'abcdefgh'[Math.floor(rnd() * 8)] + (1 + Math.floor(rnd() * 8));
-const b = await chromium.launch({ executablePath: process.env.CHROME }), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }); let failed = 0;
+const b = await chromium.launch({ executablePath: process.env.CHROME }), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: process.env.CALM ? 'reduce' : 'no-preference' }); let failed = 0;
 const save = JSON.parse(readFileSync('tests/old-saves.json', 'utf8')).older; save.active = save.profiles[0].id; await c.addInitScript((s) => localStorage.getItem('little-rookery') || localStorage.setItem('little-rookery', s), JSON.stringify(save));
 const p = await c.newPage(), broke: string[] = []; p.on('pageerror', (x) => broke.push(x.message));
 /** What is on the screen, read from where the pieces are drawn, and what should be there. */
