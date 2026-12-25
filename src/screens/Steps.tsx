@@ -12,7 +12,7 @@ import { Side, useLanded, useWish } from '../ui/stage';
 import { Solver, moveSound } from '../ui/Solver';
 import { Chess, START, gameEnd, mTo, mPromo, sqOf, pieceFromChar, type Color } from '../core/chess';
 import { tapAnswer, placeAnswer, placed, readGame } from '../core/steps';
-import { whyNot } from '../core/explain';
+import { whyNot, whyRight } from '../core/explain';
 import { think } from '../core/brain';
 import { lessonSetFor } from '../core/library';
 import { demoStarts, DEMO_STEP, DEMO_REST, REPLY, LOOK, LAND, answerMs } from '../core/pace';
@@ -40,19 +40,21 @@ export function StepView(q: { s: Step; next: () => void; slip: () => void; back?
 type V<K extends Step['t']> = { s: Extract<Step, { t: K }>; next: () => void; slip: () => void; back?: () => void };
 
 /** Text with a picture. A demo plays again when a slow reader has finished, then the picture that goes with the text comes back. */
-export function Say({ s, next, back }: Omit<V<'say'>, 'slip'>) {
+export function Say({ s, next, back, trick }: Omit<V<'say'>, 'slip'> & { trick?: boolean }) {
   const [fen, setFen] = useState(s.fen ?? null), [last, setLast] = useState<string | null>(null), [n, setN] = useState(0);
+  // The move that makes a trick work stands a little longer, with arrows to what it attacks.
+  const hit = useMemo(() => { if (!trick || !s.fen || !s.demo) return null; const w = whyRight(new Chess(s.fen), s.demo), u = w && s.demo[w.at], arrows = w && w.at + 1 < s.demo.length ? (w.arrows ?? []).filter((a) => a.endsWith(':good') && a.slice(0, 2) !== u!.slice(0, 2)) : []; return arrows.length ? { at: w!.at, u: u!, arrows } : null; }, []);
   useEffect(() => {
     if (!s.demo || !s.fen) return; const T: number[] = [], start = () => { setFen(s.fen!); setLast(null); }; start();
     const calm = player()?.set.calm || matchMedia('(prefers-reduced-motion: reduce)').matches, at = n ? [500] : demoStarts(s.text, s.demo.length, calm);
     at.forEach((t, j) => {
-      const g = new Chess(s.fen!); s.demo!.forEach((m, k) => T.push(window.setTimeout(() => { g.turn = (g.b[sqOf(m)] >> 3) as Color; g.play(m); moveSound(g); setFen(g.fen()); setLast(m); }, t + k * DEMO_STEP)));
-      if (j < at.length - 1 || s.arrows || s.marks) T.push(window.setTimeout(start, t + (s.demo!.length - 1) * DEMO_STEP + DEMO_REST));
+      const g = new Chess(s.fen!); s.demo!.forEach((m, k) => T.push(window.setTimeout(() => { g.turn = (g.b[sqOf(m)] >> 3) as Color; g.play(m); moveSound(g); setFen(g.fen()); setLast(m); }, t + k * DEMO_STEP + (hit && k > hit.at ? 900 : 0))));
+      if (j < at.length - 1 || s.arrows || s.marks) T.push(window.setTimeout(start, t + (s.demo!.length - 1) * DEMO_STEP + DEMO_REST + (hit ? 500 : 0)));
     });
     return () => T.forEach(clearTimeout);
   }, [n]);
   const moved = last !== null;
-  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? [] : s.arrows} marks={moved ? undefined : s.marks} build={bare(fen) && !s.marks && !s.arrows} />}<Side at={moved ? undefined : s.arrows?.[0]?.slice(2, 4) || Object.keys(s.marks ?? {})[0]} who={s.who} text={s.text}><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></Side></div>;
+  return <div class="duo step">{fen && <Board fen={fen} last={last} flip={s.flip} arrows={moved ? (hit && last === hit.u ? hit.arrows : []) : s.arrows} marks={moved ? undefined : s.marks} build={bare(fen) && !s.marks && !s.arrows} />}<Side at={moved ? undefined : s.arrows?.[0]?.slice(2, 4) || Object.keys(s.marks ?? {})[0]} who={s.who} text={s.text}><div class="row"><Btn big onClick={next}>Got it</Btn>{s.demo && <Btn kind="soft" icon="again" onClick={() => setN(n + 1)}>Show me again</Btn>}{back && <Btn kind="plain" onClick={back}>Go back</Btn>}</div></Side></div>;
 }
 function Quiz({ s, next, slip }: V<'quiz'>) {
   const order = useMemo(() => s.options.map((o, i) => ({ o, i, r: Math.random() })).sort((a, b) => a.r - b.r), []);
