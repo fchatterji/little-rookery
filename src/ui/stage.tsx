@@ -95,11 +95,14 @@ export function Side({ who = '', q, full, few, text, children, inside, at, mood 
 export function useLanded(on: boolean) { const [v, set] = useState(false); useEffect(() => { if (!on) return set(false); const t = setTimeout(() => set(true), LAND); return () => clearTimeout(t); }, [on]); return on && v; }
 /** How big the helper is on a phone: bigger beside short answers, smaller when a button would be pushed off the screen. Decided once, before the first picture, so that nothing moves later. */
 function fit(el: HTMLElement, full?: boolean) {
-  const b = el.querySelector<HTMLElement>('.bubble'), set = (f: number, few = f) => { el.style.setProperty('--face', f + 'px'); el.style.setProperty('--few', few + 'px'); }; el.style.cssText = ''; if (!b || el.closest('.solo') || !matchMedia('(max-width: 719px) and (orientation: portrait)').matches) return;
+  const b = el.querySelector<HTMLElement>('.bubble'), set = (f: number, few = f) => { el.style.setProperty('--face', f + 'px'); el.style.setProperty('--few', few + 'px'); }; el.style.cssText = ''; if (!b || el.closest('.solo')) return;
   const free = () => b.getBoundingClientRect().top - el.getBoundingClientRect().top, /* Only this page counts: the one before may still be on its way out. */ page = el.closest('main')!, over = () => page.offsetHeight > innerHeight - 10;
+  // The place of Next is kept free where there is room, so that the answers stay where they are and it does not come up under the finger.
+  if (full) { const h = page.offsetHeight; el.style.setProperty('--next', '68px'); if (page.offsetHeight > h && over()) el.style.removeProperty('--next'); }
+  if (!matchMedia('(max-width: 719px) and (orientation: portrait)').matches) return;
   if (over()) { for (const f of [112, 96, 80, 68]) { set(f); if (!over()) return; } set(innerWidth < 350 ? 68 : 88, 100); return; }
   // Room for two more lines, for the answer.
-  if (!full || free() < 60) return; for (const f of [164, 142, 122]) { set(f); if (free() >= 60) return; } el.style.cssText = '';
+  if (!full || free() < 60) return; for (const f of [164, 142, 122]) { set(f); if (free() >= 60) return; } for (const x of ['--face', '--few']) el.style.removeProperty(x);
 }
 
 // ---- the friend in a game: behind the far edge of the board, hands on it ----

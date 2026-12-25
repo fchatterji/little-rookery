@@ -31,7 +31,7 @@ async function lesson(p: Page, L: (typeof LESSONS)[number]) {
       await p.locator('.count', { hasText: `${i + 1} / ${L.steps.length}` }).waitFor({ timeout: 6000 });
       const next = () => p.locator('.side .btn.big').first().click({ timeout: 6000 });
       if (s.t === 'say' || s.t === 'quiz') await p.waitForTimeout(470); // a second tap at the same place right away counts as a double tap, see oneTap in ui/common.tsx
-      if (s.t === 'quiz') { await p.getByRole('button', { name: s.options[0], exact: true }).click(); await p.waitForTimeout(470); } // Next may appear right where the last answer was
+      if (s.t === 'quiz') await p.getByRole('button', { name: s.options[0], exact: true }).click();
       else if (s.t === 'tap') for (const q of tapAnswer(s)) await p.locator(`[data-sq=${q}]`).click({ force: true });
       else if (s.t === 'move') await drive(p, s.ok[0]);
       else if (s.t === 'line') for (let k = 0; k < s.moves.length; k += 2) { await p.locator('.board.live').waitFor(); await drive(p, s.moves[k]); if (k + 2 < s.moves.length) await p.waitForTimeout(800); }
