@@ -38,7 +38,7 @@ export function Puzzles() {
 }
 /** One of something, five at a time, with a list of the five at the end. */
 interface Did { name: string; clean: boolean }
-const Five = ({ did }: { did: Did[] }) => <ul class="five" ref={tally}>{did.map((x, i) => <li key={i} class={x.clean ? 'on' : ''}><Icon n={x.clean ? 'star' : 'again'} size={20} />{x.name}</li>)}</ul>;
+const Five = ({ did }: { did: Did[] }) => { const one = did.every((x) => x.name === did[0].name); return <>{one && <p class="five-of">{did[0].name}</p>}<ul class={`five ${one ? 'bare' : ''}`} ref={tally}>{did.map((x, i) => <li key={i} class={x.clean ? 'on' : ''}><Icon n={x.clean ? 'star' : 'again'} size={one ? 34 : 20} />{one ? <span class="sr">{x.clean ? 'at the first try' : 'with a second try'}</span> : x.name}</li>)}</ul></>; };
 function FiveDone({ did, more, to, text }: { did: Did[]; more: () => void; to: string; text?: string }) {
   const n = did.filter((x) => x.clean).length, line = n === 5 ? 'All five at the first try!' : n > 2 ? `${n} of 5 at the first try.` : 'Those were tricky. Your eyes get sharper each time.';
   return <main class="page finish"><Say text={line} /><Cheer outfit={me().outfit} rays={n > 3} at={n === 5 ? 2600 : 0} /><h1>{line}</h1><Five did={did} />{text && <p>{text}</p>}<div class="row center"><Btn big kind="gold" onClick={more}>Five more</Btn><Btn big kind="soft" href={to}>Done</Btn></div></main>;
