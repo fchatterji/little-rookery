@@ -42,7 +42,7 @@ export function Family({ list, now, more, onPick, onAdd }: { list: Profile[]; /*
   useBreeze(box, [cols, n]);
   // They come up out of their nests one after the other, to see who is there.
   useLayoutEffect(() => {
-    if (calm()) return; const T = birds().map((e, i) => { const b = body(e); b.set({ y: 104 * k, s: 0 }); return beats([[0.16 + i * 0.13, () => { b.to({ y: 0 }).kick({ y: -900 * k, s: 1.6 }); lookAt(e, null); }], [0.34 + i * 0.13, () => { nudge(plate(e), 7); if (i < 3) burst(mid(e, 0.5, 0.86), { kind: ['leaf', 'feather'], n: 4, speed: 190, dir: -90, fan: 150, w: 60 * k, size: 13 }); void perform(e, i % 2 ? 'cheer' : 'wave'); }]]); });
+    if (calm()) return; const gap = Math.min(0.13, 0.7 / birds().length), T = birds().map((e, i) => { const b = body(e); b.set({ y: 104 * k, s: 0 }); return beats([[0.16 + i * gap, () => { b.to({ y: 0 }).kick({ y: -900 * k, s: 1.6 }); lookAt(e, null); }], [0.34 + i * gap, () => { nudge(plate(e), 7); if (i < 3) burst(mid(e, 0.5, 0.86), { kind: ['leaf', 'feather'], n: 4, speed: 190, dir: -90, fan: 150, w: 60 * k, size: 13 }); void perform(e, i % 2 ? 'cheer' : 'wave'); }]]); });
     return () => T.forEach((f) => f());
   }, []);
   // A finger or a mouse that comes near: they look at it and stretch.
