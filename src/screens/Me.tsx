@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { part } from '../ui/parts';
 import { Btn, Bar, Top, Toggle, Sheet } from '../ui/common';
 import { Icon } from '../ui/icons';

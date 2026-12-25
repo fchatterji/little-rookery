@@ -1,14 +1,14 @@
-import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Btn, Bar, Sheet, Confetti, Say, ReadPage } from '../ui/common';
+import { Btn, Bar, Sheet, Say, ReadPage } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Piece } from '../ui/pieces';
-import { useCount, useScript, useSeen, burst, fly, middle, calm } from '../ui/motion';
+import { useCount, burst, fly, middle, calm } from '../ui/motion';
 import { Bird, Critter } from '../ui/critters';
 import { WORLDS, Backdrop, Spot } from '../content/worlds';
 import { RANKS } from '../content/lessons';
 import { NestEgg } from '../ui/small';
 import { Twigs } from '../ui/nest';
+import { Chick, EggPic, Hatching } from '../ui/hatching';
 import { nextLesson, nextTest, currentWorld, suggested, pawnsFirst, playLink, eggReady, nextUp, piecesKnown } from '../core/pace';
 import { useMe, useStore, update, updateSave, streak, level, GOALS, goalCount, goalsDone, today, type Profile } from '../state/store';
 import { PlayerChip, greeted } from './Players';
@@ -64,9 +64,6 @@ const Table = ({ kind, mood }: { kind: string; mood?: 'think' }) => <div class="
 const Playhouse = () => <svg viewBox="0 0 200 172" class="art" aria-hidden="true"><g {...O}><path d="M4 152h192v10H4zM24 162l22 10M176 162l-22 10" fill="#b98049" /><path d="M28 50h144v102H28z" fill="#3a2f6b" /><path d="M100 50L62 144h76z" fill="#ffe9a8" stroke="none" opacity=".5" /><ellipse cx="100" cy="143" rx="42" ry="7" fill="#ffe9a8" stroke="none" opacity=".8" /></g><svg x="66" y="76" width="68" height="68"><Piece p={6} set="friends" /></svg><g {...O}>
   <path d="M28 50h40q2 58-26 74l4 28H28zM172 50h-40q-2 58 26 74l-4 28h18z" fill="#d23f45" /><path d="M42 54q2 40-8 62M54 54q0 32-10 52M158 54q-2 40 8 62M146 54q0 32 10 52" fill="none" stroke="#9d2733" stroke-width="2.4" /><path d="M38 124l8 2M162 124l-8 2" stroke="#ffc93c" stroke-width="5" />
   <path d="M16 54Q100-14 184 54z" fill="#6d3f9c" /><path d="M20 52h160v6q-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0-10 14-20 0z" fill="#d23f45" stroke="#22304a" /><path d="M100 24l4 8 9 1-6.500 6 1.600 9-8.100-4.400-8.100 4.400 1.600-9-6.500-6 9-1z" fill="#ffc93c" stroke-width="2" /><path d="M20 152v-9h160v9" fill="#8a5a34" /></g><g fill="#ffe08a" class="lamps">{[36, 62, 88, 112, 138, 164].map((x) => <circle cx={x} cy="148" r="3" />)}</g><g fill="#6fb05a"><path d="M22 50q-16-4-20 8 14 6 20-8zM30 38q-12-10-20-2 8 12 20 2zM178 50q16-4 20 8-14 6-20-8zM170 38q12-10 20-2-8 12-20 2z" /></g></svg>;
-
-/** The egg of the day. Every goal that is done makes a crack. */
-const EggPic = ({ n, class: cls }: { n: number; class?: string }) => <svg viewBox="0 0 100 112" class={`eggpic ${cls ?? ''}`} aria-hidden="true"><path d="M50 6c22 0 36 32 36 56a36 38 0 0 1-72 0C14 38 28 6 50 6z" fill="#fff3d9" stroke="#22304a" stroke-width="3" /><path d="M72 30q12 22 8 44-4 18-20 23 14-16 12-67z" fill="#efd9ae" /><g><circle cx="38" cy="44" r="7" fill="#ef6351" /><circle cx="64" cy="62" r="9" fill="#f5a524" /><circle cx="36" cy="74" r="8" fill="#3aa17e" /><circle cx="60" cy="28" r="5" fill="#3a86c8" /><circle cx="56" cy="88" r="4" fill="#9a62c7" /></g><path d="M32 26q6-12 14-13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" /><g fill="none" stroke="#22304a" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round">{n > 0 && <path d="M84 50l-10 4 2 8-9 3" />}{n > 1 && <path d="M15 56l10 3-1 8 10 2 2 8" />}{n > 2 && <path d="M15 56l10 6 9-7 9 8 9-8 8 8 9-8 8 6 9-7" />}</g></svg>;
 
 /** What the child saw on the last visit, to show what has grown since. Only for looks, so it is not part of the save. */
 const SEEN = 'little-rookery-seen';
@@ -126,22 +123,4 @@ const Plank = ({ to, icon, c, t, d, done }: { to: string; icon: string; c: strin
 /** Grass, flowers and a small path in front of the tree. */
 const MEADOW = <><svg class="rise" viewBox="0 0 1200 90" preserveAspectRatio="none"><path d="M0 60Q200 0 460 34T900 30 1200 50V90H0z" fill="var(--grass)" /></svg><div class="lawn">{[[6, 8, '#fff'], [14, 34, '#ffd166'], [90, 14, '#f48fb1'], [82, 46, '#fff'], [3, 62, '#f48fb1'], [95, 70, '#ffd166'], [47, 90, '#fff'], [22, 82, '#c9a5ee'], [70, 88, '#c9a5ee']].map(([x, y, c]) => <svg viewBox="0 0 24 34" style={{ left: x + '%', top: y + '%' }}><path d="M12 34V14M12 28q-7 0-8-6M12 30q7 0 8-6" stroke="var(--stem)" stroke-width="2.500" fill="none" stroke-linecap="round" /><g fill={c as string}><circle cx="12" cy="6" r="4" /><circle cx="6.500" cy="10" r="4" /><circle cx="17.500" cy="10" r="4" /><circle cx="8.500" cy="15.500" r="4" /><circle cx="15.500" cy="15.500" r="4" /></g><circle cx="12" cy="11" r="3.200" fill="#f5b52e" /></svg>)}</div></>;
 
-const DOWN = ['#ffd84d', '#ffab8f', '#9bd8f2', '#bfe394', '#d9bdf5', '#ffc4db', '#a7e6d2'];
-/** Who comes out of the egg. Every day of the week has its own colour. */
-function Chick({ size, up }: { size: number | string; up?: boolean }) {
-  const c = DOWN[new Date().getDay()], ref = useSeen<SVGSVGElement>();
-  return <svg ref={ref} viewBox="0 0 100 112" width={size} height={size} class={`rig chick m-${up ? 'cheer' : 'happy'}`} data-cast="" data-habit="1500" aria-hidden="true"><g class="c-all"><g class="c-turn"><g class="c-body"><path d="M50 26c22 0 32 18 32 40 0 20-12 34-32 34S18 86 18 66c0-22 10-40 32-40z" fill={c} /><path d="M50 62c12 0 19 8 19 18S62 98 50 98 31 90 31 80s7-18 19-18z" fill="#fff" opacity=".55" /></g>
-    <g class="c-arm l" style={{ transformOrigin: '22px 66px' }}><path d="M24 62Q8 66 8 82q10 0 18-8z" fill={c} stroke="#0002" stroke-width="1.500" /></g><g class="c-arm r" style={{ transformOrigin: '78px 66px' }}><path d="M76 62q16 4 16 20-10 0-18-8z" fill={c} stroke="#0002" stroke-width="1.500" /></g>
-    {[38, 62].map((x) => <g class="c-eye" style={{ transformOrigin: `${x}px 50px` }}><g class="c-pup"><circle cx={x} cy="50" r="5" fill="#22304a" /><circle cx={x + 1.6} cy="48" r="1.700" fill="#fff" /></g></g>)}<g fill="#ff8a7a" opacity=".5"><circle cx="28" cy="58" r="5" /><circle cx="72" cy="58" r="5" /></g><path d="M44 56h12l-6 8z" fill="#f2a530" stroke="#b8730d" stroke-width="1.500" stroke-linejoin="round" />
-    <path d="M24 34q4-22 26-24 22 2 26 24l-8-6-8 7-10-7-10 7-8-7z" fill="#fff3d9" stroke="#22304a" stroke-width="2.600" stroke-linejoin="round" /><circle cx="56" cy="20" r="3.500" fill="#3a86c8" /><circle cx="40" cy="22" r="3" fill="#ef6351" /></g></g></svg>;
-}
-const Shells = () => <svg viewBox="0 0 100 112" class="shells" aria-hidden="true"><g fill="#fff3d9" stroke="#22304a" stroke-width="3" stroke-linejoin="round"><g class="bottom"><path d="M14 60l11 4 9-8 9 8 9-8 8 8 9-8 8 7 9-5q0 1 0 4a36 38 0 0 1-72 0z" /><g stroke="none"><circle cx="36" cy="78" r="8" fill="#3aa17e" /><circle cx="62" cy="74" r="6" fill="#f5a524" /><circle cx="56" cy="90" r="4" fill="#9a62c7" /></g></g><g class="top"><path d="M14 56C16 34 30 6 50 6s34 28 36 50l-9 6-8-7-9 8-8-8-9 8-9-8-9 7z" /><g stroke="none"><circle cx="38" cy="40" r="7" fill="#ef6351" /><circle cx="60" cy="26" r="5" fill="#3a86c8" /></g></g></g></svg>;
-/** The egg rocks, cracks, and opens. A tap goes straight to the end. The gems are already safe. */
-function Hatching({ gems, n, onClose }: { gems: number; n: number; onClose: () => void }) {
-  const [k, skip] = useScript([450, 1000, 1500, 1800]), open = k >= 4, spot = useRef<HTMLDivElement>(null), count = useCount(open ? gems : 0, 0, 900, 250);
-  useEffect(() => { if (k === 1 || k === 2) sfx('move'); if (k === 3) sfx('crack'); if (open) { if (calm()) sfx('good'); const m = middle(spot.current); burst(m, { n: 14, r: 120, size: 20 }); burst(m, { n: Math.min(10, gems), r: 105, kind: 'gem', size: 24, up: 46, ms: 1150 }); } }, [k]);
-  return <Sheet label="Your egg hatched" onClose={onClose}>{open && <><Confetti n={34} /><Say text={`Crack! ${gems} gems!`} /></>}
-    <div ref={spot} class={`hatch k${k}`} onClick={skip}><i class="sunrays" />{open && <Chick size={130} up />}{open ? <Shells /> : <EggPic n={Math.max(k, Math.min(n, 2))} />}</div>
-    {open ? <><h2>{Math.max(1, count)} gems!</h2><p>Spend them on hats, boards and pieces, or save them up.</p><div class="row center"><Btn href="#/shop" kind="gold">Go to the shop</Btn><Btn kind="soft" onClick={onClose}>Save them</Btn></div><p class="muted">This is a good place to stop for today.</p></> : <><h2>Something is moving...</h2><Btn kind="plain" onClick={skip}>Open it</Btn></>}</Sheet>;
-}
 export const Logo = () => <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6f66" /><path d="M16 14h7v5h5v-5h8v5h5v-5h7v13q0 4-4 4H20q-4 0-4-4z" fill="#ffc93c" /><path d="M21 31h22l3 19H18z" fill="#fff3d9" /><circle cx="28" cy="39" r="2.600" fill="#22304a" /><circle cx="36" cy="39" r="2.600" fill="#22304a" /><path d="M28.500 43h7L32 48z" fill="#ef6351" /></svg>;
