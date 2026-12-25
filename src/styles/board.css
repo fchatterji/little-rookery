@@ -22,7 +22,7 @@
 /* Picked up: it stands on its toes and waits. */
 .pc.up { z-index: 3; } .pc.up .bd { transform: translate(0%, -11%) rotate(0deg) scale(1.12, 1.12); animation: ready .85s .42s ease-in-out infinite alternate; } .pc.up .sh { transform: scale(.84); opacity: .12; } .pc.up.held .bd { animation: none; }
 /* In the hand it has a layer of its own, so that nothing is painted while it moves. */
-.pc.held { z-index: 9 !important; will-change: transform; } .pc.held .bd, .pc.held .sh { will-change: transform; }
+.pc.held { z-index: 9 !important; will-change: transform; } .pc.held .bd { will-change: transform; } .pc.held .sh { will-change: transform, opacity; }
 .pc.under { opacity: .25; } .pc.b-lit { z-index: 3; } .eye { transform-box: fill-box; transform-origin: center; }
 
 /* What boardfx.ts puts on the board for a moment. */

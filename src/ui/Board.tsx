@@ -96,8 +96,9 @@ export function Board(q: BoardProps) {
 
   const mine = (s: number) => real.b[s] > 0 && can !== null && (can === 'both' || real.b[s] >> 3 === can) && real.b[s] >> 3 === g.turn && (!q.onlyFrom || q.onlyFrom === sqName(s));
   const targets = useMemo(() => (sel === null ? [] : g.legal(sel).map(mTo)), [sel, g]);
-  const at = (e: PointerEvent) => {
-    const r = root.current!.getBoundingClientRect(); const x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8);
+  const at = (e: PointerEvent, box?: DOMRect) => {
+    const r = box ?? root.current!.getBoundingClientRect(); if (!box) fx.current!.measured(r);
+    const x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8);
     if (x < 0 || x > 7 || y < 0 || y > 7) return -1; return flip ? y * 8 + (7 - x) : (7 - y) * 8 + x;
   };
   const go = (f: number, t: number) => {
@@ -127,7 +128,7 @@ export function Board(q: BoardProps) {
     if (q.onTap || can === null) return;
     if (mine(s)) {
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); if (s !== sel) { e.preventDefault(); downSel.current = null; pick(s); }
-      drag.current = { id: e.pointerId, s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: root.current!.getBoundingClientRect(), touch: e.pointerType !== 'mouse' };
+      drag.current = { id: e.pointerId, s, key: keyOf(s), x: e.clientX, y: e.clientY, on: false, r: fx.current!.box!, touch: e.pointerType !== 'mouse' };
     }
   };
   /** Lights up the piece or the square under the pointer, without drawing the board again. */
@@ -141,7 +142,7 @@ export function Board(q: BoardProps) {
     const d = drag.current; if (!d) { if (e.pointerType === 'mouse') point(at(e)); return; } if (d.id !== e.pointerId) return;
     const w = d.r.width / 8, to: [number, number] = [(e.clientX - d.r.left) / w - 0.5, (e.clientY - d.r.top) / w - 0.8];
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.on = true; fx.current!.hold(d.key, to, d.r, d.touch); setHeld(d.s); }
-    fx.current!.drag(to); point(at(e));
+    fx.current!.drag(to); point(at(e, d.r)); // measuring again for every step of the finger would cost a layout each time
   };
   /** The hand opens. `refused`: it cannot go there. `away`: it was let go somewhere else than where it stood. */
   function letGo(refused: boolean, away = false) { const d = drag.current; if (!d) return; drag.current = null; point(-1); if (d.on) { setHeld(null); fx.current!.release(refused, away); } }

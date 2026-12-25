@@ -4,7 +4,7 @@
 import { KG, sqName, sqOf, type Chess, type Color } from '../core/chess';
 import { landing, sfx } from '../core/sound';
 import { calm, run as clock } from '../anim/loop';
-import { Spring, clamp } from '../anim/spring';
+import { Spring, clamp, lerp } from '../anim/spring';
 import { burst, mid, send, type Burst, type Pt } from '../anim/particles';
 import { feel } from '../anim/haptics';
 import { on as listen, tell, type Deeds } from '../anim/bus';
@@ -26,13 +26,20 @@ export const still = calm;
 /** How a picked up piece stands on its square, see .pc.up in board.css. */
 const UP = pose(-11, 0, 1.12);
 const RISE = 'cubic-bezier(.15,.6,.4,1)', OUT = 'cubic-bezier(.16,.84,.34,1)';
-const acts = new WeakMap<Element, Animation[]>();
+const acts = new WeakMap<Element, Animation[]>(), plan = new WeakMap<Animation, { f: Keyframe[]; ms: number; wait: number }>();
 function run(el: Element, frames: Keyframe[], o: KeyframeAnimationOptions, end?: () => void) {
-  const a = el.animate(frames, o), list = acts.get(el) ?? []; list.push(a); acts.set(el, list);
+  const a = el.animate(frames, o), list = acts.get(el) ?? []; list.push(a); if (!o.easing && frames[0].transform && frames[1].offset === undefined) plan.set(a, { f: frames, ms: +o.duration!, wait: o.delay ?? 0 }); acts.set(el, list);
   a.onfinish = a.oncancel = () => { const i = list.indexOf(a); if (i >= 0 && o.fill !== 'forwards' && o.fill !== 'both') list.splice(i, 1); end?.(); }; return a;
 }
 const halt = (el: Element) => { const l = acts.get(el); acts.delete(el); l?.forEach((a) => a.cancel()); };
 const busy = (el: Element) => !!acts.get(el)?.some((a) => a.playState === 'running' || a.pending);
+/** The numbers of a movement at this moment. They are read from its own keyframes, because the browser would have to work out the whole page to answer. */
+function stance(el: Element): number[] | undefined {
+  if (!busy(el)) return undefined; const a = [...acts.get(el)!].reverse().find((x) => x.playState === 'running' && plan.has(x));
+  if (!a) { const w = (el as HTMLElement).offsetWidth || 1, m = new DOMMatrix(getComputedStyle(el).transform); return [(m.e / w) * 100, (m.f / w) * 100, (Math.atan2(m.b, m.a) * 180) / Math.PI, Math.hypot(m.a, m.b) || 1, Math.hypot(m.c, m.d) || 1]; }
+  const { f, ms, wait } = plan.get(a)!, i = clamp(((+(a.currentTime ?? 0) - wait) / ms) * (f.length - 1), 0, f.length - 1), A = nums(f[Math.floor(i)]), B = nums(f[Math.ceil(i)]); return A.map((x, k) => lerp(x, B[k], i % 1));
+}
+const nums = (k: Keyframe) => (String(k.transform).match(/-?[\d.]+(?=%|deg|,|\))/g) ?? []).map(Number);
 function make(cls: string, to: Element, html = '') { const e = document.createElement('i'); e.className = cls; if (html) e.innerHTML = html; to.append(e); return e; }
 const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const gold = ['#ffd23f', '#fff6c9', '#ffc93c', '#ffffff'];
@@ -71,9 +78,12 @@ export class BoardFx {
   /** Takes away what belongs to the position before. */
   private clear() { this.scene.forEach((e) => e.remove()); this.kept.forEach(halt); this.scene = []; this.kept = []; this.finale = null; this.seen.forEach((w) => w.el.classList.contains('b-lit') && w.el.classList.remove('b-lit')); }
   /** Where a piece is at this moment, also in the middle of a move, and how its body stands. */
-  private where(el: HTMLElement): XY | null { if (!busy(el)) return null; const m = new DOMMatrix(getComputedStyle(el).transform), w = el.offsetWidth || 1; return [m.m41 / w, m.m42 / w]; }
-  private stand(el: HTMLElement): Pose | undefined { const b = this.body(el); if (!busy(b)) return undefined; const m = new DOMMatrix(getComputedStyle(b).transform), w = el.offsetWidth || 1, r = Math.atan2(m.b, m.a); return { x: (m.e / w) * 100, y: (m.f / w) * 100, r: (r * 180) / Math.PI, w: Math.hypot(m.a, m.b) || 1, h: Math.hypot(m.c, m.d) || 1 }; }
-  private box: DOMRect | null = null;
+  private where(el: HTMLElement): XY | null { const m = stance(el); return m ? [m[0] / 100, m[1] / 100] : null; }
+  private stand(el: HTMLElement): Pose | undefined { const m = stance(this.body(el)); return m && { x: m[0], y: m[1], r: m[2] ?? 0, w: m[3] ?? 1, h: m[4] ?? m[3] ?? 1 }; }
+  box: DOMRect | null = null; private fresh = 0;
+  /** The finger has just measured the board. That is good enough for the move it makes: measuring again after everything has changed costs a layout. */
+  measured(r: DOMRect) { this.box = r; this.fresh = performance.now(); }
+  private renew() { if (performance.now() - this.fresh > 150) this.box = null; }
   /** A place on the board as a place on the screen: the middle of a square. */
   private screen([x, y]: XY, fy = 0.5): Pt { const r = (this.box ??= this.root.getBoundingClientRect()); return { x: r.left + ((x + 0.5) * r.width) / 8, y: r.top + ((y + fy) * r.height) / 8 }; }
 
@@ -104,7 +114,7 @@ export class BoardFx {
   // ---- what the finger does ----
   touch() { this.touched = performance.now(); if (this.finale) { this.finale.forEach((a) => { if (a.playState !== 'finished') a.finish(); }); this.finale = null; } }
   /** A piece is chosen, by a finger, a click or a key. */
-  pick(key: number) { feel('pick'); const w = this.seen.get(key); if (w) { this.box = null; this.tell('pick', { piece: w.p, at: this.screen(w.at) }); } }
+  pick(key: number) { feel('pick'); const w = this.seen.get(key); this.renew(); if (w) this.tell('pick', { piece: w.p, at: this.screen(w.at) }); }
   /** The finger starts to pull. `at` is where the foot of the piece belongs now, in squares. */
   hold(key: number, at: XY, box: DOMRect, touch: boolean) {
     const w = this.seen.get(key), el = this.el(key); if (!el || !w) return; const p = this.where(el) ?? w.at, now = this.stand(el) ?? (this.lifted === key ? UP : pose()); halt(el); halt(this.body(el)); halt(el.children[0]); this.drop = null; this.hand?.stop();
@@ -161,12 +171,12 @@ export class BoardFx {
   }
 
   /** Shows why a position is mate, on a board that nobody has moved on. */
-  show() { const v = this.v; if (!v || this.scene.length || v.pos.king[v.pos.turn] < 0 || v.pos.legal().length) return; this.caught(v, v.pos.king[v.pos.turn], v.pos.inCheck(), 120, still(), null); }
+  show() { const v = this.v; if (!v || this.scene.length || performance.now() < this.told || v.pos.king[v.pos.turn] < 0 || v.pos.legal().length) return; this.caught(v, v.pos.king[v.pos.turn], v.pos.inCheck(), 120, still(), null); }
 
   // ---- a new picture of the board ----
   commit(v: View) {
     const old = this.seen, was = this.v, first = !was, now = new Map<number, Seen>(), moved: { key: number; w: Seen; n: Seen }[] = [], born: Seen[] = [], grown: { w: Seen; n: Seen }[] = []; let gone: Seen[] = [];
-    this.box = null; this.v = v;
+    this.renew(); this.v = v;
     for (const o of v.list) {
       const w = old.get(o.key), el = first || !w ? this.el(o.key)! : w.el, n: Seen = { key: o.key, s: o.s, p: o.p, at: v.xy(o.s), el, art: this.body(el).firstElementChild }; now.set(o.key, n);
       if (!w) born.push(n); else { if (w.at[0] !== n.at[0] || w.at[1] !== n.at[1]) moved.push({ key: o.key, w, n }); if (w.p !== n.p) grown.push({ w, n }); }
@@ -258,7 +268,7 @@ export class BoardFx {
     }
     // The square of the king turns red when the piece is there, not before.
     if (check) this.alarm(king, now);
-    if (stuck) this.caught(v, king, check, now, quiet, main ?? null); else if (check && !quiet) this.shiver(v, king, now);
+    if (stuck) { const by = main ?? null, from = performance.now(); if (mate && !quiet) this.finale = []; this.soon(quiet ? 0 : now, (t) => this.caught(v, king, check, t, quiet || this.touched > from, by)); } else if (check && !quiet) this.shiver(v, king, now);
     this.told = performance.now() + (mate && !quiet ? now + FALL + 420 : down); return land;
   }
   /** When the move and what it did have been seen, so that explanations may come. */ private told = 0;
@@ -275,7 +285,8 @@ export class BoardFx {
     const force = THUD[k] * (dropped ? 1.1 : 1); if (force > 7.9) this.jolt(n.at, force, t.land, n.key); if (hit && k > 3) this.quake(t.hit, k === 5 || k === 4 ? 1 : 0.6, [dir[0] / L, dir[1] / L]);
   }
   /** Those who stand near jump up a little, the nearest first. */
-  private jolt(at: XY, force: number, delay: number, but: number) {
+  private jolt(at: XY, force: number, ms: number, but: number) { this.soon(ms, (t) => this.bump(at, force, t, but)); }
+  private bump(at: XY, force: number, delay: number, but: number) {
     for (const w of this.seen.values()) { const d = Math.hypot(w.at[0] - at[0], w.at[1] - at[1]); if (w.key === but || d > 1.6 || busy(this.body(w.el))) continue; const h = (force - 4) * (d < 1.1 ? 1.15 : 0.7), ms = 110 + h * 9; run(this.body(w.el), poses(ms + 90, (t) => { const z = h * arc(t, 0, ms), s = arc(t, ms, ms + 90) * 0.07; return pose(-z, Math.sign(w.at[0] - at[0]) * z * 0.35, 1 + s * 0.8, 1 - s); }), { duration: ms + 90, delay: delay + d * 22 }); }
   }
   /** The whole board takes the blow. */
@@ -289,7 +300,9 @@ export class BoardFx {
     if (how === 'ram') this.puff(at, 3, t, [-dir[0] / L * 0.6, -dir[1] / L * 0.6]);
     this.puff(at, 3 + k, t); const from = this.screen(at, 0.45), size = this.box!.width / 8; this.spray(t, from, { kind: 'shard', n: 1 + k, speed: size * 8, dir: how === 'stamp' ? -90 : (a * 180) / Math.PI - 25, fan: how === 'stamp' ? 200 : 110, size: size * 0.2, colors: prey > 8 ? ['#4a5a86', '#33406a'] : ['#fffaf0', '#e3d3b4'], g: 1100, life: 0.62 });
   }
-  private spray(ms: number, at: Pt, o: Burst) { burst(at, { ...o, delay: Math.max(0, ms - 8) / 1000 }); }
+  private spray(ms: number, at: Pt, o: Burst) { this.soon(ms, (t) => burst(at, { ...o, delay: Math.max(0, t - 8) / 1000 })); }
+  /** What only happens at the end of a movement is prepared shortly before, so that the piece itself starts in the very next picture. */
+  private soon(ms: number, f: (ms: number) => void) { if (ms < 90) { f(ms); return; } const at = performance.now() + ms; this.later(ms - 50, () => f(Math.max(0, at - performance.now())), false); }
   /** The queen leaves a ribbon of light behind her. */
   private trail(a: XY, b: XY, ms: number) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), e = make('b-trail', this.low); e.style.cssText = `left:${(a[0] + 0.5) * 12.5}%;top:${(a[1] + 0.62) * 12.5}%;width:${L * 12.5}%;transform:rotate(${Math.atan2(b[1] - a[1], b[0] - a[0])}rad)`; const i = make('', e);
@@ -297,7 +310,7 @@ export class BoardFx {
   }
 
   private fling(w: Seen, how: How, dir: XY, hit: number, hold: number, v: View) {
-    const box = v.tray?.(w.p) ?? null, h = box?.getBoundingClientRect(), r = (this.box ??= this.root.getBoundingClientRect()), q = r.width / 8, d: XY = h?.width ? [(h.left + h.width / 2 - r.left) / q - 0.5 - w.at[0], (h.top + h.height / 2 - r.top) / q - 0.5 - w.at[1]] : [0, 0];
+    const box = v.tray?.(w.p) ?? null, h = box?.getBoundingClientRect(), r = h?.width ? this.root.getBoundingClientRect() : null, q = r ? r.width / 8 : 1, d: XY = h && r ? [(h.left + h.width / 2 - r.left) / q - 0.5 - w.at[0], (h.top + h.height / 2 - r.top) / q - 0.5 - w.at[1]] : [0, 0];
     const c = this.ghost(w), x = victim(how, w.p, hit, hold, dir, h?.width ? { d, size: h.width / q } : undefined);
     run(this.body(c), x.body, { duration: x.all, fill: 'forwards' }, () => c.remove()); if (x.gone) run(this.body(c), x.gone, { duration: x.all, fill: 'forwards' }); run(c.children[0], [{ opacity: 0.16 }, { opacity: 0 }], { duration: 70, delay: hit + hold, fill: 'forwards' });
     if (box && h?.width) { halt(box); run(box, [{ opacity: 0 }, { opacity: 0 }], { duration: x.all }); run(box, [{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.86,1.2)', offset: 0.35 }, { transform: 'scale(1.07,.94)', offset: 0.68 }, { transform: 'none' }], { duration: 300, delay: x.all, easing: 'ease-out' }); this.boxed = x.all; }
@@ -306,7 +319,8 @@ export class BoardFx {
   private passed(prey: Seen, by: Seen, t: number) { const e = make('b-ping amber', this.low); e.style.transform = place(prey.at); const i = make('', e); run(i, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1, offset: 0.75 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 900, delay: Math.max(0, t - 120), fill: 'both' }, () => e.remove()); this.puff(prey.at, 4, t + 10); }
 
   /** Dust that is pushed away along the ground. */
-  private puff([x, y]: XY, n: number, delay: number, off?: XY) {
+  private puff(at: XY, n: number, ms: number, off?: XY) { this.soon(ms, (t) => this.dust(at, n, t, off)); }
+  private dust([x, y]: XY, n: number, delay: number, off?: XY) {
     if (off) { x += off[0]; y += off[1]; }
     for (let i = 0; i < n; i++) {
       const b = make('bit', this.low), a = (n > 1 ? (i / (n - 1)) * Math.PI : Math.random() * Math.PI) + (Math.random() - 0.5) * 0.5, r = 70 + Math.random() * 75, cx = Math.cos(a) * r, cy = -Math.sin(a) * r * 0.2 + 6, z = 0.75 + Math.random() * 0.6; b.style.left = `${(x + 0.5 + Math.cos(a) * 0.2) * 12.5}%`; b.style.top = `${(y + 0.86) * 12.5}%`;
