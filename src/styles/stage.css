@@ -106,3 +106,5 @@
 /* A phone on its side: the five lights stand in the line with the title. */
 @media (max-height: 520px) and (max-width: 899px) and (orientation: landscape) { .page.game > .top + .lights.big { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); margin: 0; } }
 @media (max-width: 340px) and (max-height: 600px) { .page.game > .lights.big { margin-block: -9px -5px; } .page.game > .lights.big i { width: 14px; height: 14px; } .here.solved .bubble.bubble { font-size: .95rem; line-height: 1.22; padding-block: 5px 6px; } }
+@media (max-width: 719px) and (max-aspect-ratio: 53/100) and (min-height: 761px) { .duo > .here:not(.full) .acts > .row.brief { gap: 10px 6px; } .duo > .here:not(.full) .acts > .row.brief > .btn:nth-child(2) { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 5px; white-space: nowrap; } .duo > .here:not(.full) .acts > .row.brief > .btn.plain { flex: 0 0 44px; padding-inline: 10px; } .brief > .btn.plain span { font-size: 0; margin-left: -8px; } }
+@media (max-width: 340px) { .side.here:not(.few) > .acts > .found { font-size: .88rem; } }
