@@ -1,7 +1,8 @@
 // The egg of the day, what makes it crack, and who comes out.
 import { useEffect, useRef } from 'preact/hooks';
+import { P } from './critters';
 import { Btn, Confetti, Say, Sheet } from './common';
-import { burst, calm, middle, useCount, useScript, useSeen } from './motion';
+import { burst, calm, middle, useCount, useRig, useScript } from './motion';
 import { sfx } from '../core/sound';
 
 /** The egg of the day. Every goal that is done makes a crack. */
@@ -10,11 +11,11 @@ export const EggPic = ({ n, class: cls }: { n: number; class?: string }) => <svg
 const DOWN = ['#ffd84d', '#ffab8f', '#9bd8f2', '#bfe394', '#d9bdf5', '#ffc4db', '#a7e6d2'];
 /** Who comes out of the egg. Every day of the week has its own colour. */
 export function Chick({ size, up }: { size: number | string; up?: boolean }) {
-  const c = DOWN[new Date().getDay()], ref = useSeen<SVGSVGElement>();
-  return <svg ref={ref} viewBox="0 0 100 112" width={size} height={size} class={`rig chick m-${up ? 'cheer' : 'happy'}`} data-cast="" data-habit="1500" aria-hidden="true"><g class="c-all"><g class="c-turn"><g class="c-body"><path d="M50 26c22 0 32 18 32 40 0 20-12 34-32 34S18 86 18 66c0-22 10-40 32-40z" fill={c} /><path d="M50 62c12 0 19 8 19 18S62 98 50 98 31 90 31 80s7-18 19-18z" fill="#fff" opacity=".55" /></g>
+  const c = DOWN[new Date().getDay()], ref = useRig({ kind: 'chick', mood: up ? 'cheer' : 'happy' });
+  return <svg ref={ref} viewBox="0 0 100 112" width={size} height={size} class={`rig chick m-${up ? 'cheer' : 'happy'}`} data-cast="" aria-hidden="true"><P c="c-all" o={[50, 100]}><P c="c-turn" o={[50, 100]}><P c="c-body" o={[50, 100]}><path d="M50 26c22 0 32 18 32 40 0 20-12 34-32 34S18 86 18 66c0-22 10-40 32-40z" fill={c} /><path d="M50 62c12 0 19 8 19 18S62 98 50 98 31 90 31 80s7-18 19-18z" fill="#fff" opacity=".55" /></P>
     <g class="c-arm l" style={{ transformOrigin: '22px 66px' }}><path d="M24 62Q8 66 8 82q10 0 18-8z" fill={c} stroke="#0002" stroke-width="1.500" /></g><g class="c-arm r" style={{ transformOrigin: '78px 66px' }}><path d="M76 62q16 4 16 20-10 0-18-8z" fill={c} stroke="#0002" stroke-width="1.500" /></g>
     {[38, 62].map((x) => <g class="c-eye" style={{ transformOrigin: `${x}px 50px` }}><g class="c-pup"><circle cx={x} cy="50" r="5" fill="#22304a" /><circle cx={x + 1.6} cy="48" r="1.700" fill="#fff" /></g></g>)}<g fill="#ff8a7a" opacity=".5"><circle cx="28" cy="58" r="5" /><circle cx="72" cy="58" r="5" /></g><path d="M44 56h12l-6 8z" fill="#f2a530" stroke="#b8730d" stroke-width="1.500" stroke-linejoin="round" />
-    <path d="M24 34q4-22 26-24 22 2 26 24l-8-6-8 7-10-7-10 7-8-7z" fill="#fff3d9" stroke="#22304a" stroke-width="2.600" stroke-linejoin="round" /><circle cx="56" cy="20" r="3.500" fill="#3a86c8" /><circle cx="40" cy="22" r="3" fill="#ef6351" /></g></g></svg>;
+    <P c="c-hat" o={[50, 34]}><path d="M24 34q4-22 26-24 22 2 26 24l-8-6-8 7-10-7-10 7-8-7z" fill="#fff3d9" stroke="#22304a" stroke-width="2.600" stroke-linejoin="round" /><circle cx="56" cy="20" r="3.500" fill="#3a86c8" /><circle cx="40" cy="22" r="3" fill="#ef6351" /></P></P></P></svg>;
 }
 const Shells = () => <svg viewBox="0 0 100 112" class="shells" aria-hidden="true"><g fill="#fff3d9" stroke="#22304a" stroke-width="3" stroke-linejoin="round"><g class="bottom"><path d="M14 60l11 4 9-8 9 8 9-8 8 8 9-8 8 7 9-5q0 1 0 4a36 38 0 0 1-72 0z" /><g stroke="none"><circle cx="36" cy="78" r="8" fill="#3aa17e" /><circle cx="62" cy="74" r="6" fill="#f5a524" /><circle cx="56" cy="90" r="4" fill="#9a62c7" /></g></g><g class="top"><path d="M14 56C16 34 30 6 50 6s34 28 36 50l-9 6-8-7-9 8-8-8-9 8-9-8-9 7z" /><g stroke="none"><circle cx="38" cy="40" r="7" fill="#ef6351" /><circle cx="60" cy="26" r="5" fill="#3a86c8" /></g></g></g></svg>;
 /** The egg rocks, cracks, and opens. A tap goes straight to the end. The gems are already safe. */
