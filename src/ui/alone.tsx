@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BODIES, GLASSES, HATS, NECKS, SCENES, type Wear } from './critters';
 import { Twigs } from './nest';
 import { mix } from './small';
+import '../styles/gifts.css';
 
 /** Where each thing lies in the drawing of the bird. It is measured once. */
 const BOX = new Map<string, string>();
