@@ -52,7 +52,7 @@ export function rustle(at: Pt, power = 6, far = 190) { const now = seconds(); fo
 interface Stage { cv: HTMLCanvasElement; quiet: boolean; give(o: Partial<Order>): void }
 const stages = new Set<Stage>(), here = new Set<Air>(); let ids = 0, worker: Worker | null | undefined, q = 2, off = false;
 const order = (o: Order, move: Transferable[] = []) => worker?.postMessage(o, move), tellAll = () => order({ id: 0, gusts });
-const can = () => { if (worker === undefined) { worker = null; try { if ('transferControlToOffscreen' in HTMLCanvasElement.prototype && new OffscreenCanvas(1, 1).getContext('2d')) worker = new Worker(new URL('./air.worker.ts', import.meta.url), { type: 'module' }); } catch { /* the page draws it */ } } return worker; };
+const can = () => { if (worker === undefined) { worker = null; try { if ('transferControlToOffscreen' in HTMLCanvasElement.prototype && new OffscreenCanvas(1, 1).getContext('2d')) worker = new Worker(new URL('./air.worker.ts', import.meta.url), { type: 'module' }); if (worker) worker.onerror = () => { worker = null; }; } catch { /* the page draws it */ } } return worker; };
 function put(cv: HTMLCanvasElement, look: Look): Stage {
   const id = ++ids; if (!look.still && can()) { const off = cv.transferControlToOffscreen(); order({ id, make: { ...look, cv: off } }, [off]); tellAll(); return { cv, quiet: look.quiet, give: (o) => order({ id, ...o }) }; }
   const a = new Air(cv, look); if (!look.still) { here.add(a); if (!off) { off = true; run((dt) => { if (!here.size) return off = false; const now = seconds(); for (const x of here) if (x.seen) { x.top = scrollY; x.q = quality.level; x.step(dt, now, true); } return true; }); } }

@@ -169,3 +169,11 @@ export function Playhouse() {
 }
 /** The light around a lamp, used by all of them. */
 export const Glow = () => <svg class="defs" width="0" height="0" aria-hidden="true"><radialGradient id="lampglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".95" /><stop offset=".35" stop-color="#ffd978" stop-opacity=".5" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient><radialGradient id="ringglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".18" /><stop offset=".44" stop-color="#ffd978" stop-opacity=".3" /><stop offset=".5" stop-color="#ffd978" stop-opacity=".62" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient></svg>;
+
+/** The flag and the pinwheel of a nest of a high level. The wind moves them, so here they are layers of their own; the ones in the drawing (ui/nest.tsx) are hidden at home. */
+export function NestTop({ level }: { level: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useWind(ref, [['.t-flag', (w, now) => { const up = clamp(Math.abs(w) * 1.4 + 0.2, 0, 1); return `skewY(${(lerp(9, -2, up) + Math.sin(now * 6.6) * 6 * up).toFixed(2)}deg) scaleX(${(0.9 + 0.1 * up + 0.03 * Math.sin(now * 6.6 + 1.6)).toFixed(3)})`; }, { hz: 1.3, z: 0.4 }], ['.t-wheel', (w, now) => `rotate(${(now * 70 + w * 50).toFixed(1)}deg)`, { hz: 0.7, z: 0.8 }]]);
+  return <span ref={ref} class="nest-tops" aria-hidden="true">{level >= 7 && <svg class="nest-front t-flag" viewBox="0 0 260 110"><path d="M24-34h38l-9 12 9 12H24z" fill="#1f7a70" stroke="#22304a" stroke-width="1.600" stroke-linejoin="round" /><path d="M32-28h3v3h3v-3h4v3h3v-3h3v6q-8 3-16 0zM35-20h10l1 5H34z" fill="#ffc93c" /></svg>}
+    {level >= 8 && <svg class="nest-front t-wheel" viewBox="0 0 260 110">{['#ef6351', '#ffc93c', '#3aa17e', '#3a86c8'].map((c, i) => <path d="M250 4q-4-17 12-17-1 11-12 17z" fill={c} stroke="#22304a" stroke-width="1.800" stroke-linejoin="round" transform={`rotate(${i * 90} 250 4)`} />)}<circle cx="250" cy="4" r="3" fill="#22304a" /></svg>}</span>;
+}

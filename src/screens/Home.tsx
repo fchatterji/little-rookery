@@ -5,7 +5,7 @@ import { useCount, burst, fly, middle } from '../ui/motion';
 import { WORLDS } from '../content/worlds';
 import { RANKS } from '../content/lessons';
 import { Twigs } from '../ui/nest';
-import { Tree, Sky, Meadow, School, Gate, Table, Playhouse, Glow } from '../ui/hometree';
+import { Tree, Sky, Meadow, School, Gate, Table, Playhouse, Glow, NestTop } from '../ui/hometree';
 import { NestBird, useNest } from '../ui/nestbird';
 import { Ambience } from '../anim/ambience';
 import { Chick, EggPic, Hatching } from '../ui/hatching';
@@ -54,7 +54,7 @@ export function Home() {
         <header class="hello"><h1>{hello}, {p.name}!</h1><PlayerChip p={p} /><div class="lvl"><b>Nest level {lv.level}</b><Bar v={lv.have} max={lv.need} color="var(--gold)" label="Nest level progress" /></div><div class="facts">{st > 0 && <span class="days"><Icon n="fire" size={20} class="red" /> {st} day{st > 1 ? 's' : ''}</span>}<Purse p={egg ? { ...p, gems: p.gems - egg } : p} /><ReadPage /></div></header>
         <section class={`nest-spot ${ready ? 'ready' : ''}`} ref={nest} aria-label="My nest"><div class="rocker" ref={rocker}><Twigs lining={p.outfit.nest} />
           <NestBird outfit={p.outfit} lands={!!hi} mood={grew > 0 && bubble ? 'cheer' : undefined} talk={!!bubble} night={time === 'night'} egg={!done} onTap={() => note(HEY[Math.floor(Math.random() * HEY.length)])} />
-          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <span class="egg-in"><EggPic n={dn} /></span>}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} /></div>
+          <div class={`nest-egg ${ready ? 'ready' : ''} ${out ? 'out' : ''}`}>{out ? <Chick size="100%" /> : <span class="egg-in"><EggPic n={dn} /></span>}</div><Twigs front level={lv.level} was={grew} lining={p.outfit.nest} /><NestTop level={lv.level} /></div>
           {bubble && <span class="chirp" role="status">{bubble}</span>}
           <div class="nest-row"><a class="tag" href="#/me" onClick={() => sfx('tap')}><Icon n="gift" size={20} />My nest</a>{ready ? <Btn kind="gold" onClick={hatch}>Hatch it</Btn> : !done && <span class="tag warm" role="img" aria-label={`Egg: ${Math.min(2, dn)} of 2 done`}><Icon n="egg" size={18} />{[0, 1].map((i) => <i key={i} class={i < dn ? 'on' : ''} />)}</span>}</div>
         </section>
