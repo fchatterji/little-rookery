@@ -2,10 +2,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BOTS, botById } from '../content/bots';
 import { modeById } from '../content/variants';
-import { openingOf, openingById, isReal, readBook, toUci } from '../content/openings';
+import { openingOf, openingById, isReal, toUci } from '../content/openings';
 import type { Event } from '../content/voices';
 import { Board } from '../ui/Board';
 import { Btn, Top, Confetti, Sheet } from '../ui/common';
+import { calm } from '../anim/loop';
 import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking } from '../ui/stage';
 import { Icon } from '../ui/icons';
 import { Bird, type Mood as Look } from '../ui/critters';
@@ -89,9 +90,11 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
       const r = fun ? [1, 0, 0] : (q.bots[b.id] ??= [0, 0, 0]); const firstWin = res === 'win' && !r[0]; r[res === 'win' ? 0 : res === 'loss' ? 1 : 2]++; log(q, 'games');
       const stars = (res === 'win' ? (fun ? 2 : helped.current ? 3 : 5) + (firstWin ? Math.ceil(b.level / 2) : 0) : 1) + (token ? 3 : 0), gems = (res === 'win' ? 3 + (fun ? 0 : Math.ceil(b.level / 2)) + (firstWin ? 5 : 0) : res === 'draw' ? 3 : 2) + (token ? 6 : 0); q.stars += stars; q.gems += gems; setOut({ stars, gems, met, first: firstWin && !fun, token });
     });
-    // Time to look at the last position before the result covers it.
-    setTimeout(() => alive.current && setClose(true), 1700);
+    // Time to look at the last position before the result covers it: a checkmate is a scene of its own.
+    setTimeout(() => alive.current && setClose(true), e.reason === 'checkmate' && !calm() ? 2300 : 1700);
   };
+  /** After the last move: first the piece comes down. */
+  const over = useRef(false), ending = async (e: GameEnd) => { over.current = true; setBusy(true); await wait(LAND); if (alive.current && over.current) finish(e); };
   const applied = (u: string) => { const c = g.current, m = c.find(u), t = m === undefined ? '' : c.san(m); if (!c.play(u)) return null; moves.current.push(u); sans.current.push(t); if (c.inCheck()) checks.current[1 - c.turn]++; moveSound(c); store(); re(); return gameEnd(c, M.engine, checks.current); };
 
   // While the child thinks, Pip looks too: for the best move, and for what the other side is up to.
@@ -116,9 +119,9 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     try { u = await (ready ?? botMove(s.start, moves.current, b, M.engine, checks.current)); } catch { /* fall through */ }
     if (!u) { const L = g.current.legal(); u = L.length ? g.current.uci(L[Math.floor(Math.random() * L.length)]) : ''; }
     const gone = () => !alive.current || id !== turnId.current || h !== moves.current.length || !u;
-    // The hand is on its way before the piece moves. That happens within the time to think, not after it.
-    await wait((550 + Math.random() * 500) * b.tempo + (answered ? 700 : 0) - REACH - (Date.now() - t)); await quiet(2500); if (gone()) return; thinking(false); reachFor(u.slice(0, 2), u.slice(2, 4)); await wait(REACH); if (gone()) return;
-    const was = new Chess(g.current.fen()); was.stack.push(...g.current.stack.slice(-1)); const e = applied(u); if (e) { finish(e); return; } still.current++; myTurn();
+    // Before the first move the pieces take their places and there is time for a hello. The hand is on its way before the piece moves: within the time to think, not after it.
+    await wait((550 + Math.random() * 500) * b.tempo + (answered ? 700 : 0) + (h ? 0 : 1100) - REACH - (Date.now() - t)); await quiet(2500); if (gone()) return; thinking(false); reachFor(u.slice(0, 2), u.slice(2, 4)); await wait(REACH); if (gone()) return;
+    const was = new Chess(g.current.fen()); was.stack.push(...g.current.stack.slice(-1)); const e = applied(u); if (e) { void ending(e); return; } still.current++; myTurn();
     // What it means is found out when the piece has landed, so that nothing holds up its way.
     await wait(LAND); if (!alive.current || h + 1 !== moves.current.length) return; const d = deed(was, u); react(d, true);
     const word = remark(d, true, mood()), ev = word && !stale(b, word) ? word : null, op = usual ? openingOf(moves.current, s.start) : null, n = moves.current.length;
@@ -134,7 +137,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     if (busy || end || g.current.turn !== mine) return; const t0 = Date.now(), before = new Chess(g.current.fen()), m = s.coach ? ponder() : null, told = tip?.kind === 'tell' || step > 0; setTip(null); setStep(0);
     const e = applied(u); still.current++; hushed.current++;
     if (e?.reason === 'stalemate' && s.coach && points(g.current, mine) > 2) { const text = `Careful! Now ${b.name} has no move at all. That is stalemate, a draw. Want to look again?`; setBusy(true); setTip({ kind: 'warn', text, mood: 'oops', marks: { [u.slice(2, 4)]: 'bad' } }); autoSay(text); sfx('oops'); return; }
-    if (e) { finish(e); return; }
+    if (e) { void ending(e); return; }
     // The others think while the piece is on its way. What the move means is worked out when it has landed.
     const id = ++turnId.current, n = moves.current.length, look = m && think(g.current.fen(), { ms: 220, variant: M.engine, checks: [...checks.current] }), ready = m ? undefined : botMove(s.start, moves.current, b, M.engine, checks.current); ready?.catch(() => {}); setBusy(true);
     await wait(LAND); if (!alive.current || id !== turnId.current || n !== moves.current.length) return;
@@ -170,7 +173,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
 
   const c = g.current, last = moves.current[moves.current.length - 1] ?? null;
   // The name of the opening can wait until the piece has landed.
-  const [op, setOp] = useState<ReturnType<typeof openingOf>>(null); useEffect(() => { let on = true; const t = setTimeout(() => void readBook().then(() => on && setOp(usual ? openingOf(moves.current, s.start) : null)), 450); return () => { on = false; clearTimeout(t); }; }, [Math.min(15, moves.current.length)]);
+  const [op, setOp] = useState<ReturnType<typeof openingOf>>(null); useEffect(() => { const t = setTimeout(() => setOp(usual ? openingOf(moves.current, s.start) : null), 450); return () => clearTimeout(t); }, [Math.min(15, moves.current.length)]);
   const named = op && isReal(op.o) ? op.o : null;
   const inCheck = s.coach && !busy && !end && !tip && c.inCheck(), who = inCheck ? c.attackers(c.king[mine], theirs) : [];
   const res = end ? (end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss') : null, races = M.id === 'pawnrace' && pawnsFirst(p), sug = suggested(p);
@@ -180,7 +183,7 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   // On a small screen Pip's words can land below the edge, so bring them up.
   const tips = useRef<HTMLDivElement>(null); useEffect(() => { if (tip && tip.kind !== 'praise') tips.current?.scrollIntoView({ block: 'nearest' }); }, [tip]);
   const listRef = useRef<HTMLDivElement>(null); useEffect(() => { const el = listRef.current; if (el) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } }, [sans.current.length]);
-  const brooding = busy && !end && tip?.kind !== 'warn'; useEffect(() => { thinking(brooding); }, [brooding]); useEffect(() => { quietly(tip?.kind === 'warn' || tip?.kind === 'ask'); return () => quietly(false); }, [tip?.kind]);
+  const brooding = busy && !end && !over.current && tip?.kind !== 'warn'; useEffect(() => { thinking(brooding); }, [brooding]); useEffect(() => { quietly(tip?.kind === 'warn' || tip?.kind === 'ask'); return () => quietly(false); }, [tip?.kind]);
   const way = useMemo(() => dare && track(dare, { ...s, moves: moves.current, result: res }), [moves.current.length, last, res]), tells = !!end && news(p, b.id) >= 0;
   const hill: Marks | undefined = M.id === 'hill' ? { d4: 'look', e4: 'look', d5: 'look', e5: 'look' } : undefined;
   const pipText = tip?.text ?? (inCheck ? `Check! The ${['', 'pawn', 'knight', 'bishop', 'rook', 'queen'][c.b[who[0]] & 7]} looks at your king. ${checks.current[theirs] > 3 ? 'What can you do?' : 'Step away, block, or take it.'}` : busy ? '' : !moves.current.length || (moves.current.length === 1 && mine) ? M.tip : '');
@@ -188,8 +191,8 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
     <main class="page game playing"><Top title={<>{dare ? <DareTag d={dare} w={way!} onOpen={() => setInfo(true)} /> : named ? <OpeningTag o={named} fresh={!end && !(named.id in p.opens)} /> : M.id === 'chess' ? `You and ${b.name}` : M.name}{M.id === 'threecheck' && <span class="count">{dare ? <span class="sr">Checks</span> : 'Checks'} {checks.current[mine]} : {checks.current[theirs]}</span>}</>} back={dare ? `#/friend/${b.id}` : '#/play'} />
       <div class="duo match">
         <div class="table">
-          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{busy && tip?.kind !== 'warn' && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
-            <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && busy && !end && tip?.kind !== 'warn' ? 'think' : looks[0]} talk={chat} onPoke={() => speak('poke')} /></div>
+          <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{busy && !over.current && tip?.kind !== 'warn' && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
+            <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && busy && !end && !over.current && tip?.kind !== 'warn' ? 'think' : looks[0]} talk={chat} onPoke={() => speak('poke')} /></div>
           <Board fen={c.fen()} flip={mine === 1} can={!busy && !end ? mine : null} onMove={play} last={last} arrows={tip?.arrows ?? (inCheck ? who.map((x) => sqName(x) + sqName(c.king[mine]) + ':bad') : [])} marks={tip?.marks ?? hill} tray={(x) => taken[x >> 3].current()} label={`Game against ${b.name}`} />
           <div class="player me">{s.coach && <Bird outfit={p.outfit} size={44} mood={looks[1]} />}<div class="talk"><span class="who-line"><b>{p.name}</b><em>{end ? '' : c.turn === mine && !busy ? 'Your turn' : ''}</em><Lost g={c} start={s.start} side={theirs} set={p.pieces} at={taken[theirs]} /></span>
             <div class="moves" ref={listRef} aria-label="Moves">{sans.current.length ? sans.current.map((t, i) => <span key={i} class={i === sans.current.length - 1 ? 'on' : ''}>{i % 2 === 0 && <i>{i / 2 + 1}.</i>}{t}</span>) : <em>Moves will show here</em>}</div></div></div>

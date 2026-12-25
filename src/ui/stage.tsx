@@ -105,12 +105,12 @@ function fit(el: HTMLElement, full?: boolean) {
 // ---- the friend in a game: behind the far edge of the board, hands on it ----
 /** Fur and paws, the same colours as in critters.tsx: the hands lie on the board, in front of the drawing. */
 const HANDS: Record<string, [string, string]> = { dot: ['#2c3450', '#39435f'], tumble: ['#e8c9a2', '#f6dfc0'], waffles: ['#e3ab63', '#fff3df'], pebble: ['#9ccf86', '#aedd96'], ziggy: ['#4aa564', '#8fdca0'], marzipan: ['#f3e6d8', '#fffaf3'], bramble: ['#39404f', '#4c5567'], fizz: ['#d9622b', '#5b2c1a'], juniper: ['#e9e2ea', '#fbf8fb'], otis: ['#80583e', '#9a6c4c'], maple: ['#b87545', '#6b4326'], sable: ['#7d8aa1', '#dfe4ee'], quill: ['#5f3f2a', '#7a5238'], ember: ['#b8402f', '#f3dba3'] };
-let seat: HTMLElement | null = null;
+let seat: HTMLElement | null = null, sat = { id: '', at: -1e9 };
 /** The drawing of the friend at the table. */
 export const friend = () => seat?.querySelector('.rig') ?? null;
 export function Seat({ id, name, mood, talk, onPoke }: { id: string; name: string; mood: Mood; talk: boolean; onPoke: () => void }) {
   const ref = useRef<HTMLDivElement>(null), body = useRef<HTMLSpanElement>(null), [fur, paw] = HANDS[id] ?? HANDS.dot;
-  useLayoutEffect(() => { seat = ref.current; wire(); if (!calm()) { glide(body.current!, 900, rise, 200); ref.current!.querySelectorAll('.paw').forEach((p, i) => p.animate([{ transform: 'translateY(-60%) scale(1, 0)' }, { transform: 'translateY(-60%) scale(1, 0)', offset: 0.55 }, { transform: 'translateY(8%) scale(1.12, .8)', offset: 0.8 }, { transform: 'none' }], { duration: 560, delay: i * 90, easing: 'ease-out', fill: 'backwards' })); } return () => { if (seat === ref.current) seat = null; }; }, []);
+  useLayoutEffect(() => { seat = ref.current; wire(); /* Whoever sat here a moment ago, on the page before, does not come in again. */ if (!calm() && (sat.id !== id || performance.now() - sat.at > 900)) { glide(body.current!, 900, rise, 200); ref.current!.querySelectorAll('.paw').forEach((p, i) => p.animate([{ transform: 'translateY(-60%) scale(1, 0)' }, { transform: 'translateY(-60%) scale(1, 0)', offset: 0.55 }, { transform: 'translateY(8%) scale(1.12, .8)', offset: 0.8 }, { transform: 'none' }], { duration: 560, delay: i * 90, easing: 'ease-out', fill: 'backwards' })); } return () => { sat = { id, at: performance.now() }; if (seat === ref.current) seat = null; }; }, []);
   return <div class={`seat s-${mood}`} data-who={id} ref={ref}><button type="button" class="face" aria-label={`Say hi to ${name}`} onClick={() => { sfx('tap'); onPoke(); }}><span ref={body}><Critter kind={botById(id).animal} bare size="100%" mood={mood} talk={talk} /></span></button>
     <div class="paws" aria-hidden="true">{['l', 'r'].map((k) => <span key={k} class={`paw ${k}`}><svg viewBox="0 0 30 74"><path d="M6 0h18v60H6z" fill={fur} /><rect x="1.500" y="48" width="27" height="22" rx="11" fill={paw} /><path d="M10.500 62v6M19.500 62v6" stroke="#22304a" stroke-opacity=".28" stroke-width="2.200" stroke-linecap="round" /></svg></span>)}</div></div>;
 }
@@ -128,7 +128,7 @@ export const place = (sq: string): Pt | null => { const b = document.querySelect
 
 // ---- who feels what: small things often, big ones seldom ----
 /** What can happen to a friend in a game (the names of what he says, see content/voices.ts), and to a helper beside a lesson or a puzzle. */
-export type Happening = Event | 'right' | 'wrong' | 'show' | 'warn' | 'ponder' | 'waiting';
+export type Happening = Event | 'picked' | 'right' | 'wrong' | 'show' | 'warn' | 'ponder' | 'waiting';
 /** A movement, how big and how fast. `hide` goes behind the edge of the board, so that only the hands are left. */
 type Do = Clip | 'hide' | [Clip, number, number?];
 interface Way { /** One of these. */ does: Do[]; /** Milliseconds until it starts: first the thing itself is seen. */ after: number; /** Seconds until it can come again. */ every: number; /** 1 small, 2 clear, 3 big: a small one never cuts off a big one. */ rank: 1 | 2 | 3 }
@@ -139,6 +139,8 @@ const WAYS: Partial<Record<Happening, Way>> = {
   take: way(['hop', 'clap'], 260, 5, 1), big: way(['cheer'], 260, 12, 3), fork: way(['proud'], 300, 12, 2), queen: way(['dance'], 500, 20, 3), castle: way(['nod'], 420, 5, 1), check: way(['lean'], 250, 5, 1), trade: way(['shrug'], 350, 10, 1),
   ouch: way(['flinch'], 120, 4, 1), gone: way(['slump'], 160, 8, 3), forked: way(['gasp'], 200, 8, 2), checked: way(['gasp'], 160, 7, 2), queened: way(['clap'], 700, 10, 2), castled: way(['nod'], 500, 10, 1), turn: way(['gasp'], 300, 30, 2),
   few: way(['look'], 200, 30, 1), idle: way(['habit'], 200, 12, 1), long: way(['yawn'], 100, 30, 1), undo: way(['nod'], 200, 6, 1), poke: way(['poke'], 0, 0, 3), win: way(['proud'], 500, 0, 3), lose: way(['bow', 'clap'], 700, 0, 3), draw: way(['bow'], 600, 0, 3),
+  // Something was chosen for the game that is about to start.
+  picked: way(['nod', 'clap'], 40, 0.9, 1),
   ponder: way(['scratch', 'tap', 'tilt'], 0, 2.6, 1), waiting: way(['habit', 'tap', 'look', 'tilt'], 0, 13, 1),
   // The helper. Being right is shared, being wrong is met with interest, never with a sad face.
   right: way(['hop', 'clap', 'nod', 'proud', 'clap', 'cheer'], 60, 0, 2), wrong: way(['tilt', 'scratch', ['shrug', 0.7]], 60, 0, 1), show: way(['point'], 120, 1.5, 2), warn: way(['lean'], 260, 3, 2),
@@ -146,22 +148,22 @@ const WAYS: Partial<Record<Happening, Way>> = {
 /** How the friends take it differently. */
 const TEMPER: Record<string, Partial<Record<Happening, Do[]>>> = {
   // Dot is new to everything, so everything is wonderful.
-  dot: { take: ['hop', 'spin'], big: ['spin'], ouch: ['gasp'], castled: ['clap'], ponder: ['tilt', 'habit', 'scratch'], waiting: ['habit', ['hop', 0.6], 'look'] },
+  dot: { picked: ['clap', 'hop'], take: ['hop', 'spin'], big: ['spin'], ouch: ['gasp'], castled: ['clap'], ponder: ['tilt', 'habit', 'scratch'], waiting: ['habit', ['hop', 0.6], 'look'] },
   // Tumble is shy. He is sorry when he takes something, and hides when something is taken from him.
-  tumble: { hi: ['peek', ['wave', 0.6]], again: [['wave', 0.6]], take: ['flinch'], big: ['hide'], fork: ['peek'], queen: ['peek'], check: ['peek'], ouch: ['hide', 'flinch'], gone: ['hide'], checked: ['hide'], forked: ['hide'], ponder: ['peek', 'tilt', 'habit'], waiting: ['peek', 'habit'], win: ['peek'], lose: ['clap'] },
-  waffles: { take: ['hop', 'clap'], big: ['dance'], ouch: ['tilt'], gone: ['slump'], castled: ['tilt'], trade: ['hop'], ponder: ['tilt', 'tap', 'habit'], waiting: ['habit', 'lean', 'tap'], lose: ['dance'] },
+  tumble: { hi: ['peek', ['wave', 0.6]], again: [['wave', 0.6]], picked: ['nod', 'peek'], take: ['flinch'], big: ['hide'], fork: ['peek'], queen: ['peek'], check: ['peek'], ouch: ['hide', 'flinch'], gone: ['hide'], checked: ['hide'], forked: ['hide'], ponder: ['peek', 'tilt', 'habit'], waiting: ['peek', 'habit'], win: ['peek'], lose: ['clap'] },
+  waffles: { picked: ['hop', 'habit'], take: ['hop', 'clap'], big: ['dance'], ouch: ['tilt'], gone: ['slump'], castled: ['tilt'], trade: ['hop'], ponder: ['tilt', 'tap', 'habit'], waiting: ['habit', 'lean', 'tap'], lose: ['dance'] },
   pebble: { take: ['nod'], big: ['proud'], queen: ['clap'], ouch: ['sigh'], gone: ['sigh'], checked: ['habit'], forked: ['shrug'], ponder: ['yawn', 'nod', 'scratch'], waiting: ['yawn', 'habit'], turn: ['nod'] },
-  ziggy: { take: ['hop'], big: ['spin'], check: ['hop'], ouch: ['gasp', 'hop'], ponder: ['tap', 'habit', 'look'], waiting: ['habit', ['hop', 0.7], 'tap'] },
+  ziggy: { picked: ['hop', 'habit'], take: ['hop'], big: ['spin'], check: ['hop'], ouch: ['gasp', 'hop'], ponder: ['tap', 'habit', 'look'], waiting: ['habit', ['hop', 0.7], 'tap'] },
   // Marzipan would never show that she minds.
-  marzipan: { hi: ['nod'], again: ['nod'], take: ['habit'], big: ['proud'], queen: ['proud'], ouch: ['shrug'], gone: [['flinch', 0.6], 'habit'], checked: [['tilt', 0.7]], forked: ['shrug'], castled: ['yawn'], turn: ['habit'], ponder: [['tap', 0.7, 0.8], 'look'], waiting: ['yawn', 'habit', 'look'], lose: ['nod'] },
+  marzipan: { hi: ['nod'], again: ['nod'], picked: ['habit', 'nod'], take: ['habit'], big: ['proud'], queen: ['proud'], ouch: ['shrug'], gone: [['flinch', 0.6], 'habit'], checked: [['tilt', 0.7]], forked: ['shrug'], castled: ['yawn'], turn: ['habit'], ponder: [['tap', 0.7, 0.8], 'look'], waiting: ['yawn', 'habit', 'look'], lose: ['nod'] },
   bramble: { hi: ['nod'], again: ['nod'], take: ['nod'], big: ['proud'], queen: ['proud'], ouch: ['sigh'], checked: ['habit'], forked: ['scratch'], ponder: ['habit', 'scratch'], waiting: ['habit', 'nod', 'sigh'] },
   // The captain lifts his hat for everything.
   fizz: { hi: ['habit'], again: ['habit'], after: ['habit'], beat: ['habit'], back: ['habit'], take: ['clap', 'proud'], big: ['cheer'], fork: ['habit'], castled: ['habit'], ouch: ['gasp'], ponder: ['scratch', 'tap', 'lean'], waiting: ['habit', 'lean', 'look'], lose: ['habit', 'bow'] },
-  juniper: { take: ['hop'], big: ['dance'], ouch: ['gasp'], checked: ['hop'], ponder: [['tap', 1, 1.4], ['hop', 0.4, 1.4]], waiting: ['habit', 'tap', ['hop', 0.5]] },
-  otis: { take: ['clap'], ouch: ['shrug'], gone: ['sigh'], checked: ['tilt'], castled: ['clap'], ponder: ['tilt', 'habit'], waiting: ['habit', 'giggle'] },
+  juniper: { picked: ['hop', 'tap'], take: ['hop'], big: ['dance'], ouch: ['gasp'], checked: ['hop'], ponder: [['tap', 1, 1.4], ['hop', 0.4, 1.4]], waiting: ['habit', 'tap', ['hop', 0.5]] },
+  otis: { picked: ['clap', 'giggle'], take: ['clap'], ouch: ['shrug'], gone: ['sigh'], checked: ['tilt'], castled: ['clap'], ponder: ['tilt', 'habit'], waiting: ['habit', 'giggle'] },
   maple: { take: ['nod'], big: ['proud'], queen: ['bow'], ouch: [['sigh', 0.7]], gone: ['sigh'], checked: ['tilt'], queened: ['bow'], ponder: ['habit', 'tilt'], waiting: ['habit', 'look'], lose: ['bow'] },
   // Sable listens and narrows his eyes. More he does not give away.
-  sable: { hi: ['nod'], again: ['nod'], take: ['lean'], big: ['proud'], queen: ['poke'], check: ['lean'], ouch: ['habit'], gone: ['habit'], checked: ['lean'], forked: ['habit'], castled: ['habit'], ponder: ['habit', 'lean'], waiting: ['habit', 'look'], win: ['poke'], lose: ['bow'] },
+  sable: { hi: ['nod'], again: ['nod'], picked: ['nod', 'habit'], take: ['lean'], big: ['proud'], queen: ['poke'], check: ['lean'], ouch: ['habit'], gone: ['habit'], checked: ['lean'], forked: ['habit'], castled: ['habit'], ponder: ['habit', 'lean'], waiting: ['habit', 'look'], win: ['poke'], lose: ['bow'] },
   quill: { take: ['nod'], big: ['nod'], fork: ['proud'], ouch: ['tilt'], gone: ['gasp'], checked: ['tilt'], castled: ['nod'], queened: ['nod'], ponder: ['habit', 'scratch', 'nod'], waiting: ['habit', 'nod'], lose: ['bow'] },
   ember: { hi: ['nod'], again: ['nod'], take: ['nod'], big: ['proud'], ouch: ['sigh'], gone: ['habit'], checked: ['habit'], forked: ['sigh'], ponder: ['habit', 'nod'], waiting: ['habit', 'yawn'], win: ['poke'], lose: ['bow'] },
   // The bird of the child, when nobody else stands on this side.

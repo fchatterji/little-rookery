@@ -1,10 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { BOTS, botById } from '../content/bots';
 import { MODES, modeById, type Mode } from '../content/variants';
 import { OPENINGS, openingById } from '../content/openings';
 import { Board } from '../ui/Board';
 import { Btn, Pip, Top, Sheet, Toggle } from '../ui/common';
 import { Icon } from '../ui/icons';
+import { Seat, friend, friendFeels } from '../ui/stage';
+import { lookAt } from '../anim/actor';
 import { Critter } from '../ui/critters';
 import { Piece } from '../ui/pieces';
 import { Mini } from './Openings';
@@ -49,17 +51,25 @@ export function Play() {
 
 /** How a game is won, as a picture. */
 export function HowTo({ m }: { m: Mode }) { return <div class="howto"><Board fen={m.win.fen} arrows={m.win.arrows} marks={m.win.marks} quiet coords={false} /><div><b>{m.name}</b><p>{m.rule}</p><p class="tip"><Icon n="hint" size={18} /> {m.tip}</p></div></div>; }
+/** How the friends ask for a game. */
+const INVITE: Record<string, string> = {
+  dot: 'Oh, hello! Shall we play? I am still learning, too.', tumble: 'Um, hi. Would you like to play with me?', waffles: 'Play with me! Play with me! I even brought snacks.', pebble: 'Hello. Sit down, take your time. Shall we play?', ziggy: 'Hop, hop! I kept a square free for you!',
+  marzipan: 'You may play with me. If you like.', bramble: 'Hmph. A visitor. Well, sit down and show me.', fizz: 'Ahoy! Care for a little adventure?', juniper: 'There you are! Quick, quick, I am ready!', otis: 'Hey! Float over here and play with me.',
+  maple: 'What a lovely day for a quiet game.', sable: 'I heard you coming. Shall we begin?', quill: 'Ah, a guest! Come in, the board is ready.', ember: 'Come closer, little one. It has been a long time since my last game.',
+};
 export function Setup({ bot, mode }: { bot: string; mode?: string }) {
   const p = useMe(), b = botById(bot), last = p.games.find((x) => x.bot === b.id); const [m, setM] = useState(modeById(mode ?? (pawnsFirst(p) ? 'pawnrace' : 'chess')).id), [side, setSide] = useState<'w' | 'b' | '?'>('w'), [coach, setCoach] = useState(last ? !!last.coach : helps(b.level)), [ask, setAsk] = useState(false), [pick, setPick] = useState(false); const [w, l, d] = p.bots[b.id] ?? [0, 0, 0], M = modeById(m);
   const start = () => begin({ bot: b.id, mode: m, me: side === 'w' ? 0 : side === 'b' ? 1 : Math.random() < 0.5 ? 0 : 1, coach });
-  return <main class="page setup"><Top title={b.name} back={`#/friend/${b.id}`} read />
-    <div class="setup-head"><Critter kind={b.animal} size={150} /><div><p>{b.blurb}</p><p class="tip"><Icon n="hint" size={18} /> {b.tip}</p><p class="muted">Level {b.level} of 14. {w + l + d ? `You won ${w}, lost ${l} and drew ${d}.` : 'You have not played yet.'}</p></div></div>
+  useEffect(() => friendFeels(last ? 'again' : 'hi'), []); const took = () => { sfx('tap'); friendFeels('picked'); };
+  return <main class="page setup" onPointerDown={(e) => { if (!(e.target as Element).closest('.seat')) lookAt(friend(), { x: e.clientX, y: e.clientY }, 1400); }}><Top title={b.name} back={`#/friend/${b.id}`} read />
+    <div class="meet them"><div class="talk"><p class="says">{INVITE[b.id]}</p></div><Seat id={b.id} name={b.name} mood="happy" talk={false} onPoke={() => friendFeels('poke')} /></div>
     <button type="button" class="card modepick" style={{ '--c': M.color }} onClick={() => { sfx('tap'); setPick(true); }}><Mini fen={M.win.fen} /><span><b>{M.name}</b><small>{M.rule}</small></span><em>Change</em></button>
-    <fieldset><legend>Your pieces</legend><div class="sides">{([['w', 'White', 6], ['?', 'Surprise', 0], ['b', 'Black', 14]] as const).map(([k, n, pc]) => <button type="button" key={k} class={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => { setSide(k); sfx('tap'); }}>{pc ? <Piece p={pc} set={p.pieces} /> : <span class="half"><Piece p={6} set={p.pieces} /><Piece p={14} set={p.pieces} /></span>}{n}</button>)}</div></fieldset>
-    <Toggle on={coach} set={setCoach}><b>Pip helps me</b><small>He asks good questions, gives hints and warns you. Winning alone earns more stars.</small></Toggle>
-    <p class="muted likes">{b.name} likes {b.opens.likes}.</p>
+    <fieldset><legend>Your pieces</legend><div class="sides">{([['w', 'White', 6], ['?', 'Surprise', 0], ['b', 'Black', 14]] as const).map(([k, n, pc]) => <button type="button" key={k} class={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => { setSide(k); took(); }}>{pc ? <Piece p={pc} set={p.pieces} /> : <span class="half"><Piece p={6} set={p.pieces} /><Piece p={14} set={p.pieces} /></span>}{n}</button>)}</div></fieldset>
+    <Toggle on={coach} set={(on) => { setCoach(on); friendFeels('picked'); }}><b>Pip helps me</b><small>He asks good questions, gives hints and warns you. Winning alone earns more stars.</small></Toggle>
+    <p class="tip"><Icon n="hint" size={18} /> {b.tip}</p>
+    <p class="muted likes">{b.blurb} {b.name} likes {b.opens.likes}. Level {b.level} of 14. {w + l + d ? `You won ${w}, lost ${l} and drew ${d}.` : 'You have not played yet.'}</p>
     <div class="stick"><Btn big kind="gold" onClick={() => (onTable(p.current) ? setAsk(true) : start())}>Play!</Btn></div>
-    {pick && <Sheet label="Which game?" wide onClose={() => setPick(false)}><h2>Which game?</h2><div class="modes">{MODES.map((x) => <button type="button" key={x.id} class={x.id === m ? 'on' : ''} aria-pressed={x.id === m} style={{ '--c': x.color }} onClick={() => { setM(x.id); sfx('tap'); autoSay(`${x.name}. ${x.rule}`); }}><b>{x.name}</b></button>)}</div><HowTo m={M} /><Btn kind="gold" onClick={() => setPick(false)}>This one</Btn></Sheet>}
+    {pick && <Sheet label="Which game?" wide onClose={() => { setPick(false); friendFeels('picked'); }}><h2>Which game?</h2><div class="modes">{MODES.map((x) => <button type="button" key={x.id} class={x.id === m ? 'on' : ''} aria-pressed={x.id === m} style={{ '--c': x.color }} onClick={() => { setM(x.id); sfx('tap'); autoSay(`${x.name}. ${x.rule}`); }}><b>{x.name}</b></button>)}</div><HowTo m={M} /><Btn kind="gold" onClick={() => { setPick(false); friendFeels('picked'); }}>This one</Btn></Sheet>}
     {ask && <Replace go={start} onClose={() => setAsk(false)} />}
   </main>;
 }

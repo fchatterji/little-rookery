@@ -89,11 +89,10 @@ export const openingById = (id: string | undefined) => OPENINGS.find((x) => x.id
 /** A line in the short way moves are kept in a game. */
 export function toUci(line: string): string[] { const g = new Chess(START); return line.split(/\s+/).map((t) => { const m = g.findSan(t); if (m === undefined) throw new Error(`cannot play ${t} in "${line}"`); const u = g.uci(m); g.make(m); return u; }); }
 const key = (g: Chess) => g.fen().split(' ').slice(0, 3).join(' ');
-let table: Map<string, Opening> | null = null;
-const enter = (T: Map<string, Opening>, x: Opening, l: string) => { const g = new Chess(START); for (const u of toUci(l)) g.play(u); if (!T.has(key(g))) T.set(key(g), x); };
-function book() { if (!table) { table = new Map(); for (const x of OPENINGS) for (const l of x.lines) enter(table, x, l); } return table; }
-/** Reads the book ahead, line by line, so that nothing on the page has to wait for it when the first move is made. */
-export async function readBook() { if (table) return; const T = new Map<string, Opening>(); for (const x of OPENINGS) for (const l of x.lines) { enter(T, x, l); await new Promise((r) => setTimeout(r, 8)); } table ??= T; }
+const table = new Map<string, Opening>(), unread = OPENINGS.flatMap((x) => x.lines.map((l) => [x, l] as const));
+function book(n = Infinity) { for (let e; n-- > 0 && (e = unread.shift()); ) { const g = new Chess(START); for (const u of toUci(e[1])) g.play(u); if (!table.has(key(g))) table.set(key(g), e[0]); } return table; }
+// The book is read line by line in quiet moments. All at once it would hold up the first move of a game for a sixth of a second on a slow phone.
+if (typeof document !== 'undefined') setTimeout(function read() { book(1); if (unread.length) setTimeout(read, 40); }, 1500);
 /** The opening of a game: the last named position it went through. Another order of moves gives the same name. `at` counts the moves of both sides. */
 export function openingOf(moves: string[], start = START): { o: Opening; at: number } | null {
   if (start !== START) return null; const g = new Chess(start), T = book(); let hit: { o: Opening; at: number } | null = null;
