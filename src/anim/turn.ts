@@ -24,7 +24,7 @@ if (HAS) {
   document.addEventListener('pointerdown', note, { capture: true, passive: true }); document.addEventListener('click', note, { capture: true, passive: true });
 }
 /** Where each page was entered from, and how far down the page before it was. */
-const trail = new Map<string, { sel: string; y: number }>();
+const trail = new Map<string, { sel: string; y: number; of: string }>();
 /** What is fastened to the screen would jump when its page starts to move, unless the page is exactly as big as the screen. */
 const FIXED = '.scene-page, .around, .show, .welcome, .lantern, .veil';
 const freeze = ['--bw', '--mw', '--face', '--nav', '--tabs'];
@@ -69,8 +69,9 @@ const cssQuote = (s: string) => s.replace(/["\\]/g, '\\$&');
 /** The new page is there and nothing of it has been seen yet. */
 export function turn(way: Turn, from: string, to: string, row: Turn = null) {
   const p = page(); for (const a of wind?.a ?? []) a.cancel(); wind = null; if (!p) return; if (fresh && way) ROOT.dataset.way = way; else delete ROOT.dataset.way; /* pages with an entrance of their own play it the first time only */ const o = old?.isConnected ? old : null; born = performance.now(); appeared();
-  const y0 = +(o?.dataset.y ?? 0), back = way === 'out' ? trail.get(from) : undefined; if (way === 'in' && hand) { const a = hand.el.closest('a[href]'); trail.set(to, { sel: a ? `a[href="${cssQuote(a.getAttribute('href')!)}"]` : '', y: o ? y0 : scrollY }); } else if (way === 'in') trail.set(to, { sel: '', y: o ? y0 : scrollY });
-  const y = back?.y ?? 0; if (!o || !way) { if (o) { old = null; Element.prototype.remove.call(o); } scrollTo(0, y); return; }
+  const y0 = +(o?.dataset.y ?? 0), back = way === 'out' ? trail.get(from) : undefined; if (way === 'in' && hand) { const a = hand.el.closest('a[href]'); trail.set(to, { sel: a ? `a[href="${cssQuote(a.getAttribute('href')!)}"]` : '', y: o ? y0 : scrollY, of: from }); } else if (way === 'in') trail.set(to, { sel: '', y: o ? y0 : scrollY, of: from });
+  // A page can say where it wants to begin (`data-y`), and with `data-mine` also when the child comes back to it.
+  const want = p.querySelector('main')?.dataset, y = want?.mine === undefined && back?.of === to ? back.y : +(want?.y ?? 0); if (!o || !way) { if (o) { old = null; Element.prototype.remove.call(o); } scrollTo(0, y); return; }
   clearTimeout(over); for (const a of moves) a.cancel(); moves = []; const W = p.parentElement!.getBoundingClientRect(), H = innerHeight; let side = way === 'on' || way === 'back'; const w = +o.dataset.w!, x0 = +o.dataset.x!, s0 = +o.dataset.s!; now = p; spot = y;
   // The old page stays where it was on the screen, also when the new one is scrolled to its top.
   o.style.cssText += `;position:fixed;top:0;left:${o.dataset.l}px;width:${w}px;transform:none`; o.setAttribute('aria-hidden', 'true'); o.setAttribute('inert', ''); shut(o, y0);
