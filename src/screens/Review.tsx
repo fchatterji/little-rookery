@@ -6,7 +6,7 @@ import { WORDS } from '../content/training';
 import { lessonById } from '../content/lessons';
 import { openingById } from '../content/openings';
 import { Board } from '../ui/Board';
-import { Btn, Pip, Top, Bar, Trouble, Confetti, Sheet } from '../ui/common';
+import { Btn, Cheer, Pip, Top, Bar, Trouble, Confetti, Sheet } from '../ui/common';
 import { Bird, Critter } from '../ui/critters';
 import { Icon } from '../ui/icons';
 import { moveSound } from '../ui/Solver';
@@ -119,7 +119,7 @@ function Moves({ s, ps, plain, back }: { s: SavedGame; ps: Ply[]; plain?: boolea
 /** Puzzles from the child's own games. A solved one leaves the box. */
 export function OwnPuzzles() {
   const p = useMe(), [list] = useState(() => player().mine.filter((x) => !x.done).slice(0, 10)), [k, setK] = useState(0), [ok, setOk] = useState(false), x = list[k];
-  if (!x) { const left = p.mine.filter((y) => !y.done).length; return <main class="page finish"><Bird outfit={p.outfit} round={false} size={150} mood="cheer" /><h1>{!list.length ? 'No puzzles of your own yet' : left ? 'Good work!' : 'All your own puzzles are solved!'}</h1><p>{!list.length ? 'Play a game and look back at it with Pip. A chance you missed turns into a puzzle here.' : left ? `${left} more can wait for another day.` : 'Next time you see such a chance in a game, you will know it.'}</p><div class="row center"><Btn big href="#/play">Play a game</Btn><Btn big kind="soft" href="#/games">My games</Btn></div></main>; }
+  if (!x) { const left = p.mine.filter((y) => !y.done).length; return <main class="page finish"><Cheer outfit={p.outfit} rays={!!list.length} /><h1>{!list.length ? 'No puzzles of your own yet' : left ? 'Good work!' : 'All your own puzzles are solved!'}</h1><p>{!list.length ? 'Play a game and look back at it with Pip. A chance you missed turns into a puzzle here.' : left ? `${left} more can wait for another day.` : 'Next time you see such a chance in a game, you will know it.'}</p><div class="row center"><Btn big href="#/play">Play a game</Btn><Btn big kind="soft" href="#/games">My games</Btn></div></main>; }
   return <main class="page game"><Top title="From your own games" back="#/play"><span class="count">{k + 1} / {list.length}</span></Top><p class="from">You against {botById(x.bot).name}, {new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</p>
     <Better key={x.id} fen={x.fen} me={(x.fen.split(' ')[1] === 'b' ? 1 : 0) as Color} best={x.ok[0]} ok={x.ok} ask={x.ask} praise={x.tell} variant="chess" onDone={(clean) => { setOk(true); update((q) => { const y = q.mine.find((z) => z.id === x.id); if (y && clean) y.done = Date.now(); log(q, 'puzzles'); if (clean) reward(q, 2, 2, 'You found it this time!'); }); }}>{ok && <Btn big onClick={() => { setOk(false); setK(k + 1); }}>{k + 1 < list.length ? 'Next' : 'Done'}</Btn>}</Better></main>;
 }

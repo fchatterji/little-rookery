@@ -5,7 +5,7 @@ import { Icon } from './icons';
 import { Bird, Critter, PIP, type Mood } from './critters';
 import { useTalk, useSeen, calm, burst, middle } from './motion';
 import { sfx, say, sayList, hush, canSpeak, autoSay } from '../core/sound';
-import { me } from '../state/store';
+import { me, type Outfit } from '../state/store';
 
 // ---- routing: #/play/dot ----
 export const go = (to: string) => { location.hash = to.replace(/^#/, ''); };
@@ -53,6 +53,8 @@ export function Pip({ text, onSpeak, mood = 'happy', speak = true, read, childre
       <div class="bubble"><p aria-live="polite"><span key={text} class="line">{rich(text)}</span></p>{children}{canSpeak && <button type="button" class={`speak ${talk ? 'on' : ''}`} aria-label="Read aloud" onClick={() => { setAgain(again + 1); if (onSpeak) onSpeak(); else say(read ?? text); }}><Icon n="sound" size={20} /></button>}</div></div>
   );
 }
+/** The bird of the child, happy about something that is finished. With rays when it is worth a party. */
+export const Cheer = ({ outfit, rays = true }: { outfit: Outfit; rays?: boolean }) => <div class="cheer-spot">{rays && <i class="sunrays" />}<Bird outfit={outfit} round={false} size="100%" mood="cheer" /></div>;
 /** Big stars land one after the other. */
 export function Stars({ n, of = 3, size = 22, land = size >= 44 }: { n: number; of?: number; size?: number; land?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
