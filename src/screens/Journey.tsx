@@ -9,6 +9,7 @@ import { Btn, Pip, Top, Loading, Trouble, useLoad, go } from '../ui/common';
 import { Icon } from '../ui/icons';
 import { Balloon, Journey } from '../ui/journey';
 import { Ambience, airOf } from '../anim/ambience';
+import { airIn } from '../ui/lantern';
 import { Body, useTurn } from '../anim/acting';
 import { lookAt, perform } from '../anim/actor';
 import { mid } from '../anim/particles';
@@ -67,7 +68,7 @@ export function World({ w }: { w: number }) {
   const n = p.worlds[w], cur = Math.floor(n / 5), P = wide ? WIDE : TALL;
   return (
     <main class={`page scene-page ${W.dark ? 'dark' : ''}`}><Top title={W.name} back="#/worlds"><Btn kind="plain" icon="learn" label="Hear the story of this world" href={`#/story/${w}`} /><span class="count">{Math.min(6, cur)} / 6</span></Top>
-      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} /><Ambience kind={airOf(W.id)} class="in-front" seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
+      <div class="scene"><Backdrop w={w} class="scene-bg" lit={n / 30} /><Ambience kind={airIn(w, cur)} class="in-front" seats={() => [...document.querySelectorAll('.spot .spot-art')].map((e) => mid(e, 0.5, 0.12)!)} />
         <Journey w={w} P={P} at={cur} bird={p.outfit} />
         {W.spots.map((s, i) => { const on = i < cur, now = i === cur, k = now ? n % 5 : on ? 5 : 0; return (
           <button type="button" key={i} class={`spot ${on ? 'lit' : now ? 'now' : 'dim'}`} style={{ left: P[i][0] + '%', top: P[i][1] + '%' }} disabled={!on && !now} onClick={() => { sfx('tap'); go(`/world/${w}/${i}`); }} aria-label={`${s.name}. ${on ? 'Lantern lit' : now ? `${k} of 5 puzzles solved` : 'Not open yet'}`}>
@@ -79,7 +80,7 @@ export function World({ w }: { w: number }) {
 
 const label = (x: Item) => (isRiddle(x) ? KINDS[x.kind].name : THEMES[x.themes[0] === 'z' && x.themes[1] ? x.themes[1] : x.themes[0]].name);
 /** The puzzles of a lantern are solved in its own world. */
-const Around = ({ w, lit }: { w: number; lit: number }) => <div class={`around ${WORLDS[w].dark ? 'dark' : ''}`} aria-hidden="true"><Backdrop w={w} lit={lit} /></div>;
+const Around = ({ w, lit }: { w: number; lit: number }) => <div class={`around ${WORLDS[w].dark ? 'dark' : ''}`} aria-hidden="true"><Backdrop w={w} lit={lit} /><Ambience kind={airIn(w, Math.floor(lit * 6))} quiet class="in-around" /></div>;
 export function WorldStop({ w, i }: { w: number; i: number }) {
   const p = useMe(); const W = WORLDS[w]; const [all, bad, again] = useLoad(worldItems, []);
   const replay = useRef(p.worlds[w] >= (i + 1) * 5); const [k, setK] = useState(() => (replay.current ? 0 : p.worlds[w] % 5)); const [ok, setOk] = useState(false), [fin, setFin] = useState(false), [tell, setTell] = useState<Scene | null>(null), [brave, setBrave] = useState(false), [met, setMet] = useState(-1), [dared, setDared] = useState(false), hard = useRef(0);

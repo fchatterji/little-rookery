@@ -15,6 +15,8 @@ import { feel } from '../anim/haptics';
 import { air, awake, bar, sfx, tone } from '../core/sound';
 import { me, type Profile } from '../state/store';
 
+/** The air of a world. In the marsh the fireflies are dark until two lanterns shine: the story says so. */
+export const airIn = (w: number, lanterns: number) => (w === 2 && lanterns < 2 ? 'rain' : airOf(WORLDS[w].id));
 /** Lights that go on in the land when the wave of light reaches them, in percent of the screen. */
 const HUTS = [[9, 58], [91, 53], [22, 74], [80, 70], [6, 88], [94, 86], [36, 93], [66, 95], [30, 50], [73, 47]];
 /** The seconds of the scene: the sparks gather, the bird sends them off, the flame catches, everybody is glad. */
@@ -64,7 +66,7 @@ export function LanternLit({ w, i, first, bird, line, children }: { w: number; i
   useEffect(() => { if (k < 3 || !last || calm()) return; const T = W.spots.map((_, j) => setTimeout(() => { sfx('star'); burst(mid(document.querySelectorAll('.six .spot-art')[j]), { kind: ['spark', 'star'], n: 9, speed: 260, dir: -90, fan: 120, size: 14 }); }, 250 + j * 150)); T.push(setTimeout(() => { sfx('win'); feel('win'); [[0.2, 0.2], [0.8, 0.16], [0.5, 0.1]].forEach(([x, y], j) => burst({ x: innerWidth * x, y: innerHeight * y }, { kind: ['star', 'spark', 'spark'], n: 22, speed: 330, delay: j * 0.28, life: 1.3 })); }, 1250)); return () => T.forEach(clearTimeout); }, [k >= 3]);
   return <main class={`page finish lantern ${W.dark ? 'dark' : ''} l${k} ${lit ? 'is-lit' : ''} ${last ? 'whole' : ''}`} onClick={(e) => { if (!(e.target as Element).closest('a, button')) skip(); }}>
     <Backdrop w={w} class="scene-bg" lit={lit ? 1 : i / 12} />{lit && <div class="huts" aria-hidden="true">{HUTS.map(([x, y], j) => <i key={j} style={{ left: x + '%', top: y + '%', animationDelay: `${(Math.hypot((x - 50) * 0.6, y - 36) * 0.011).toFixed(2)}s` }}><svg viewBox="0 0 22 32"><path d="M8 6q0-5 3-5t3 5M3 10L11 4l8 6-2 17H5z" fill="#fff3b8" stroke="#22304a" stroke-width="2" stroke-linejoin="round" /><path d="M3 10L11 4l8 6zM5 27h12v4H5z" fill="#d9583f" stroke="#22304a" stroke-width="2" stroke-linejoin="round" /></svg></i>)}</div>}
-    {lit && <Ambience kind={airOf(W.id)} class="in-front" />}{last && k >= 3 && <Ambience kind="lamp" class="in-front" />}{k < 3 && <canvas class="gloom" ref={night} width="512" height="512" aria-hidden="true" />}{k < 2 && FIVE.map((j) => <i key={j} class="ember" aria-hidden="true"><i /></i>)}
+    {lit && <Ambience kind={airIn(w, i + 1)} class="in-front" />}{last && k >= 3 && <Ambience kind="lamp" class="in-front" />}{k < 3 && <canvas class="gloom" ref={night} width="512" height="512" aria-hidden="true" />}{k < 2 && FIVE.map((j) => <i key={j} class="ember" aria-hidden="true"><i /></i>)}
     {k >= 3 && <Say text={`${name} is glowing! ${last ? line : ''}`} />}
     <div class="kindle" ref={box}><i class="warm" /><i class="sunrays" /><i class="hoop" /><i class="hoop b" /><span class="kindle-spot"><Spot w={w} i={i} lit={lit} size="100%" /></span><i class="flash" />
       <span class="kindle-bird"><Bird outfit={bird} round={false} size="100%" mood={lit ? 'cheer' : 'happy'} /></span><span class="kindle-guide"><Critter kind={botById(W.guide).animal} bare size="100%" mood={lit ? 'cheer' : 'happy'} /></span></div>
