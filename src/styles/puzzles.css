@@ -1,12 +1,10 @@
 /* Puzzles, riddles and the Lantern Journey. */
 .because { background: #fff; border-radius: 16px; padding: 10px 14px; }
 .steps { justify-content: flex-start; } .steps .found { min-width: 6.5em; text-align: center; }
-.solver .side > .row:empty { display: none; }
 .best { text-align: center; margin-top: 4px; }
 /* However long the words are, the way on stays in view on a small screen. */
 .riddle { display: contents; }
-@media (max-width: 719px) and (orientation: portrait) { :is(.solver, .ask, .riddle) .side { display: flex; flex-direction: column; } .riddle .side:has(.btn.big) .q { display: none; } .ask .side:has(.btn.big) .options { order: 1; } :is(.solver, .ask, .riddle) .side > :is(.btn.big, .row:has(> .btn.big)) { position: sticky; bottom: max(12px, var(--safe-b, 0px)); z-index: 3; } }
-@media (max-width: 360px), (max-width: 430px) and (max-height: 720px) { :is(.solver, .ask, .riddle) .pip { gap: 9px; } :is(.solver, .ask, .riddle) .pip-face { width: 42px; } :is(.solver, .ask, .riddle) .bubble { font-size: 1.04rem; } }
+@media (max-width: 360px), (max-width: 430px) and (max-height: 720px) { :is(.solver, .ask, .riddle) .bubble { font-size: 1.04rem; } }
 
 /* ---- riddles ---- */
 .options.short { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); } .options.short .option { text-align: center; font-size: 1.5rem; }

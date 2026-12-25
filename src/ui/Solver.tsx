@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from './Board';
-import { Btn, Pip } from './common';
+import { Btn } from './common';
+import { Side } from './stage';
 import { Chess, gameEnd, mFrom, sqOf, type Color } from '../core/chess';
 import { sfx } from '../core/sound';
 import { THEMES } from '../content/themes';
@@ -20,7 +21,7 @@ export function goalOf(p: Puzzle) {
 
 type Phase = 'wait' | 'think' | 'wrong' | 'shown' | 'done';
 /** Plays through one puzzle. onDone gets the number of mistakes and hints used. With `once` a wrong move ends it, and the right one is shown. */
-export function Solver({ p, onDone, fast, once, title, side, noHint }: { noHint?: boolean; once?: boolean; p: Puzzle; onDone: (r: { mistakes: number; hints: number }) => void; fast?: boolean; title?: string; side?: preact.ComponentChildren }) {
+export function Solver({ p, onDone, fast, once, title, side, noHint, who }: { /** The friend who helps. Pip when there is none. */ who?: string; noHint?: boolean; once?: boolean; p: Puzzle; onDone: (r: { mistakes: number; hints: number }) => void; fast?: boolean; title?: string; side?: preact.ComponentChildren }) {
   const me = (p.fen.split(' ')[1] === 'w' ? 1 : 0) as Color; // the opponent moves first
   const [st, set] = useState({ fen: p.fen, last: null as string | null, i: 0, phase: 'wait' as Phase });
   const [msg, setMsg] = useState(''), [arrow, setArrow] = useState<string[]>([]), [look, setLook] = useState<string | null>(null), [ghost, setGhost] = useState<string | null>(null), [marks, setMarks] = useState<Record<string, Mark>>({}), [tour, setTour] = useState<number | null>(null), [level, setLevel] = useState(0);
@@ -78,9 +79,7 @@ export function Solver({ p, onDone, fast, once, title, side, noHint }: { noHint?
   return (
     <div class="duo solver">
       <Board fen={shown.fen} flip={me === 1} can={st.phase === 'think' ? me : null} onMove={move} last={tour === null ? ghost ?? st.last : shown.last} arrows={tour !== null ? s?.arrows ?? [] : arrow} marks={spot} label="Puzzle board" />
-      <div class="side">
-        {!fast && <Pip text={text} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' ? 'oops' : 'think'} />}
-        {!fast && st.phase === 'think' && msg && <p class="q">{turn}</p>}
+      <Side few={!fast && (st.phase === 'wait' || st.phase === 'think' || st.phase === 'wrong')} who={who} text={fast ? undefined : text} q={st.phase === 'think' && !!msg && turn} mood={st.phase === 'done' ? 'cheer' : st.phase === 'wrong' || st.phase === 'shown' ? 'oops' : 'think'}>
         {fast && <p class={`turn ${me ? 'b' : 'w'}`}>{st.phase === 'shown' ? 'This was the move' : <><i />{me ? 'Black' : 'White'} to move</>}</p>}
         {fast && st.phase === 'shown' && msg && <p class="because">{msg}</p>}
         {side}
@@ -88,7 +87,7 @@ export function Solver({ p, onDone, fast, once, title, side, noHint }: { noHint?
         {!fast && !noHint && (st.phase === 'think' || st.phase === 'wait') && <div class="row"><Btn kind="soft" icon="hint" disabled={st.phase !== 'think'} onClick={hint}>{['Hint', 'Which piece?', 'Show me'][Math.min(2, look ? 2 : level)]}</Btn></div>}
         {!fast && st.phase === 'done' && (tour === null ? <div class="row"><Btn kind="plain" icon="eye" onClick={() => setTour(0)}>See the answer again</Btn></div>
           : <div class="row steps"><Btn kind="soft" icon="back" label="One step back" disabled={!tour} onClick={() => setTour(tour - 1)} /><span class="found">{tour ? `Step ${tour} of ${scenes.length}` : 'The start'}</span><Btn kind="soft" icon="next" label="One step on" disabled={tour >= scenes.length} onClick={() => setTour(tour + 1)} /></div>)}
-      </div>
+      </Side>
     </div>
   );
 }
