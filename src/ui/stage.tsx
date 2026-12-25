@@ -83,13 +83,15 @@ function Spot({ who: w, mood, talk }: Part) {
   return <div class="spot-here" ref={ref}><Turf back /><Turf /></div>;
 }
 interface Says { /** Nothing: then the helper only watches. */ text?: string; /** The friend who speaks. Pip when there is none. */ who?: string; /** The question, while the bubble talks about an answer. */ q?: string | false; mood?: Mood; /** Not read out loud by itself. */ speak?: boolean; /** What to say out loud when it is more than the text. */ read?: string; /** Reads more than one line, instead of `read`. */ onSpeak?: () => void }
+/** So long old words stay when there is nothing new to say. Mostly there is something a moment later, and the bubble would only blink. */
+export const QUIET = 520;
 /** The words and buttons beside a board, with the one who says them. While a piece is on its way the words stay as they are: first the piece, then what is said about it. The buttons are the new ones at once.
  * `full`: what is below the bubble needs the whole width, so the helper stands beside the words and looks over its edge. `few`: there is only one small button, which fits below the helper on a small screen. */
 export function Side({ who = '', q, full, few, text, children, inside, at, mood = 'happy', class: cls = '', box: out, speak = true, read, onSpeak }: Says & { children?: ComponentChildren; class?: string; box?: Ref<HTMLDivElement>; full?: boolean; few?: boolean; /** Below the words, in the bubble. */ inside?: ComponentChildren; /** The square a hint is about. */ at?: string }) {
   const ref = useRef<HTMLDivElement>(null), first = useRef(true), [felt, feel] = useState(mood), [v, show] = useState({ text, q, cls, inside }), old = v.text !== text, [again, setAgain] = useState(0), [asks, setAsks] = useState(false);
   const words = asks && v.q ? v.q : v.text, q2 = asks ? false : v.q, mute = words === undefined, talk = useTalk(mute ? '' : words + '\u200b'.repeat(again % 3));
   // The board has told by now when the piece will be down.
-  useLayoutEffect(() => { if (v.text === text && v.q === q && v.cls === cls) return; const go = () => { setAsks(false); show({ text, q, cls, inside }); }, ms = lands - performance.now(); if (ms <= 0) return go(); const t = setTimeout(go, ms + 20); return () => clearTimeout(t); }, [text, q, cls]);
+  useLayoutEffect(() => { if (v.text === text && v.q === q && v.cls === cls) return; const go = () => { setAsks(false); show({ text, q, cls, inside }); }, ms = lands - performance.now() + (text === undefined ? QUIET : 0); if (ms <= 0) return go(); const t = setTimeout(go, ms + 20); return () => clearTimeout(t); }, [text, q, cls]);
   useLayoutEffect(() => { fit(ref.current!, full); }, [full]);
   // Where an answer and the question do not fit on the page together, the answer comes first, and then the question once more. The buttons must not move or leave the page.
   useLayoutEffect(() => { const el = ref.current!; el.classList.remove('tight'); if (!asks && full && v.q && over(el)) { el.classList.add('tight'); const t = setTimeout(() => setAsks(true), answerMs(v.text ?? '') + 1400); stay(el); return () => clearTimeout(t); } stay(el); }, [mute, words, q2, few, full, v.cls]);
@@ -112,7 +114,7 @@ export function useWish(ready: boolean, f: () => void) { const want = useRef(fal
 /** Milliseconds until the piece that is on its way is down. */
 export const flight = () => Math.max(0, lands - performance.now());
 /** Follows a value, but not before the piece that is on its way has landed: the piece comes first, then what others make of it. */
-export function useAfter<T>(x: T): T { const [v, set] = useState(x); useEffect(() => { if (x === v) return; const ms = lands - performance.now(); if (ms <= 0) return set(() => x); const t = setTimeout(() => set(() => x), ms + 40); return () => clearTimeout(t); }, [x]); return v; }
+export function useAfter<T>(x: T, more = 0): T { const [v, set] = useState(x); useEffect(() => { if (x === v) return; const ms = lands - performance.now() + more; if (ms <= 0) return set(() => x); const t = setTimeout(() => set(() => x), ms + 40); return () => clearTimeout(t); }, [x]); return v; }
 /** True a moment later than `on`: when the piece that made it true stands still. Until then the words and buttons beside the board stay as they are. */
 export function useLanded(on: boolean) { const [v, set] = useState(false); useEffect(() => { if (!on) return set(false); const t = setTimeout(() => set(true), LAND); return () => clearTimeout(t); }, [on]); return on && v; }
 /** Only this page counts: the one before may still be on its way out. */

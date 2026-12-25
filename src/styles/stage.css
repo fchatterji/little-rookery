@@ -57,8 +57,10 @@
 @media (max-width: 719px) and (max-aspect-ratio: 53/100) {
   /* A tall phone: both friends grow with the room that is left, and the words stand close above the one below. */
   .playing { --sit: clamp(152px, 100dvh - 100vw - 290px, 196px); } .playing .them { height: calc(var(--sit) * .775 - 46px); }
-  .match > .side.here { --face: clamp(116px, 100dvh - 100vw - var(--sit) * .775 - 166px, 47vw); gap: 4px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .here .acts { align-self: end; }
-  .playing .me .lost { --lost: 27px; } .them .lost { --lost: 24px; }
+  .match > .side.here { --face: clamp(116px, 100dvh - 100vw - var(--sit) * .775 - 176px, 47vw); gap: 4px 14px; } .match > .here .acts > .row > .btn.btn { flex: 1 1 auto; } .match > .here .acts { align-self: end; }
+  /* Many words take the place of the moves, so that the buttons stay where they are. */
+  .page.game .duo.match:not(.solo) { grid-template-rows: auto minmax(0, 1fr); } .match.long .me { opacity: 0; } .match .me { transition: opacity .15s; } @media (max-width: 380px) { .match.said .me { opacity: 0; } }
+  .playing .me .who-line { min-height: 29px; } .playing .me .lost { --lost: 27px; } .them .lost { --lost: 24px; }
 }
 @media (max-width: 719px) and (min-aspect-ratio: 531/1000) and (orientation: portrait) {
   .playing { --sit: 130px; } .match > .side.here { --face: clamp(92px, 30vw, 130px); display: grid; grid-template: 'who say' 1fr 'who acts' auto / var(--face) minmax(0, 1fr); gap: 8px 12px; } .match > .here > .pip { display: contents; } .match > .here .pip-face { grid-area: who; align-self: end; } .match > .here .bubble { grid-area: say; align-self: end; } .match > .here > .acts { grid-area: acts; display: block; }

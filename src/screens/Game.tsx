@@ -7,7 +7,7 @@ import type { Event } from '../content/voices';
 import { Board } from '../ui/Board';
 import { Btn, Top, Confetti, Sheet } from '../ui/common';
 import { calm } from '../anim/loop';
-import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking, flight, useAfter } from '../ui/stage';
+import { Seat, Side, friendFeels, helperFeels, quietly, reachFor, thinking, flight, useAfter, QUIET } from '../ui/stage';
 import { Icon } from '../ui/icons';
 import { Bird, type Mood as Look } from '../ui/critters';
 import { Perches, Loot } from '../ui/nest';
@@ -190,10 +190,10 @@ function GameRun({ s, onEnd }: { s: SavedGame; onEnd: (g: SavedGame | null) => v
   const way = useMemo(() => dare && track(dare, { ...s, moves: moves.current, result: res }), [moves.current.length, last, res]), tells = !!end && news(p, b.id) >= 0;
   const hill: Marks | undefined = M.id === 'hill' ? { d4: 'look', e4: 'look', d5: 'look', e5: 'look' } : undefined;
   const pipText = tip?.text ?? (inCheck ? `Check! The ${['', 'pawn', 'knight', 'bishop', 'rook', 'queen'][c.b[who[0]] & 7]} looks at your king. ${checks.current[theirs] > 3 ? 'What can you do?' : 'Step away, block, or take it.'}` : busy ? '' : !moves.current.length || (moves.current.length === 1 && mine) ? M.tip : '');
-  const said = useAfter(!!s.coach && !end && !!pipText);
+  const says = s.coach && !end && pipText ? (pipText.length > 74 ? 'said long' : 'said') : '', said = useAfter(says, says ? 0 : QUIET);
   return (
     <main class="page game playing"><Top title={<>{dare ? <DareTag d={dare} w={way!} onOpen={() => setInfo(true)} /> : named ? <OpeningTag o={named} fresh={!end && !(named.id in p.opens)} /> : M.id === 'chess' ? `You and ${b.name}` : M.name}{M.id === 'threecheck' && <span class="count">{dare ? <span class="sr">Checks</span> : 'Checks'} {checks.current[mine]} : {checks.current[theirs]}</span>}</>} back={dare ? `#/friend/${b.id}` : '#/play'} />
-      <div class={`duo match ${said ? 'said' : ''}`}>
+      <div class={`duo match ${said}`}>
         <div class="table">
           <div class="player them"><div class={`talk ${still.current > 5 && !end ? 'old' : ''}`}><span class="who-line"><b>{b.name}</b>{brooding && !end && <span class="dots" aria-label="thinking"><i /><i /><i /></span>}<Lost g={c} start={s.start} side={mine} set={p.pieces} at={taken[mine]} /></span><p class="says" key={talk} aria-live="polite">{talk}</p></div>
             <Seat id={b.id} name={b.name} mood={looks[0] === 'happy' && brooding && !end ? 'think' : looks[0]} talk={chat && talk} onPoke={() => speak('poke')} /></div>
