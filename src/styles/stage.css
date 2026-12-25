@@ -79,3 +79,10 @@
 @media (min-width: 700px) and (min-height: 860px) and (orientation: portrait) { .playing { --sit: 200px; } .playing .them { height: 108px; } .match.duo > .side.here { --face: 192px; } .them .talk { font-size: 1.15rem; } .talk .says { font-size: 1.12rem; } }
 /* The smallest phones: every line counts. */
 @media (max-width: 340px) and (orientation: portrait) { .playing .top h1 { font-size: 1rem; } .playing .them { height: 61px; } .them .talk { padding: 3px 10px 4px; } .talk .says { font-size: .9rem; line-height: 1.18; min-height: 2.36em; } .playing .me { margin-top: -5px; } .match > .side.here.side { gap: 4px 10px; } .match > .side.here .bubble { font-size: .92rem; line-height: 1.22; padding: 5px 11px; } .match > .here:not(.warn, .mute) .bubble { margin-bottom: 49px; } }
+/* The free board: walking through the moves and asking Pip in one line, what can be made of a position in the next. */
+.free .steps { flex-wrap: nowrap; } .free .steps .toggle { flex: 1; gap: 9px; min-height: 48px; justify-content: flex-end; } .free .steps .toggle > span { flex: none; } .free .works > .btn { flex: 1 1 auto; }
+.here.full > .acts > .moves { max-height: 104px; }
+@media (max-width: 719px) and (orientation: portrait) {
+  .free .works { flex-wrap: nowrap; gap: 8px; } .free .works > .btn { flex-direction: column; gap: 2px; padding: 7px 4px 6px; font-size: .86rem; line-height: 1.1; } .free .works > .btn:first-child { flex: 1.5 1 auto; } .free .here > .acts > .moves { flex-wrap: nowrap; overflow-x: auto; }
+}
+@media (max-width: 719px) and (max-height: 760px) and (orientation: portrait) { .free .here > .acts > .moves, .here .acts > .wordlink { display: none; } .brief { flex-wrap: nowrap; } .brief > .btn:first-child { flex: 1; } .brief > .btn ~ .btn { width: 52px; padding-inline: 14px; } .brief > .btn ~ .btn span { font-size: 0; margin-left: -8px; } }

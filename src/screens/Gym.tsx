@@ -19,11 +19,11 @@ type Phase = 'me' | 'them' | 'won' | 'lost' | 'show';
 export function Gym({ id }: { id: string }) {
   const p = useMe(), i = GYM.findIndex((x) => x.id === id), e = GYM[i];
   if (!e) return <main class="page"><Top title="Gym" back="#/train/gym" /><Pip text="I cannot find this exercise." /><Btn href="#/train/gym">To the gym</Btn></main>;
-  const next = GYM[i + 1], part = PARTS[e.part - 1], les = e.lesson ? lessonById(e.lesson) : undefined;
-  return <main class="page game"><Top title={e.name} back="#/train/gym"><Stars n={gymStars(e, p.gym[e.id])} size={20} /></Top>
-    <Bout key={e.id} e={e} tag={`${part.name}, ${GYM.slice(0, i + 1).filter((x) => x.part === e.part).length} of ${GYM.filter((x) => x.part === e.part).length}`} next={next ? `#/gym/${next.id}` : '#/train/gym'} nextName={next?.name} lesson={les && rankOpen(p, les.rank) ? { id: les.id, name: les.name } : undefined} /></main>;
+  const next = GYM[i + 1], part = PARTS[e.part - 1], at = GYM.slice(0, i + 1).filter((x) => x.part === e.part).length, all = GYM.filter((x) => x.part === e.part).length, les = e.lesson ? lessonById(e.lesson) : undefined;
+  return <main class="page game"><Top title={e.name} back="#/train/gym"><span class="count" aria-label={`${part.name}, ${at} of ${all}`}>{at} / {all}</span><Stars n={gymStars(e, p.gym[e.id])} size={20} /></Top>
+    <Bout key={e.id} e={e} next={next ? `#/gym/${next.id}` : '#/train/gym'} nextName={next?.name} lesson={les && rankOpen(p, les.rank) ? { id: les.id, name: les.name } : undefined} /></main>;
 }
-function Bout({ e, tag, next, nextName, lesson }: { e: Exercise; tag: string; next: string; nextName?: string; lesson?: { id: string; name: string } }) {
+function Bout({ e, next, nextName, lesson }: { e: Exercise; next: string; nextName?: string; lesson?: { id: string; name: string } }) {
   const me = (e.fen.split(' ')[1] === 'b' ? 1 : 0) as Color, g = useRef(new Chess(e.fen)), run = useRef(0), alive = useRef(true), T = useRef(0);
   const [fen, setFen] = useState(e.fen), [last, setLast] = useState<string | null>(null), [ph, setPh] = useState<Phase>('me'), [msg, setMsg] = useState(''), [n, setN] = useState(0), [clue, setClue] = useState(0), [arrow, setArrow] = useState<string[]>([]), [stars, setStars] = useState(0), [falls, setFalls] = useState(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(T.current); }; }, []);
@@ -51,10 +51,10 @@ function Bout({ e, tag, next, nextName, lesson }: { e: Exercise; tag: string; ne
   };
   const wish = useWish(ph === 'me', () => { if (clue < 3) void hint(); }), seen = useAfter(ph);
   const over = ph === 'won' || ph === 'lost', tip = over ? (ph === 'won' ? (stars === 3 ? '' : ` Can you do it in ${e.par} moves?`) : falls > 1 ? ' Shall I show you how?' : '') : '';
-  return <><p class="muted gymtag">{tag}</p>{seen === 'won' && ph === 'won' && <Confetti />}<div class="duo"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow[0]?.length === 4 ? arrow : undefined} marks={arrow[0]?.length === 2 ? { [arrow[0]]: 'look' } : undefined} label="Gym board" />
+  return <>{seen === 'won' && ph === 'won' && <Confetti />}<div class="duo"><Board fen={fen} flip={me === 1} can={ph === 'me' ? me : null} onMove={move} last={last} arrows={arrow[0]?.length === 4 ? arrow : undefined} marks={arrow[0]?.length === 2 ? { [arrow[0]]: 'look' } : undefined} label="Gym board" />
     <Side text={(msg || e.text) + tip} q={!!msg && ph !== 'won' && ph !== 'show' && e.text} mood={ph === 'won' ? 'cheer' : ph === 'lost' ? 'oops' : ph === 'show' || msg ? 'happy' : 'think'}>
-      {ph === 'won' ? <Stars n={stars} size={40} /> : ph !== 'show' && <p class="found">{GOAL[e.goal]}{e.goal === 'draw' ? '' : ' in'} <span class="goalnum">{e.goal === 'draw' ? `for ${e.max} moves` : `${e.max} moves`}</span>. <span class="muted">Moves so far: {n}</span></p>}
-      <div class="row">{ph === 'show' ? <Btn kind="soft" onClick={reset}>Let me try</Btn> : over ? <>{ph === 'won' ? <><Btn big href={next}>{nextName ? 'Next exercise' : 'Done'}</Btn><Btn kind="soft" icon="again" onClick={reset}>Do it again</Btn></> : <><Btn big icon="again" onClick={reset}>Try again</Btn>{n > 1 && <Btn kind="soft" icon="undo" onClick={back}>Take back</Btn>}<Btn kind="soft" icon="play" onClick={demo}>Show me how</Btn></>}</>
+      {ph === 'won' ? <Stars n={stars} size={40} /> : ph !== 'show' && <p class="found">{GOAL[e.goal]}{e.goal === 'draw' ? '' : ' in'} <span class="goalnum">{e.goal === 'draw' ? `for ${e.max} moves` : `${e.max} moves`}</span>. <span class="muted">So far: {n}</span></p>}
+      <div class={`row ${!over && ph !== 'show' && n ? 'brief' : ''}`}>{ph === 'show' ? <Btn kind="soft" onClick={reset}>Let me try</Btn> : over ? <>{ph === 'won' ? <><Btn big href={next}>{nextName ? 'Next exercise' : 'Done'}</Btn><Btn kind="soft" icon="again" onClick={reset}>Do it again</Btn></> : <><Btn big icon="again" onClick={reset}>Try again</Btn>{n > 1 && <Btn kind="soft" icon="undo" onClick={back}>Take back</Btn>}<Btn kind="soft" icon="play" onClick={demo}>Show me how</Btn></>}</>
         : <><Btn kind="soft" icon="hint" disabled={clue > 2} onClick={() => (ph === 'me' ? void hint() : wish())}>{clue ? 'More help' : 'Hint'}</Btn>{n > 0 ? <><Btn kind="soft" icon="undo" onClick={back}>Take back</Btn><Btn kind="plain" icon="again" onClick={reset}>Start again</Btn></> : <Btn kind="soft" icon="play" onClick={demo}>Show me how</Btn>}</>}</div>
       {!over && !n && ph !== 'show' && lesson && <a class="wordlink" href={`#/lesson/${lesson.id}`}>Lesson: {lesson.name}</a>}</Side></div></>;
 }
