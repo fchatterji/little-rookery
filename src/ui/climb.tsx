@@ -52,9 +52,9 @@ export function Climb({ parts }: { /** The lessons of a rank, chapter by chapter
   const toggle = (i: number, to?: 'bird') => { const L = [...ref.current!.querySelectorAll('.height')]; old.current = { i: to ? -1 - i : i, tops: new Map(L.map((e) => [e, e.firstElementChild!.getBoundingClientRect().top])) }; setOpen((o) => (o === i && !to ? -1 : i)); sfx('tap'); hush(1.4); if (open === i && to) settle(); };
   const settle = () => {
     const o = old.current; old.current = null; if (!o) return; const bird = o.i < 0, i = bird ? -1 - o.i : o.i, sec = ref.current!.querySelector<HTMLElement>(`.height[data-i="${i}"]`)!, head = sec.firstElementChild!, was = o.tops.get(sec)!, H = innerHeight, bar = matchMedia('(min-width: 900px)').matches ? 0 : 66;
-    const goal = bird && sec.querySelector('.here') ? null : sec.classList.contains('open') ? Math.min(H - bar - head.getBoundingClientRect().height - 26, Math.max(was, H * 0.62)) : was; scrollTo(0, goal === null ? aim(ref.current!) : scrollY + head.getBoundingClientRect().top - goal); if (calm()) return;
+    const goal = bird && sec.querySelector('.my-stand') ? null : sec.classList.contains('open') ? Math.min(H - bar - head.getBoundingClientRect().height - 26, Math.max(was, H * 0.62)) : was; scrollTo(0, goal === null ? aim(ref.current!) : scrollY + head.getBoundingClientRect().top - goal); if (calm()) return;
     for (const [e, top] of o.tops) { const d = Math.max(-H, Math.min(H, top - e.firstElementChild!.getBoundingClientRect().top)); if (Math.abs(d) > 2) glide(e, (k) => ({ translate: `0 ${(d * (1 - k)).toFixed(1)}px` }), { hz: 2.2, z: 0.86 }); }
-    if (!sec.classList.contains('open')) return; const things = [...sec.querySelectorAll('.knot, .chap, .passage, .here')], T = things.map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.bottom > 0 && x.r.top < H).sort((a, b) => b.r.top - a.r.top); T.forEach(({ e }, n) => glide(e, (k) => ({ scale: String(+Math.max(0.01, k).toFixed(3)) }), { hz: 3.1, z: 0.5, delay: 90 + n * 34 }));
+    if (!sec.classList.contains('open')) return; const things = [...sec.querySelectorAll('.knot, .chap, .passage, .my-stand')], T = things.map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.bottom > 0 && x.r.top < H).sort((a, b) => b.r.top - a.r.top); T.forEach(({ e }, n) => glide(e, (k) => ({ scale: String(+Math.max(0.01, k).toFixed(3)) }), { hz: 3.1, z: 0.5, delay: 90 + n * 34 }));
   };
   useLayoutEffect(settle, [open]);
   useEffect(() => { const el = ref.current!, down = (e: PointerEvent) => { if (calm() || (e.target as Element).closest('a, button')) return; rustle({ x: e.clientX, y: e.clientY }, 6, 230); }; el.addEventListener('pointerdown', down, { passive: true }); return () => el.removeEventListener('pointerdown', down); }, []);
@@ -65,7 +65,7 @@ export function Climb({ parts }: { /** The lessons of a rank, chapter by chapter
       <Crown at={at} /></div></div>;
 }
 /** How far to scroll so that the bird stands a little below the middle. */
-function aim(box: HTMLElement): number { const e = box.querySelector<HTMLElement>('.here') ?? box.querySelector<HTMLElement>('.height.open') ?? box, r = e.getBoundingClientRect(); return Math.max(0, Math.round(r.top - box.closest('main')!.getBoundingClientRect().top + r.height / 2 - innerHeight * 0.5)); }
+function aim(box: HTMLElement): number { const e = box.querySelector<HTMLElement>('.my-stand') ?? box.querySelector<HTMLElement>('.height.open') ?? box, r = e.getBoundingClientRect(); return Math.max(0, Math.round(r.top - box.closest('main')!.getBoundingClientRect().top + r.height / 2 - innerHeight * 0.5)); }
 
 /** All seven heights at a glance, always at hand. */
 function Lift({ open, at, go }: { open: number; at: number; go: (i: number) => void }) {
@@ -98,10 +98,10 @@ function Path({ i, ok, at, from, parts }: { i: number; ok: boolean; at: Place; f
   });
   // The part of the way that shines: up to the bird, or up to the last lesson that was done.
   const lit = birdAt > 0 ? birdAt : p.tests[r.id] ? stop : last, start = birdAt > 0 && from && from !== at.key ? stopOf.get(from) : undefined;
-  const there = () => { const b = bird.current; if (!b) return; perform(b, 'cheer'); sfx('put'); glide(ref.current!.querySelector('.here .sign'), (k) => ({ scale: String(+(1.09 - 0.09 * k).toFixed(3)) }), { hz: 3.4, z: 0.3, early: false }); };
+  const there = () => { const b = bird.current; if (!b) return; perform(b, 'cheer'); sfx('put'); glide(ref.current!.querySelector('.my-stand .sign'), (k) => ({ scale: String(+(1.09 - 0.09 * k).toFixed(3)) }), { hz: 3.4, z: 0.3, early: false }); };
   const passed = (s: number) => { const e = ref.current!.querySelector(`[data-stop="${s}"]`); if (e?.closest('.knot')) { glide(e, (k) => ({ scale: String(+(1.3 - 0.3 * k).toFixed(3)) }), { hz: 3.6, z: 0.3, early: false }); burst(mid(e), { kind: 'star', n: 4, speed: 210, size: 15 }); } };
   return <div class="path" ref={ref}><Trail look="boards" lit={lit} sig={`${cols}${i}${at.key}${ok}`} rider={birdAt > 0 ? { from: start ?? birdAt, to: birdAt, el: () => bird.current, passed, there } : undefined} spark={birdAt > 0 ? () => bird.current : undefined} />
-    <i class="foot" data-stop="0" />{!ok && <p class="note">Pass the {RANKS[i - 1].name} test to open these lessons.</p>}{body}</div>;
+    <i class="way-foot" data-stop="0" />{!ok && <p class="note">Pass the {RANKS[i - 1].name} test to open these lessons.</p>}{body}</div>;
 }
 const colsFor = (w: number) => (w < 292 ? 2 : w < 470 ? 3 : w < 680 ? 4 : w < 860 ? 5 : 6);
 /** One lesson on the way. */
@@ -112,7 +112,7 @@ function Knot({ l, stop, ok, up, isNew }: { l: Lesson; stop: number; ok: boolean
 /** The bird, and beside it the sign with what comes next. */
 function Here({ at, back, stop, bird }: { at: Place; /** The way comes from the right. */ back: boolean; stop: number; bird: { current: HTMLSpanElement | null } }) {
   const p = useMe(), l = at.lesson, r = RANKS[at.rank], carry = !!l && p.place?.id === l.id, to = l ? `#/lesson/${l.id}` : `#/test/${r.id}`;
-  return <div class={`here ${back ? 'back' : ''}`}><Climber bird={bird} stop={stop} /><div class="signs"><a class="sign next" href={to} onClick={() => sfx('tap')}><small>{l ? (carry ? 'Carry on' : 'Next lesson') : 'All lessons done'}</small><b>{l ? l.name : `${r.name} test`}</b><i>{l ? l.about : 'Show what you can do!'}</i><span class="btn gold"><span>{carry ? 'Carry on' : 'Start'}</span></span>{l && <span class="pic"><Icon n={l.icon} size={26} /></span>}</a><Tags /></div></div>;
+  return <div class={`my-stand ${back ? 'back' : ''}`}><Climber bird={bird} stop={stop} /><div class="signs"><a class="sign next" href={to} onClick={() => sfx('tap')}><small>{l ? (carry ? 'Carry on' : 'Next lesson') : 'All lessons done'}</small><b>{l ? l.name : `${r.name} test`}</b><i>{l ? l.about : 'Show what you can do!'}</i><span class="btn gold"><span>{carry ? 'Carry on' : 'Start'}</span></span>{l && <span class="pic"><Icon n={l.icon} size={26} /></span>}</a><Tags /></div></div>;
 }
 /** Warm-up and notebook hang where the bird is. */
 export function Tags() {
@@ -124,7 +124,7 @@ function Climber({ bird, stop }: { bird: { current: HTMLSpanElement | null }; st
   const p = useMe(), body = useRef<Body | null>(null), box = useRef<HTMLButtonElement>(null), nr = useRef(Math.floor(Math.random() * 3));
   useLayoutEffect(() => { body.current = new Body(box.current!); if (calm()) return; const T = beats([[0.9, () => { perform(box.current, 'wave'); lookAt(box.current, null); }]]); return () => { T(); body.current?.free(); }; }, []);
   useTurn(() => box.current, () => {
-    const b = body.current!, el = box.current!, sign = el.closest('.here')?.querySelector('.sign'), side = el.closest('.back') ? -1 : 1, k = nr.current++ % 3, S = el.offsetWidth;
+    const b = body.current!, el = box.current!, sign = el.closest('.my-stand')?.querySelector('.sign'), side = el.closest('.back') ? -1 : 1, k = nr.current++ % 3, S = el.offsetWidth;
     if (k === 0) { beats([[0, () => { lookAt(el, sign ?? null, 2600); b.to({ r: 5 * side }); }], [0.5, () => perform(el, 'point', { at: sign })], [0.7, () => b.hop(S * 0.13, 0.34)], [1.12, () => { b.hop(S * 0.08, 0.28); glide(sign, (q) => ({ rotate: `${(-1.6 * side * (1 - q)).toFixed(2)}deg` }), { hz: 3, z: 0.22, early: false }); }], [2.3, () => { b.to({ r: 0 }); lookAt(el, null); }]]); return 2.6; }
     if (k === 1) { beats([[0, () => { b.to({ r: -6 * side, y: 2 }); lookAt(el, { x: el.getBoundingClientRect().left + S / 2, y: 0 }, 1700); }], [0.9, () => b.to({ s: 0.07 })], [1.5, () => { b.to({ r: 0, y: 0, s: 0 }); perform(el, 'spin'); }], [1.7, () => burst(mid(el, 0.5, 0.3), { kind: 'leaf', n: 4, speed: 150, dir: -90, fan: 160, w: 60 })]]); return 2.7; }
     beats([[0, () => { perform(el, 'scratch'); b.to({ r: -8 * side, y: 3 }); }], [1.1, () => b.to({ r: 6 * side })], [1.7, () => { b.to({ r: 0, y: 0 }).kick({ r: 130 }); burst(mid(el, 0.5, 0.6), { kind: 'feather', n: 3, speed: 110, fan: 200, size: 13 }); }]]); return 2.4;
@@ -182,5 +182,5 @@ function Crown({ at }: { at: Place }) {
   const p = useMe(), up = at.key === 'crown', bird = useRef<HTMLSpanElement>(null), again = LESSONS.find((l) => !p.lessons[l.id]) ?? LESSONS.find((l) => p.lessons[l.id] < 3);
   return <div class={`crown-top ${up ? 'mine' : ''}`} style={{ '--a0': AIR[7] }}><svg class="stars-up" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">{Array.from({ length: 26 }, (_, k) => <circle cx={(k * 137.5) % 400} cy={(k * 61.7) % 190} r={1 + (k % 3) * 0.7} fill="#fff" opacity={0.45 + (k % 3) * 0.25} />)}<circle cx="330" cy="56" r="25" fill="#fbefc0" /><circle cx="322" cy="50" r="5" fill="#e6d59a" /><circle cx="338" cy="64" r="4" fill="#e6d59a" /></svg>
     <div class="top-nest"><svg viewBox="0 0 220 120" aria-hidden="true"><path d="M110 120V84" stroke="#7a5238" stroke-width="26" /><Puff d={[[42, 84, 34], [178, 84, 34], [80, 96, 34], [140, 96, 34]]} k={TINT[6][0]} l={TINT[6][1]} />{!up && <g {...O}><path d="M88 60l-8-34 16 14 14-22 14 22 16-14-8 34z" fill="#ffc93c" /><path d="M88 60h44" /></g>}</svg>{up && <Climber bird={bird} stop={0} />}<svg class="rim" viewBox="0 0 220 120" aria-hidden="true"><path d="M36 58q74 30 148 0-2 44-74 46T36 58z" fill="#e6b23c" {...O} /><path d="M44 72q66 24 132 0M58 88q50 14 104 0" fill="none" stroke="#a86b08" stroke-width="3" stroke-linecap="round" /></svg></div>
-    {up && <div class="here crowned-here"><div class="signs"><a class="sign next" href={again ? `#/lesson/${again.id}` : '#/warmup'} onClick={() => sfx('tap')}><small>{again ? (p.lessons[again.id] ? 'Three stars are waiting' : 'Still new for you') : 'You know it all!'}</small><b>{again?.name ?? 'Warm-up'}</b><i>{again?.about ?? 'Five quick questions from your lessons'}</i><span class="btn gold"><span>Start</span></span></a><Tags /></div></div>}</div>;
+    {up && <div class="my-stand crowned-here"><div class="signs"><a class="sign next" href={again ? `#/lesson/${again.id}` : '#/warmup'} onClick={() => sfx('tap')}><small>{again ? (p.lessons[again.id] ? 'Three stars are waiting' : 'Still new for you') : 'You know it all!'}</small><b>{again?.name ?? 'Warm-up'}</b><i>{again?.about ?? 'Five quick questions from your lessons'}</i><span class="btn gold"><span>Start</span></span></a><Tags /></div></div>}</div>;
 }
