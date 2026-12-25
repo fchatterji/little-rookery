@@ -21,7 +21,7 @@ function Part({ vb: [x, y, w, h], of: [W, H] = [200, 172], o, c = '', el, childr
   return <svg ref={el} class={`part ${c}`} viewBox={`${x} ${y} ${w} ${h}`} style={{ left: (x / W) * 100 + '%', top: (y / H) * 100 + '%', width: (w / W) * 100 + '%', height: (h / H) * 100 + '%', transformOrigin: o && `${((o[0] - x) / w) * 100}% ${((o[1] - y) / h) * 100}%` }}>{children}</svg>;
 }
 /** Lets all parts with a name bend, each in its own way. */
-type Way = [css: string, bend: (w: number, now: number, i: number) => string, how?: { hz?: number; z?: number; free?: boolean }];
+type Way = [css: string, bend: (w: number, now: number, i: number) => string, how?: { hz?: number; z?: number; free?: boolean; fine?: boolean }];
 function useWind(ref: { current: Element | null }, list: Way[]) {
   useEffect(() => { if (calm()) return; const T = list.flatMap(([css, bend, how]) => [...ref.current!.querySelectorAll(css)].map((e, i) => blow(e, (w, now) => bend(w, now, i), { ...how, hz: (how?.hz ?? 1.2) * (1 + (i % 3) * 0.09) }))); return () => T.forEach((f) => f()); }, []);
 }
@@ -33,17 +33,18 @@ const CLOTH: Way[] = [0, 1, 2, 3].map((k) => [`.cloth ${'> i '.repeat(k + 1)}`, 
 const Leaves = ({ d, f, o }: { d: Dots; f: string; o?: number }) => <g fill={f} opacity={o}>{d.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>;
 const BACK: Dots[] = [[[44, 224, 50], [132, 212, 58], [228, 202, 64]], [[322, 186, 70], [415, 158, 78], [455, 226, 58]], [[788, 156, 80], [880, 184, 74], [752, 224, 58]], [[974, 200, 66], [1070, 210, 60], [1158, 220, 54]], [[505, 124, 84], [600, 112, 92], [698, 122, 86], [560, 205, 88], [648, 204, 88]]];
 const MID: Dots[] = [[[118, 202, 38], [214, 190, 44]], [[308, 174, 48], [402, 146, 54]], [[868, 172, 50], [962, 188, 46], [1058, 200, 40]], [[686, 112, 60], [778, 144, 56]], [[492, 112, 58], [588, 104, 66], [600, 176, 70]]];
-const LIGHT: Dots[] = [[[200, 176, 14], [292, 158, 16], [386, 128, 18]], [[474, 92, 20], [566, 82, 24], [520, 74, 10]], [[640, 66, 12], [668, 90, 22], [762, 124, 20]], [[852, 156, 17], [946, 174, 15]]];
+/** Where the sun falls on each of them. */
+const LIGHT: Dots[] = [[[200, 176, 14]], [[292, 158, 16], [386, 128, 18]], [[852, 156, 17], [946, 174, 15]], [[668, 90, 22], [762, 124, 20]], [[474, 92, 20], [566, 82, 24], [520, 74, 10], [640, 66, 12]]];
 const APPLES = [[], [[350, 206], [250, 226], [440, 176]], [[840, 210], [1000, 220]], [[742, 176], [716, 74]], [[532, 60]]] as number[][][];
 /** The leaves of one bough. It turns around the place where it grows out of the tree. */
-const Bough = ({ d, f, o, c, more, i }: { d: Dots; f: string; o?: number; c: string; more?: C; i: number }) => { const x0 = Math.min(...d.map((q) => q[0] - q[2])) - 6, x1 = Math.max(...d.map((q) => q[0] + q[2])) + 6, y0 = Math.min(...d.map((q) => q[1] - q[2])) - 6, y1 = Math.max(...d.map((q) => q[1] + q[2])) + 8; return <Part of={[1200, 460]} vb={[x0, y0, x1 - x0, y1 - y0]} o={[lerp((x0 + x1) / 2, 600, 0.35), y1 + 30]} c={`bough ${c}`} key={c + i}><Leaves d={d} f={f} o={o} />{more}</Part>; };
+const Bough = ({ d, f, c, more, i }: { d: Dots; f: string; c: string; more?: C; i: number }) => { const x0 = Math.min(...d.map((q) => q[0] - q[2])) - 6, x1 = Math.max(...d.map((q) => q[0] + q[2])) + 6, y0 = Math.min(...d.map((q) => q[1] - q[2])) - 6, y1 = Math.max(...d.map((q) => q[1] + q[2])) + 8; return <Part of={[1200, 460]} vb={[x0, y0, x1 - x0, y1 - y0]} o={[lerp((x0 + x1) / 2, 600, 0.35), y1 + 30]} c={`bough ${c}`} key={c + i}><Leaves d={d} f={f} />{more}</Part>; };
 /** The way along the big branch, for whoever runs over it. */
 const ALONG = 'M-20 224C150 238 320 232 432 270 502 294 540 302 566 292Q600 280 634 292C660 302 698 294 768 270 880 232 1050 238 1220 224';
 const swayBough = (push: number, lift: number, turn: number) => (w: number, now: number, i: number) => { const b = Math.sin(now * 0.9 + i * 1.7); return `translate(${(w * push + b * push * 0.07).toFixed(2)}px,${(-Math.abs(w) * lift + b * lift * 0.18).toFixed(2)}px) rotate(${(w * turn).toFixed(3)}deg) scale(${(1 + b * 0.006 + w * 0.012).toFixed(4)},${(1 - b * 0.005 - Math.abs(w) * 0.012).toFixed(4)})`; };
 const Tuft = ({ c }: { c: string }) => <svg class={`tuft ${c}`} viewBox="0 0 160 130"><Leaves d={[[50, 60, 44], [98, 52, 48], [70, 88, 36], [120, 84, 32]]} f="var(--leaf)" /><Leaves d={[[42, 46, 16], [92, 34, 20]]} f="var(--leaf-l)" o={0.75} /></svg>;
 export function Tree() {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.b-back', swayBough(11, 3, 0.7), { hz: 0.62, z: 0.34 }], ['.b-mid', swayBough(19, 5, 1.5), { hz: 0.85, z: 0.26 }], ['.b-light', swayBough(27, 7, 2), { hz: 1.05, z: 0.22 }], ['.tuft', (w, now, i) => `rotate(${(w * (i ? 5 : 6) + Math.sin(now * 0.8 + i * 2) * 0.9).toFixed(2)}deg)`, { hz: 0.8, z: 0.22 }]]);
+  useWind(ref, [['.b-back', swayBough(11, 3, 0.7), { hz: 0.62, z: 0.34 }], ['.b-mid', swayBough(19, 5, 1.5), { hz: 0.85, z: 0.26 }], ['.tuft', (w, now, i) => `rotate(${(w * (i ? 5 : 6) + Math.sin(now * 0.8 + i * 2) * 0.9).toFixed(2)}deg)`, { hz: 0.8, z: 0.22 }]]);
   // Who touches the leaves shakes them, and some fall.
   useEffect(() => {
     const page = ref.current!.parentElement!, tap = (e: PointerEvent) => {
@@ -54,11 +55,10 @@ export function Tree() {
     page.addEventListener('pointerdown', tap, { passive: true }); return () => page.removeEventListener('pointerdown', tap);
   }, []);
   return <div class="tree" ref={ref} aria-hidden="true"><i class="trunk" /><div class="crown"><div class="crown-in">
-    {BACK.map((d, i) => <Bough key={i} d={d} f="var(--leaf-d)" c="b-back" i={i} />)}
+    <Bough d={BACK.flat()} f="var(--leaf-d)" c="b-back" i={0} />
     <svg class="branch" viewBox="0 0 1200 460"><path d="M524 462C531 404 512 348 412 308 300 264 150 264-20 244V222C150 236 320 230 432 268 502 292 540 300 566 288 560 252 520 212 468 170L482 158C542 196 590 236 600 286 612 236 660 196 718 158L732 170C680 212 640 252 634 288 660 300 698 292 768 268 880 230 1050 236 1220 222V244C1050 264 900 264 788 308 688 348 669 404 676 462Z" fill="var(--bark)" /><path d="M556 462q8-90-24-120M620 462q-6-80 26-124M588 462q2-60-4-110M300 254q60 6 110 30M900 254q-60 6-110 30" fill="none" stroke="var(--bark-d)" stroke-width="5" stroke-linecap="round" /><path class="along" d={ALONG} fill="none" /></svg>
     <Squirrel />
-    {MID.map((d, i) => <Bough key={i} d={d} f="var(--leaf)" c="b-mid" i={i} more={<g fill="var(--apple)">{APPLES[i].map(([x, y]) => <g><circle cx={x} cy={y} r="9" /><circle cx={x - 3} cy={y - 3} r="2.500" fill="#fff" opacity=".6" /></g>)}</g>} />)}
-    {LIGHT.map((d, i) => <Bough key={i} d={d} f="var(--leaf-l)" o={0.75} c="b-light" i={i} />)}</div></div><Tuft c="a" /><Tuft c="b" /></div>;
+    {MID.map((d, i) => <Bough key={i} d={d} f="var(--leaf)" c="b-mid" i={i} more={<><Leaves d={LIGHT[i]} f="var(--leaf-l)" o={0.75} /><g fill="var(--apple)">{APPLES[i].map(([x, y]) => <g><circle cx={x} cy={y} r="9" /><circle cx={x - 3} cy={y - 3} r="2.500" fill="#fff" opacity=".6" /></g>)}</g></>} />)}</div></div><Tuft c="a" /><Tuft c="b" /></div>;
 }
 /** Runs along the branch in little leaps, stops, sits up, looks around, and is gone. */
 function Squirrel() {
@@ -89,7 +89,7 @@ const arc = (h: number, from: number, to: number) => { const k = clamp((h - from
 export function Sky({ time, hour }: { time: Hour; /** With the minutes after the point. */ hour: number }) {
   const night = time === 'night', h = night && hour < 12 ? hour + 24 : hour;
   return <div class="heaven" aria-hidden="true">{(night || time === 'dusk') && <svg class="stars-bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice">{Array.from({ length: 34 }, (_, i) => <circle cx={(i * 137.5) % 400} cy={(i * 61.7) % 290} r={0.8 + (i % 3) * 0.5} fill="#fff" opacity={0.4 + (i % 3) * 0.25} />)}</svg>}
-    <div class="sun-way"><div class="sun" style={night ? arc(h, 20, 30) : arc(h, 4, 21)}><i class="aura" /><i class="aura b" />{night ? <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="37" fill="var(--sun)" /><g fill="#e4d08c"><circle cx="28" cy="28" r="7" /><circle cx="52" cy="46" r="9" /><circle cx="50" cy="20" r="4" /><circle cx="30" cy="54" r="5" /></g></svg> : <><svg class="rays" viewBox="-60 -60 120 120">{Array.from({ length: 12 }, (_, k) => <path d={k % 2 ? 'M-4-45L0-56 4-45z' : 'M-5-45L0-60 5-45z'} fill="var(--sun)" transform={`rotate(${k * 30})`} opacity=".85" />)}</svg><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="37" fill="var(--sun)" /><circle cx="33" cy="31" r="20" fill="#fff" opacity=".22" /></svg></>}</div></div>
+    <div class="sun-way"><div class="sun" style={night ? arc(h, 20, 30) : arc(h, 4, 21)}><i class="aura" />{night ? <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="37" fill="var(--sun)" /><g fill="#e4d08c"><circle cx="28" cy="28" r="7" /><circle cx="52" cy="46" r="9" /><circle cx="50" cy="20" r="4" /><circle cx="30" cy="54" r="5" /></g></svg> : <><svg class="rays" viewBox="-60 -60 120 120">{Array.from({ length: 12 }, (_, k) => <path d={k % 2 ? 'M-4-45L0-56 4-45z' : 'M-5-45L0-60 5-45z'} fill="var(--sun)" transform={`rotate(${k * 30})`} opacity=".85" />)}</svg><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="37" fill="var(--sun)" /><circle cx="33" cy="31" r="20" fill="#fff" opacity=".22" /></svg></>}</div></div>
     <Cloud c="a" /><Cloud c="b" /><Cloud c="d" /><Cloud c="e" /><Ambience kind={`${time}-sky`} class="in-sky" />
     <svg class="far one" viewBox="0 0 1200 300" preserveAspectRatio="none"><path d="M0 120Q150 20 330 90T680 70 980 60 1200 110V300H0z" fill="var(--far)" /></svg><svg class="far two" viewBox="0 0 1200 300" preserveAspectRatio="none"><path d="M0 190Q220 90 460 160T860 130 1200 180V300H0z" fill="var(--mid)" /></svg></div>;
 }
@@ -97,7 +97,7 @@ const FLOWERS = [[6, 8, '#fff'], [14, 34, '#ffd166'], [90, 14, '#f48fb1'], [82, 
 /** Grass, flowers and tufts in front of the tree. */
 export function Meadow() {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.lawn svg', (w, now, i) => `rotate(${(w * 13 + Math.sin(now * 1.3 + i) * 2).toFixed(2)}deg)`, { hz: 1.1, z: 0.2 }], ['.blades', (w, now, i) => `skewX(${(-w * 17 + Math.sin(now * 1.5 + i * 2) * 1.6).toFixed(2)}deg)`, { hz: 1.3, z: 0.24 }]]);
+  useWind(ref, [['.lawn svg', (w, now, i) => `rotate(${(w * 13 + Math.sin(now * 1.3 + i) * 2).toFixed(2)}deg)`, { hz: 1.1, z: 0.2, fine: true }], ['.blades', (w, now, i) => `skewX(${(-w * 17 + Math.sin(now * 1.5 + i * 2) * 1.6).toFixed(2)}deg)`, { hz: 1.3, z: 0.24, fine: true }]]);
   return <div class="meadow" ref={ref} aria-hidden="true"><svg class="rise" viewBox="0 0 1200 90" preserveAspectRatio="none"><path d="M0 60Q200 0 460 34T900 30 1200 50V90H0z" fill="var(--grass)" /></svg><div class="lawn">{[[4, -34], [27, -46], [68, -44], [90, -36], [12, 120], [86, 260], [5, 420]].map(([x, y], i) => <svg key={'b' + i} class="blades" viewBox="0 0 60 34" style={{ left: x + '%', top: y + 'px' }}><path d="M4 34Q6 14 0 6q12 8 12 28zM14 34Q16 10 12 0q12 12 13 34zM26 34q2-20 12-28-3 14-1 28zM38 34q4-14 16-18-7 8-6 18z" fill="var(--grass2)" /></svg>)}{FLOWERS.map(([x, y, c], i) => <svg key={i} viewBox="0 0 24 34" style={{ left: x + '%', top: y + '%' }}><path d="M12 34V14M12 28q-7 0-8-6M12 30q7 0 8-6" stroke="var(--stem)" stroke-width="2.500" fill="none" stroke-linecap="round" /><g fill={c}><circle cx="12" cy="6" r="4" /><circle cx="6.500" cy="10" r="4" /><circle cx="17.500" cy="10" r="4" /><circle cx="8.500" cy="15.500" r="4" /><circle cx="15.500" cy="15.500" r="4" /></g><circle cx="12" cy="11" r="3.200" fill="#f5b52e" /></svg>)}</div></div>;
 }
 
@@ -128,7 +128,7 @@ export function School({ rank, icon }: { rank: number; icon: string }) {
 /** A round gate. Through it you see the world where the journey goes on, with its own weather. */
 export function Gate({ w, i, lit, done = false }: { w: number; i: number; lit: number; done?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useWind(ref, [['.h-lamp', (v) => `rotate(${(v * 21).toFixed(2)}deg)`, { hz: 0.92, z: 0.07 }], ['.h-sprig', (v, now, j) => `rotate(${(v * (j ? -14 : 14) + Math.sin(now * 1.4 + j) * 2.4).toFixed(2)}deg)`, { hz: 1.3, z: 0.2 }]]);
+  useWind(ref, [['.h-lamp', (v) => `rotate(${(v * 21).toFixed(2)}deg)`, { hz: 0.92, z: 0.07 }], ['.h-sprig', (v, now, j) => `rotate(${(v * (j ? -14 : 14) + Math.sin(now * 1.4 + j) * 2.4).toFixed(2)}deg)`, { hz: 1.3, z: 0.2, fine: true }]]);
   return <div class="art port" ref={ref} aria-hidden="true" onPointerDown={() => ref.current?.querySelectorAll('.h-lamp').forEach((e, j) => nudge(e, j ? 12 : -12))}><div class="hole"><div class="view"><Backdrop w={w} lit={lit} /></div><Ambience kind={airOf(WORLDS[w].id)} class="in-gate" /><Spot w={w} i={i} lit={done} size="66%" /></div><svg viewBox="0 0 200 172"><g {...O}>
     <path d="M4 152h192v10H4zM22 162l22 10M178 162l-22 10" fill="#b98049" /><circle cx="100" cy="84" r="73" fill="none" stroke-width="16" /><circle cx="100" cy="84" r="73" fill="none" stroke="#a9795a" stroke-width="10.500" />{Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return <path d={`M${100 + c * 68} ${84 + s * 68}L${100 + c * 78} ${84 + s * 78}`} stroke="#6f4a2e" stroke-width="2.200" />; })}</g></svg>
     {[[24, 34], [176, 34]].map(([x, y], k) => <Part key={k} vb={[x - 16, y - 2, 32, 46]} o={[x, y]} c="h-lamp"><g {...O}><path d={`M${x} ${y}v12`} /><path d={`M${x - 9} ${y + 14}h18l3 6-3 18h-18l-3-18z`} fill="var(--lamp-off)" /><path class="lamp-in" style={{ '--k': 2 + k }} d={`M${x - 9} ${y + 14}h18l3 6-3 18h-18l-3-18z`} fill="var(--lamp)" /><path d={`M${x - 9} ${y + 14}h18l-5-6h-8zM${x - 9} ${y + 38}h18`} fill="#39435f" /></g></Part>)}
@@ -170,10 +170,11 @@ export function Playhouse() {
 /** The light around a lamp, used by all of them. */
 export const Glow = () => <svg class="defs" width="0" height="0" aria-hidden="true"><radialGradient id="lampglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".95" /><stop offset=".35" stop-color="#ffd978" stop-opacity=".5" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient><radialGradient id="ringglow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".18" /><stop offset=".44" stop-color="#ffd978" stop-opacity=".3" /><stop offset=".5" stop-color="#ffd978" stop-opacity=".62" /><stop offset="1" stop-color="#ffd978" stop-opacity="0" /></radialGradient></svg>;
 
-/** The flag and the pinwheel of a nest of a high level. The wind moves them, so here they are layers of their own; the ones in the drawing (ui/nest.tsx) are hidden at home. */
+/** The flag, the pinwheel and the light of the fairy lamps of a nest of a high level. They move, so here they are layers of their own; the ones in the drawing (ui/nest.tsx) are hidden at home. */
 export function NestTop({ level }: { level: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   useWind(ref, [['.t-flag', (w, now) => { const up = clamp(Math.abs(w) * 1.4 + 0.2, 0, 1); return `skewY(${(lerp(9, -2, up) + Math.sin(now * 6.6) * 6 * up).toFixed(2)}deg) scaleX(${(0.9 + 0.1 * up + 0.03 * Math.sin(now * 6.6 + 1.6)).toFixed(3)})`; }, { hz: 1.3, z: 0.4 }], ['.t-wheel', (w, now) => `rotate(${(now * 70 + w * 50).toFixed(1)}deg)`, { hz: 0.7, z: 0.8 }]]);
   return <span ref={ref} class="nest-tops" aria-hidden="true">{level >= 7 && <svg class="nest-front t-flag" viewBox="0 0 260 110"><path d="M24-34h38l-9 12 9 12H24z" fill="#1f7a70" stroke="#22304a" stroke-width="1.600" stroke-linejoin="round" /><path d="M32-28h3v3h3v-3h4v3h3v-3h3v6q-8 3-16 0zM35-20h10l1 5H34z" fill="#ffc93c" /></svg>}
-    {level >= 8 && <svg class="nest-front t-wheel" viewBox="0 0 260 110">{['#ef6351', '#ffc93c', '#3aa17e', '#3a86c8'].map((c, i) => <path d="M250 4q-4-17 12-17-1 11-12 17z" fill={c} stroke="#22304a" stroke-width="1.800" stroke-linejoin="round" transform={`rotate(${i * 90} 250 4)`} />)}<circle cx="250" cy="4" r="3" fill="#22304a" /></svg>}</span>;
+    {level >= 8 && <svg class="nest-front t-wheel" viewBox="0 0 260 110">{['#ef6351', '#ffc93c', '#3aa17e', '#3a86c8'].map((c, i) => <path d="M250 4q-4-17 12-17-1 11-12 17z" fill={c} stroke="#22304a" stroke-width="1.800" stroke-linejoin="round" transform={`rotate(${i * 90} 250 4)`} />)}<circle cx="250" cy="4" r="3" fill="#22304a" /></svg>}
+    {level >= 9 && [0, 1].map((k) => <svg key={k} class="nest-front t-glow" viewBox="0 0 260 110">{[[40, 70], [72, 80], [104, 85], [136, 86], [168, 82], [200, 74], [224, 62]].filter((_, i) => i % 2 === k).map(([x, y]) => <g fill="#fff3b8"><circle cx={x} cy={y} r="9.500" opacity=".34" /><circle cx={x} cy={y} r="3.200" opacity=".9" /></g>)}</svg>)}</span>;
 }

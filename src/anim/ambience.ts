@@ -21,7 +21,7 @@ export function gust(power = 1, dir = 1) { if (calm()) return; const now = secon
 // ---- things that bend ----
 /** What the wind does to a thing: `w` is the wind as the thing feels it. Returns a transform. */
 export type Bend = (w: number, now: number) => string;
-interface Reed { el: Element; bend: Bend; hz: number; z: number; free: boolean; x: number; y: number; seen: boolean; /** When it needs a new plan. */ end: number; from: number; xs: number[]; vs: number[]; run: Animation | null }
+interface Reed { el: Element; bend: Bend; hz: number; z: number; free: boolean; fine: boolean; x: number; y: number; seen: boolean; /** When it needs a new plan. */ end: number; from: number; xs: number[]; vs: number[]; run: Animation | null }
 const reeds = new Map<Element, Reed>(), STEP = 1 / 12; let eye: IntersectionObserver | null = null, beat = 0;
 /** Where it is now, and how fast it moves. */
 const state = (r: Reed, now: number): [number, number] => { const f = clamp((now - r.from) / STEP, 0, Math.max(0, r.xs.length - 1)), i = Math.min(r.xs.length - 2, Math.floor(f)); return r.xs.length < 2 ? [r.free ? 0 : 0.1, 0] : [lerp(r.xs[i], r.xs[i + 1], f - i), lerp(r.vs[i], r.vs[i + 1], f - i)]; };
@@ -33,13 +33,13 @@ function plan(r: Reed, now: number, kick = 0) {
 }
 /** A few of them get a new plan at a time, so that no picture has to wait for it. */
 function tick() {
-  beat = 0; if (document.hidden || !reeds.size && !stages.size) return; const now = seconds(); weather(now); let some = 2; for (const r of reeds.values()) if (r.seen && r.end <= now && some-- > 0) plan(r, now);
+  beat = 0; if (document.hidden || !reeds.size && !stages.size) return; const now = seconds(); weather(now); let some = 2; for (const r of reeds.values()) if (r.seen && r.end <= now) { if (r.fine && (quality.level < 2 || innerWidth < 720)) r.end = Infinity; else if (some-- > 0) plan(r, now); }
   if (q !== quality.level) { q = quality.level; order({ id: 0, q }); } wake(some < 0 ? 24 : 110);
 }
 const wake = (ms: number) => { if (beat && ms) return; clearTimeout(beat); beat = window.setTimeout(tick, ms); };
-/** Lets something bend in the wind. `hz` and `z` are as in Spring. `free` things do not feel the wind and only move when they are pushed. */
-export function blow(el: Element, bend: Bend, { hz = 1.2, z = 0.3, free = false } = {}): () => void {
-  if (calm()) return () => {}; const r: Reed = { el, bend, hz, z, free, x: 0, y: 0, seen: false, end: free ? Infinity : 0, from: 0, xs: [], vs: [], run: null };
+/** Lets something bend in the wind. `hz` and `z` are as in Spring. `free` things do not feel the wind and only move when they are pushed. `fine` ones are ornaments: on a phone or a slow device they rest until somebody touches them or a gust is made. */
+export function blow(el: Element, bend: Bend, { hz = 1.2, z = 0.3, free = false, fine = false } = {}): () => void {
+  if (calm()) return () => {}; const r: Reed = { el, bend, hz, z, free, fine, x: 0, y: 0, seen: false, end: free ? Infinity : 0, from: 0, xs: [], vs: [], run: null };
   eye ??= new IntersectionObserver((all) => { for (const e of all) { const k = reeds.get(e.target); if (k) { const b = e.boundingClientRect; k.seen = e.isIntersecting; k.x = b.left + b.width / 2; k.y = b.top + b.height / 2 + scrollY; } } wake(40); }, { rootMargin: '40px' });
   reeds.set(el, r); eye.observe(el); hear(); return () => { reeds.delete(el); eye?.unobserve(el); r.run?.cancel(); };
 }
