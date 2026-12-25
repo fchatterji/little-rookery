@@ -133,7 +133,9 @@ export const me = (): Profile => save.profiles.find((p) => p.id === save.active)
 export function update(f: (p: Profile) => void) { const p = me(); if (!p) return; const l = level(p.stars).level, had = new Set(Object.keys(p.lessons)); f(p); const n = level(p.stars).level;
   for (const k in p.lessons) if (!had.has(k)) p.learned[k] = today(); if (p.days[today()]) p.days[today()].at = [p.rating, p.solved, p.tried];
   if (n > l) toast({ kind: 'level', text: `Level ${n}` }); checkBadges(p); changed(); }
-export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
+/** True while a page is on its way out. It stays as it is then: the new page shows what is new. Set by useRoute. */
+export const leaving = { now: () => false };
+export function useStore(): Save { const [, set] = useState(0); useEffect(() => { const f = () => { if (!leaving.now()) set((n) => n + 1); }; subs.add(f); return () => { subs.delete(f); }; }, []); return save; }
 export function useMe(): Profile { useStore(); return me(); }
 
 
@@ -180,12 +182,12 @@ export function goalCount(p: Profile, key: (typeof GOALS)[number]['key']) { cons
 export function goalsDone(p: Profile) { return GOALS.filter((g) => goalCount(p, g.key) >= g.need).length; }
 
 export function log(p: Profile, k: 'puzzles' | 'lessons' | 'games' | 'training' | 'shows', n = 1) {
-  const d = (p.days[today()] ??= emptyDay()); d[k] = (d[k] ?? 0) + n;
-  p.bestStreak = Math.max(p.bestStreak, streak(p));
+  const d = (p.days[today()] ??= emptyDay()), was = active(d); d[k] = (d[k] ?? 0) + n; const row = streak(p);
+  p.bestStreak = Math.max(p.bestStreak, row); if (!was && active(d) && row > 1) toast({ kind: 'days', text: `${row} days in a row` });
 }
 
 // ---- rewards ----
-export interface Toast { id: number; kind: 'reward' | 'badge' | 'level'; text: string; stars?: number; gems?: number; badges?: string[] }
+export interface Toast { id: number; kind: 'reward' | 'badge' | 'level' | 'days'; text: string; stars?: number; gems?: number; badges?: string[] }
 type Note = Omit<Toast, 'id'>;
 let toasts: Toast[] = [], fresh: Note[] = []; let tid = 0;
 const tsubs = new Set<() => void>(), ring = () => tsubs.forEach((f) => f());
@@ -197,16 +199,17 @@ export function mergeNotes(list: Note[]): Note[] {
   const of = (k: Toast['kind']) => list.filter((t) => t.kind === k), sum = (L: Note[], k: 'stars' | 'gems') => L.reduce((n, t) => n + (t[k] ?? 0), 0), R = of('reward'), B = of('badge');
   const small = R.length ? [{ kind: 'reward' as const, text: R.map((t) => t.text).filter(Boolean).pop() ?? '', stars: sum(R, 'stars'), gems: sum(R, 'gems') }] : [];
   const big = B.length ? [{ kind: 'badge' as const, text: B.length > 3 ? `${B[0].text}, ${B[1].text} and ${B.length - 2} more` : B.map((t) => t.text).join(', '), gems: sum(B, 'gems'), badges: B.flatMap((t) => t.badges ?? []) }] : [];
-  return [...small, ...big, ...of('level').slice(-1)];
+  return [...small, ...big, ...of('level').slice(-1), ...of('days').slice(-1)];
 }
-let calmTill = 0;
-/** The end of a game is a big moment of its own. What was earned with it is told a little later. */
-export const holdNotes = (ms: number) => { calmTill = Date.now() + ms; };
-export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, Math.max(0, calmTill - Date.now())); }
+let calmTill = 0, due = 0;
+/** The end of a game is a big moment of its own. What was earned with it is told a little later. Notes that wait already can be put off, or called with 0. */
+export const holdNotes = (ms: number) => { calmTill = Date.now() + ms; if (fresh.length) plan(); };
+const plan = () => { clearTimeout(due); due = window.setTimeout(() => { toasts = [...toasts, ...mergeNotes(fresh).map((x) => ({ ...x, id: ++tid }))]; fresh = []; ring(); show(); }, Math.max(0, calmTill - Date.now())); };
+export function toast(t: Note) { fresh.push(t); if (fresh.length === 1) plan(); }
 const shown = new Set<number>();
 function show() {
   for (const x of upNow()) if (!shown.has(x.id)) {
-    shown.add(x.id); const big = x.kind !== 'reward'; if (big) sayNext(x.kind === 'badge' ? `New badge${x.badges!.length > 1 ? 's' : ''}: ${x.text}!` : `Your nest grew! ${x.text}.`);
+    shown.add(x.id); const big = x.kind !== 'reward'; if (big) sayNext(x.kind === 'badge' ? `New badge${x.badges!.length > 1 ? 's' : ''}: ${x.text}!` : x.kind === 'days' ? `${x.text}. Lovely to see you!` : `Your nest grew! ${x.text}.`);
     setTimeout(() => { toasts = toasts.filter((q) => q.id !== x.id); shown.delete(x.id); ring(); show(); }, noteMs(big, x.text));
   }
 }

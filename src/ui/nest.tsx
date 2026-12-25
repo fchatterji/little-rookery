@@ -1,9 +1,13 @@
 // The nest of the child, and the two nests that show how a game or a race ended.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Bird, Critter, type Mood, type Wear } from './critters';
 import { Icon } from './icons';
-import { burst, calm, fly, middle, useTalk } from './motion';
+import { calm, fly, middle, useTalk } from './motion';
+import { burst } from '../anim/particles';
+import { glide, pose } from '../anim/keys';
+import { lookAt, perform } from '../anim/actor';
+import { feel, jump, mark, plop } from '../anim/joy';
 import { sfx } from '../core/sound';
 import type { Outfit } from '../state/store';
 
@@ -39,7 +43,17 @@ const soft = (id?: string) => NESTS.find((x) => x.id === id);
 /** Two nests high up in the trees: the one of the child and the one of the friend. Whoever won has the higher one, and both are glad. */
 export function Perches({ won, outfit, kind, text = '', me, them, crown }: { /** Who is higher up: 1 the child, -1 the friend. */ won: number; outfit: Outfit; kind: string; text?: string; me: Mood; them: Mood; /** The first win against this friend. */ crown?: boolean }) {
   const t = useTalk(text), ref = useRef<HTMLElement>(null);
-  useEffect(() => { if (won < 1 || calm()) return; const T = [620, crown ? 1250 : 0].filter(Boolean).map((ms, i) => setTimeout(() => burst(middle(ref.current?.querySelector(i ? '.crowned' : '.nest-front')), { n: 14, r: 96, size: 20, up: 20 }), ms)); return () => T.forEach(clearTimeout); }, []);
+  useLayoutEffect(() => {
+    if (calm()) return; const el = ref.current!, P = [...el.querySelectorAll('.perch')], [mine, other] = P, T: number[] = [], soon = (ms: number, f: () => void) => T.push(window.setTimeout(f, ms));
+    // The nests come up out of the wood, the higher one later and with more swing.
+    P.forEach((e, i) => { const high = (i ? -won : won) > 0; glide(e, (k) => ({ translate: `0 ${(108 * (1 - k)).toFixed(1)}%`, scale: `1 ${(1 + 0.1 * (1 - k)).toFixed(3)}` }), { hz: high ? 2.1 : 2.7, z: high ? 0.42 : 0.62, delay: high ? 250 : 120 }); });
+    const bird = mine.querySelector('.rig'), friend = other.querySelector('.rig'), nest = () => middle(mine.querySelector('.nest-front')); lookAt(bird, friend, 1500); lookAt(friend, bird, 1500);
+    if (won > 0) { jump(bird, 34, 640, 3, 580); soon(700, () => { perform(bird, 'cheer'); perform(friend, 'clap'); }); soon(780, () => { burst(nest(), { kind: ['spark', 'feather'], n: 14, speed: 430, fan: 200, size: 19 }); feel('win'); }); }
+    else if (won < 0) { jump(friend, 20, 760, 2, 560); soon(760, () => perform(friend, 'cheer')); soon(1500, () => perform(bird, 'bow')); } else { jump(bird, 16, 700); jump(friend, 16, 840); soon(720, () => { perform(bird, 'nod'); perform(friend, 'nod'); }); }
+    // The crown for the first win falls onto the nest, and the nest feels it.
+    const c = el.querySelector('.crowned'); if (c) { pose(c, [{ translate: '0 -230px', rotate: '-40deg', opacity: 0, easing: 'cubic-bezier(.5, 0, .9, .6)' }, { translate: '0 -205px', rotate: '-36deg', opacity: 1, offset: 0.12, easing: 'cubic-bezier(.5, .1, .9, .7)' }, { translate: '0 0', rotate: '0deg', scale: '1.2 .78', offset: 0.5, easing: 'cubic-bezier(.1, .7, .4, 1)' }, { translate: '0 -22px', rotate: '9deg', scale: '.96 1.07', offset: 0.68, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { translate: '0 0', rotate: '0deg', scale: '1.1 .9', offset: 0.86 }, { translate: '0 0', scale: '1 1' }], 840, { delay: 1180, fill: 'backwards' }); soon(1600, () => { mark(middle(c), 46, true); feel('big'); sfx('lantern'); glide(mine, (k) => ({ translate: `0 ${(13 * (1 - k)).toFixed(1)}px` }), { hz: 3.6, z: 0.24, early: false }); }); }
+    return () => T.forEach(clearTimeout);
+  }, []);
   const nest = (x: number, who: ComponentChildren, lining?: string) => <div class={`perch ${x > 0 ? 'high' : x < 0 ? 'low' : ''}`}><Twigs lining={lining} />{who}<Twigs front lining={lining} /><i class="pole" /></div>;
   return <figure ref={ref} class="perches" aria-hidden="true">{won > 0 && <i class="sunrays" />}{nest(won, <><Bird outfit={outfit} round={false} size="100%" mood={me} />{crown && <span class="crowned"><Icon n="crown" size={24} /></span>}</>, outfit.nest)}{nest(-won, <Critter kind={kind} size="100%" bare mood={them} talk={t} />)}</figure>;
 }
@@ -47,8 +61,8 @@ export function Perches({ won, outfit, kind, text = '', me, them, crown }: { /**
 export function Loot({ stars, gems, delay = 0 }: { stars: number; gems: number; delay?: number }) {
   const ref = useRef<HTMLParagraphElement>(null), [n, setN] = useState(() => (calm() ? [stars, gems] : [0, 0]));
   useEffect(() => {
-    if (calm()) return; let on = true; const el = (k: string) => () => middle(ref.current?.querySelector(k)), all = [stars, gems];
-    const go = (kind: 'star' | 'gem', i: number, wait: number) => fly(kind, all[i], middle(document.querySelector('.perches .rig.bird')) ?? { x: innerWidth / 2, y: innerHeight / 2 }, el(`.l-${kind} .icon`), (k, of) => { if (!on) return; if (k === 1 || k === of) sfx('star'); setN((x) => x.map((v, j) => (j === i ? Math.max(v, Math.round((all[i] * k) / of)) : v))); }, wait);
+    if (calm()) return; let on = true; if (document.querySelector('.crowned')) delay += 900; /* the crown first */ const el = (k: string) => () => middle(ref.current?.querySelector(k)), all = [stars, gems];
+    const go = (kind: 'star' | 'gem', i: number, wait: number) => fly(kind, all[i], middle(document.querySelector('.perches .rig.bird')) ?? { x: innerWidth / 2, y: innerHeight / 2 }, el(`.l-${kind} .icon`), (k, of) => { if (!on) return; if (k === 1 || k === of) sfx('star'); feel('slide'); plop(ref.current?.querySelector(`.l-${kind}`), k / 2); if (k === of) mark(el(`.l-${kind} .icon`)(), 24); setN((x) => x.map((v, j) => (j === i ? Math.max(v, Math.round((all[i] * k) / of)) : v))); }, wait);
     const T = setTimeout(() => { if (stars) void go('star', 0, 0); if (gems) void go('gem', 1, stars ? 420 : 0); }, delay), end = setTimeout(() => setN(all), delay + 3200); return () => { on = false; clearTimeout(T); clearTimeout(end); };
   }, []);
   return <p ref={ref} class="loot"><span class="sr">{`${stars} star${stars === 1 ? '' : 's'} and ${gems} gem${gems === 1 ? '' : 's'}`}</span>{stars > 0 && <span class={`l-star ${n[0] ? 'in' : ''}`} aria-hidden="true"><Icon n="star" size={26} class="gold" />{n[0]}</span>}{gems > 0 && <span class={`l-gem ${n[1] ? 'in' : ''}`} aria-hidden="true"><Icon n="gem" size={26} class="blue" />{n[1]}</span>}</p>;

@@ -8,12 +8,14 @@ const PARTS: (() => Promise<unknown>)[] = [];
 export function part<M extends object>(get: () => Promise<M>) {
   let m: M | null = null, run: Promise<M> | null = null;
   const load = () => (run ??= get().then((x) => (m = x), (e) => { run = null; throw e; })); PARTS.push(load);
-  return <K extends keyof M>(name: K) => ((q: object) => {
+  const pick = <K extends keyof M>(name: K) => ((q: object) => {
     const [, here] = useState(false), [bad, setBad] = useState(false), had = !!m; // it can arrive between drawing and the effect
     useEffect(() => { let on = true; if (!had) load().then(() => { if (on) { here(true); dispatchEvent(new Event('page-here')); } }, () => on && setBad(true)); return () => { on = false; }; }, []);
     const C = m?.[name] as ComponentType<any> | undefined; return C ? <C {...q} /> : bad ? <Lost /> : <Soon />;
   }) as unknown as M[K];
+  return Object.assign(pick, { load, here: () => !!m });
 }
+export type Part = { load: () => Promise<unknown>; here: () => boolean };
 /** Nothing at first: most parts are here before anybody can read a word. */
 function Soon() { const [on, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 300); return () => clearTimeout(t); }, []); return on ? <Loading /> : null; }
 /** A part is gone when a new version came out while the game was open. Loading the page again brings the new one. */
