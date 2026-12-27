@@ -22,7 +22,7 @@ const DAY = 864e5, back = (now: number, n: number) => { const d = new Date(now);
 export const dayName = (d: Date | number) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 const n = (k: number, one: string, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-const time = (m: number) => (m < 1 ? 'less than a minute' : m < 100 ? n(m, 'minute') : `${Math.floor(m / 60)} hours${m % 60 >= 5 ? ` and ${n(m % 60, 'minute')}` : ''}`);
+const time = (m: number) => (m < 1 ? 'less than a minute' : m < 100 ? n(m, 'minute') : `${n(Math.floor(m / 60), 'hour')}${m % 60 >= 5 ? ` and ${n(m % 60, 'minute')}` : ''}`);
 const mean = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
 const lessonPlain = (l: { id: string; about: string }) => LESSON_PLAIN[l.id] ?? `${l.about}${/[.!?]$/.test(l.about) ? '' : '.'}`;
 const low = (t: string) => t[0].toLowerCase() + t.slice(1);
